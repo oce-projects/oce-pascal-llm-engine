@@ -4106,6 +4106,27 @@ struct Engine {
     // fold_md (the fold, 5 Dec): the MTP layer right after the window on the cards, over its T rows' pairs (row j's argmax, h of row
     // j) at positions pos0 + 1.., as the catch-up after the window would read them for the rows the window keeps (a later round
     // writes over the rest); fold_md[j] and mprob[j]: row j's draft, as mtp_window gives them
+    // Q4E_SELDUMP=FILE while serving: the experts each window of one conversation picked, appended to FILE as tools/selstat.py reads
+    // them (T, then NL x T x TOPK picks): expert numbers only, no token of the text. Prompt reads are not in it. It stops for good at
+    // Q4E_SELDUMP_MIB (512). Call it right after window(), whose picks are still on card 0.
+    void dump_picks(int T) {
+        if (!k[0].w_seldump || seldump_off) return;
+        static FILE* f = std::fopen(std::getenv("Q4E_SELDUMP"), "ab");
+        static const long long cap = (std::getenv("Q4E_SELDUMP_MIB") ? std::atoll(std::getenv("Q4E_SELDUMP_MIB")) : 512) << 20;
+        if (!f || std::ftell(f) >= cap) {
+            std::fprintf(stderr, "q4e: expert picks %s\n", f ? "recorded up to Q4E_SELDUMP_MIB: no more" : "not recorded: the file does not open");
+            if (f) std::fclose(f), f = nullptr;
+            seldump_off = true;
+            return;
+        }
+        std::vector<int> v((size_t) NL * TMAX * TOPK), o(1, T);
+        CK(cudaSetDevice(k[0].dev));
+        CK(cudaMemcpy(v.data(), k[0].w_seldump, v.size() * sizeof(int), cudaMemcpyDeviceToHost));
+        for (int l = 0; l < NL; ++l) o.insert(o.end(), v.begin() + (size_t) l * TMAX * TOPK, v.begin() + ((size_t) l * TMAX + T) * TOPK);
+        std::fwrite(o.data(), sizeof(int), o.size(), f);
+        std::fflush(f);
+    }
+    bool seldump_off = false;
     void window(const int* toks, int T, int pos0, int* next, std::vector<float>* last, bool snap = false, int* fold_md = nullptr) {
         Acc accw{t_win, n_win};
         const auto wt0 = std::chrono::steady_clock::now();
@@ -4677,6 +4698,7 @@ class Served : public ServeEngine {
         vpos = (int) en.hist.size();
         vwin.assign(win, win + n);
         en.window(win, n, vpos, next, nullptr, n > 1, folded ? fmd.data() : nullptr);
+        en.dump_picks(n);
         lrow = 0;
         vnext.assign(next, next + n);
         if (prof_on) prof.cu += ms(t0, t1), prof.ver += ms(t1, std::chrono::steady_clock::now()), ++prof.rounds;
