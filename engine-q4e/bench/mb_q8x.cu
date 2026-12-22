@@ -137,6 +137,30 @@ int main() {
         const double d8 = us([&] { k_w_moe_down3<T_Q8_X, 2, false><<<dim3(t, dy), 256>>>(dD, (size_t) Q8X_SB, deb, dsel, dw, dhf, oy, nullptr, nullptr, nullptr, nullptr, 0); });
         std::printf("T %2d               %7.1f %7.1f %7.1f | %7.1f %7.1f\n", t, a6, a1, a2, d6, d8);
     }
+    // gate|up with an expert's 512 rows shared by three cards in whole Q8_0 blocks of down's columns: 192, 160 and 160 rows a card
+    // (two cards: 256, four: 128). The first rows of every expert, the same kernel: checked at 16 tokens, then timed.
+    for (int r : {192, 160, 128}) {
+        std::vector<double> rr((size_t) T * 8 * r);
+        for (int s = 0; s < T * 8; ++s) for (int i = 0; i < r; ++i) rr[(size_t) s * r + i] = rh[(size_t) s * R + i];
+        zero(); k_w_moe_gu3<T_Q8_X, 2><<<dim3(T, 8 * r / 16), 256>>>(dG, dU, rb, eb, dsel, dx, oh, r);
+        char nm[48]; std::snprintf(nm, sizeof nm, "window gate|up, %d rows a card", r); cmp(nm, rr, down(oh, rr.size()), TOL);
+    }
+    std::printf("\nus a launch, Q8_0 gate|up, the faster of 1 and 2 rows a warp (median of 5): rows a card 256, 192, 160, 128\n");
+    for (int t : {1, 2, 3, 4, 8, 16}) {
+        std::printf("T %2d  ", t);
+        for (int r : {256, 192, 160, 128}) {
+            double best = 1e30;
+            for (int w : {1, 2}) {
+                std::vector<double> v;
+                for (int i = 0; i < 5; ++i) v.push_back(us([&] {
+                    if (w == 1) k_w_moe_gu3<T_Q8_X, 1><<<dim3(t, r), 256>>>(dG, dU, rb, eb, dsel, dx, oh, r);
+                    else k_w_moe_gu3<T_Q8_X, 2><<<dim3(t, r / 2), 256>>>(dG, dU, rb, eb, dsel, dx, oh, r); }));
+                std::sort(v.begin(), v.end()); best = std::min(best, v[2]);
+            }
+            std::printf(" %7.1f", best);
+        }
+        std::printf("\n");
+    }
     std::printf("%s\n", bad ? "FAILED" : "all kernels agree with the reference");
     return bad ? 1 : 0;
 }
