@@ -1,0 +1,42 @@
+{
+ "tokenizer": "/data/prep/tokenizer",
+ "model_name": "qwen4-35b-a3b-q8_0",
+ "family": "qwen4",
+ "port": 8080,
+ "gpu": "0,1",
+ "drafting": "mtp",
+ "lib_dirs": [],
+ "exe": "/data/repo/engine-q4e/build/q4e",
+ "cwd": "/data/repo/engine-q4e",
+ "log": "/data/log/engine.log",
+ "args": [
+  "--native",
+  "/data/models/Qwen4-35B-A3B-Q8_0-00001-of-00002.gguf",
+  "--mtp",
+  "nextn",
+  "--draft-vocab",
+  "/data/repo/engine/data/draft_vocab_sl.bin",
+  "--max-context",
+  "131072",
+  "--spec",
+  "2",
+  "--lookup",
+  "15",
+  "--conversation-cache-mib",
+  "8192",
+  "--batch",
+  "1"
+ ],
+ "env": {
+  "Q4E_KEEP_Q6K": "1",
+  "Q4E_PF": "1",
+  "Q4E_PF_CHUNK": "4096",
+  "Q4E_PF_TSKIP": "1",
+  "Q4E_PF32_MOE": "1",
+  "Q4E_PF_HCSPLIT": "1",
+  "Q4E_PF_GDNSIDE": "2",
+  "Q4E_SELR": "2",
+  "Q4E_PF_QSA2": "1",
+  "Q4E_PARK_PROMPT_MAX": "131072"
+ }
+}
