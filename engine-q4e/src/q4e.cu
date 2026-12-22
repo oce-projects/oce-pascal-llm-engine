@@ -247,6 +247,18 @@ std::vector<uint8_t> q6x_down(const std::vector<uint8_t>& b, int rows) {
         }
     return o;
 }
+// Q8_X (22 Dec, q4e_fast.cuh): the experts' Q8_0, each 8 blocks (d | q[32]) as their 8 d, then their 256 values
+std::vector<uint8_t> q8x_repack(const std::vector<uint8_t>& b) {
+    if (b.size() % Q8X_SB) throw std::runtime_error("q4e: Q8_0 experts: not whole groups of 8 blocks");
+    std::vector<uint8_t> o(b.size());
+    for (size_t s = 0; s < b.size(); s += Q8X_SB)
+        for (int i = 0; i < 8; ++i) {
+            const uint8_t* src = b.data() + s + 34 * i;
+            std::memcpy(o.data() + s + 2 * i, src, 2);
+            std::memcpy(o.data() + s + Q8X_Q + 32 * i, src + 2, 32);
+        }
+    return o;
+}
 // Q4E_OFF=q6x: the experts' Q6_K padded to 224 as before
 inline bool q6x_on() {
     static const bool v = [] { const char* e = std::getenv("Q4E_OFF"); return !(e && ("," + std::string(e) + ",").find(",q6x,") != std::string::npos); }();
@@ -828,6 +840,7 @@ void dispatch_exp(int type, F&& f) {
         case T_Q5_K: f(std::integral_constant<int, T_Q5_K>{}); break;
         case T_Q6_K: f(std::integral_constant<int, T_Q6_K>{}); break;
         case T_Q6_KX: f(std::integral_constant<int, T_Q6_KX>{}); break;
+        case T_Q8_X: f(std::integral_constant<int, T_Q8_X>{}); break;
         case T_IQ3_S: f(std::integral_constant<int, T_IQ3_S>{}); break;
         case T_IQ4_XS: f(std::integral_constant<int, T_IQ4_XS>{}); break;
         default: throw std::runtime_error("q4e: no expert kernel for type " + std::to_string(type));
@@ -837,6 +850,7 @@ void dispatch_exp(int type, F&& f) {
 template <class F>
 void dispatch_dn(int type, F&& f) {
     if (type == T_Q6_KX) f(std::integral_constant<int, T_Q6_KX>{});
+    else if (type == T_Q8_X) f(std::integral_constant<int, T_Q8_X>{});
     else dispatch(type, f);
 }
 // rows a warp so that a matrix takes about 160 blocks of 8 warps (the vector is staged once a block)
@@ -1152,6 +1166,7 @@ void load_layer(Card& k, const GgufMin& g, Layer& L, int il, const std::vector<i
         // (UD-Q3_K_XL) moved into 112-byte superblocks (repack_iq3s)
         // (12 Dec) Q6_K as T_Q6_KX unless Q4E_OFF=q6x: no pad, d apart (q6x_rows / q6x_down; ~0.4 GB a card in UD-Q5_K_XL)
         if (L.gu_type == T_Q6_K && q6x_on()) L.gu_type = T_Q6_KX;
+        if (L.gu_type == T_Q8_0) L.gu_type = T_Q8_X;   // (22 Dec) the same bytes a row
         L.gu_rb = L.gu_type == T_Q6_KX ? ge.row_bytes() : L.gu_type == T_Q6_K ? (size_t) (N / 256) * Q6K_SB
                 : L.gu_type == T_IQ3_S ? (size_t) (N / 256) * IQ3S_SB : ge.row_bytes();
         L.gu_eb = L.gu_rb * FFH;
@@ -1163,7 +1178,8 @@ void load_layer(Card& k, const GgufMin& g, Layer& L, int il, const std::vector<i
         L.d_type = (int) de.type;
 #endif
         if (L.d_type == T_Q6_K && q6x_on()) L.d_type = T_Q6_KX;
-        L.d_rb = L.d_type == T_Q6_KX ? Q6X_SB : L.d_type == T_Q6_K ? Q6K_SB : row_bytes(L.d_type, FFH);
+        if (L.d_type == T_Q8_0) L.d_type = T_Q8_X;
+        L.d_rb = L.d_type == T_Q8_X ? Q8X_SB : L.d_type == T_Q6_KX ? Q6X_SB : L.d_type == T_Q6_K ? Q6K_SB : row_bytes(L.d_type, FFH);
         L.d_eb = L.d_type == T_Q6_KX ? (size_t) N * 210 : L.d_rb * N;
         std::vector<uint8_t> gb, ub, db;
         gb.reserve(L.gu_eb * NEXP);
@@ -1186,11 +1202,13 @@ void load_layer(Card& k, const GgufMin& g, Layer& L, int il, const std::vector<i
         }
         if (L.gu_type == T_Q6_K) gb = pad_q6k(gb), ub = pad_q6k(ub);
         if (L.gu_type == T_Q6_KX) gb = q6x_rows(gb, N / 256), ub = q6x_rows(ub, N / 256);
+        if (L.gu_type == T_Q8_X) gb = q8x_repack(gb), ub = q8x_repack(ub);
         if (L.gu_type == T_IQ3_S) gb = repack_iq3s(gb), ub = repack_iq3s(ub);
         L.gate_e = upload(gb.data(), gb.size());
         L.up_e = upload(ub.data(), ub.size());
         if (L.d_type == T_Q6_K) db = pad_q6k(db);
         if (L.d_type == T_Q6_KX) db = q6x_down(db, N);
+        if (L.d_type == T_Q8_X) db = q8x_repack(db);
         L.down_e = upload(db.data(), db.size());
     }
 }
@@ -2342,7 +2360,7 @@ struct Engine {
             mark(kc, "route");
             dispatch_exp(L.gu_type, [&](auto ty) {
                 constexpr int TY = decltype(ty)::value;
-                if constexpr (TY == T_Q4_K || TY == T_Q5_K || q6t(TY))
+                if constexpr (TY == T_Q4_K || TY == T_Q5_K || nomins(TY))
                     k_moe_gu2<TY><<<blocks_for(TOPK * FFH, 2), 256, 0, kc.st>>>(L.gate_e, L.up_e, L.gu_rb, L.gu_eb, kc.sel, kc.mixed, kc.moe_h, FFH,
                                                                                 TOPK, 2);
                 else
@@ -2353,7 +2371,7 @@ struct Engine {
             CK(cudaMemsetAsync(kc.part, 0, N * 4, kc.st));
             dispatch_dn(L.d_type, [&](auto ty) {
                 constexpr int TY = decltype(ty)::value;
-                if constexpr (TY == T_Q4_K || TY == T_Q5_K || q6t(TY))
+                if constexpr (TY == T_Q4_K || TY == T_Q5_K || nomins(TY))
                     k_moe_down2<TY><<<blocks_for(N, 2), 256, 0, kc.st>>>(L.down_e, L.d_rb, L.d_eb, kc.sel, kc.wsel, kc.moe_h, kc.part, 2);
                 else
                     k_moe_down<TY><<<N / 8, 256, 0, kc.st>>>(L.down_e, L.d_rb, L.d_eb, kc.sel, kc.wsel, kc.moe_h, kc.part, FFH, TOPK);
@@ -3254,7 +3272,7 @@ struct Engine {
                 CK(cudaMemcpyAsync(kc.w_seldump + (size_t) il * TMAX * TOPK, kc.w_sel, TMAX * TOPK * sizeof(int), cudaMemcpyDeviceToDevice, kc.st));
             if (!skip("moe")) dispatch_exp(L.gu_type, [&](auto ty) {
                 constexpr int TY = decltype(ty)::value;
-                if constexpr (TY == T_Q4_K || TY == T_Q5_K || q6t(TY)) {
+                if constexpr (TY == T_Q4_K || TY == T_Q5_K || nomins(TY)) {
                     // the row groups of a token cut to the blocks that fit on the card at once (each block loops over its groups: no
                     // second wave of a few blocks; 126 registers, 2 blocks an SM at RPW 2); Q4E_OFF=moewave: the full grid
                     auto gy = [&](auto kern, int rpw) {
@@ -3265,8 +3283,8 @@ struct Engine {
                         static const int wt = [] { const char* v = std::getenv("Q4E_MOEWAVE_T"); return v ? std::atoi(v) : 7; }();
                         return off("moewave") || s_T < wt ? full : std::min(full, std::max(1, (nsm() * bps + s_T - 1) / s_T));
                     };
-                    if (!q6t(TY) && s_T >= 6 && on("moee")) {   // big windows: jobs, each row decoded once (k_w_moe_gue: the same bits)
-                        if constexpr (!q6t(TY)) {
+                    if (!nomins(TY) && s_T >= 6 && on("moee")) {   // big windows: jobs, each row decoded once (k_w_moe_gue: the same bits)
+                        if constexpr (!nomins(TY)) {
                             k_moe_jobs<<<1, TMAX * TOPK, 0, kc.st>>>(kc.w_sel, s_T * TOPK, kc.j_exp, kc.j_n, kc.j_p, kc.j_num);
                             k_w_sx<<<s_T, N / 32, 0, kc.st>>>(kc.w_mixed, kc.w_sx, kc.d_T);
                             k_w_moe_gue<TY><<<dim3(s_T * TOPK, FFH / 8), 256, 0, kc.st>>>(L.gate_e, L.up_e, L.gu_rb, L.gu_eb, kc.j_exp, kc.j_n, kc.j_p,
@@ -3327,7 +3345,7 @@ struct Engine {
             }
             if (!skip("moe")) dispatch_dn(L.d_type, [&](auto ty) {
                 constexpr int TY = decltype(ty)::value;
-                if constexpr (TY == T_Q4_K || TY == T_Q5_K || q6t(TY)) {
+                if constexpr (TY == T_Q4_K || TY == T_Q5_K || nomins(TY)) {
                     // Q4E_ON=dwave (7 Dec, P1b): windows of Q4E_MOEWAVE_T (7) and more cap the row groups to the blocks that fit at once,
                     // as k_w_moe_gu3's (each block loops over its groups: no second wave)
                     auto dgy = [&](auto kern) {

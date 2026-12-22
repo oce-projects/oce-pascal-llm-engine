@@ -169,6 +169,10 @@ __device__ __forceinline__ void kq_load(const uint8_t* __restrict__ row, int k0,
     const int j = (k0 >> 6) & 3;
     if constexpr (TY == T_IQ3_S || TY == T_IQ4_XS) {
         iq_load<TY>(b, j, r);
+    } else if constexpr (TY == T_Q8_X) {   // the units q8_load makes: q8_dec / q8_dec32 read them
+        r.a = __ldg((const uint4*) (b + Q8X_Q + 64 * j + 16 * h));
+        r.b = __ldg((const uint4*) (b + Q8X_Q + 64 * j + 32 + 16 * h));
+        r.s = __ldg((const uint32_t*) b + j);
     } else if constexpr (TY == T_Q4_K) {
         r.c = __ldg((const uint4*) b);   // d, dmin, the 12 scale bytes
         r.a = __ldg((const uint4*) (b + 16 + 32 * j + 16 * h));
@@ -204,6 +208,8 @@ __device__ __forceinline__ void kq_dec(const Raw& r, int k0, int h, uint4* out) 
     const uint32_t wa[4] = {r.a.x, r.a.y, r.a.z, r.a.w};
     if constexpr (TY == T_IQ3_S || TY == T_IQ4_XS) {
         iq_dec<TY>(r, (k0 >> 6) & 3, h, out);
+    } else if constexpr (TY == T_Q8_X) {
+        q8_dec(r, out);
     } else if constexpr (TY == T_Q4_K || TY == T_Q5_K) {
         const int j = (k0 >> 6) & 3;
         int sc0, m0, sc1, m1;
@@ -279,6 +285,10 @@ __device__ __forceinline__ void q8_dec32(const Raw& r, float (&o)[32]) {
 // K-quant values: d sc q - dmin m (Q4_K, Q5_K) or d sc (q - 32) (Q6_K), q exact
 template <int TY>
 __device__ __forceinline__ void kq_dec32(const Raw& r, int k0, int h, float (&o)[32]) {
+    if constexpr (TY == T_Q8_X) {
+        q8_dec32(r, o);
+        return;
+    } else {
     const uint32_t wa[4] = {r.a.x, r.a.y, r.a.z, r.a.w};
     if constexpr (TY == T_IQ3_S || TY == T_IQ4_XS) {   // UD-Q3_K_XL's experts: the f16 units as floats (exact)
         uint4 u[4];
@@ -336,6 +346,7 @@ __device__ __forceinline__ void kq_dec32(const Raw& r, int k0, int h, float (&o)
                 o[4 * k + i] = fmaf(b2f(va[k], i), a0, b0);
                 o[16 + 4 * k + i] = fmaf(b2f(vb[k], i), a1, b1);
             }
+    }
     }
 }
 #endif  // Q4E_F32
@@ -488,6 +499,10 @@ __device__ __forceinline__ void q8_dec32(const Raw& r, float* o) {
 }
 template <int TY>
 __device__ __forceinline__ void kq_dec32(const Raw& r, int k0, int h, float* o) {
+    if constexpr (TY == T_Q8_X) {
+        q8_dec32(r, o);
+        return;
+    } else {
     const uint32_t wa[4] = {r.a.x, r.a.y, r.a.z, r.a.w};
     if constexpr (TY == T_IQ3_S || TY == T_IQ4_XS) {   // the f16 units as floats (exact)
         uint4 u[4];
@@ -537,6 +552,7 @@ __device__ __forceinline__ void kq_dec32(const Raw& r, int k0, int h, float* o) 
                 o[16 + 4 * k + b] = (t32_byte(vb, b) - 32.f) * a1;
             }
         }
+    }
     }
 }
 

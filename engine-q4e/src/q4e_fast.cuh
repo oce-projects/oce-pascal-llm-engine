@@ -20,6 +20,10 @@ template <> struct KSB<T_Q6_K> { static constexpr int B = Q6K_SB; };
 // of 208 bytes, then their N d (N x 210 an expert)
 constexpr int Q6X_SB = 208;
 template <> struct KSB<T_Q6_KX> { static constexpr int B = Q6X_SB; };
+// Q8_X (22 Dec, the experts' Q8_0): 8 blocks of 34 bytes (d | q[32]) as one superblock of 272: their 8 d (16 bytes), then their
+// 256 values in order. The file's own size, and every 16-byte load aligned (272 = 17 x 16)
+constexpr int Q8X_SB = 272, Q8X_Q = 16;
+template <> struct KSB<T_Q8_X> { static constexpr int B = Q8X_SB; };
 template <> struct KSB<T_IQ3_S> { static constexpr int B = IQ3S_SB; };
 template <> struct KSB<T_IQ4_XS> { static constexpr int B = IQ4XS_SB; };
 
@@ -96,6 +100,26 @@ __device__ __forceinline__ float dotq2(const uint8_t* __restrict__ b, int q, con
             }
         }
         return d * (sc0 * a0 + sc1 * a1) - dm * (m0 * s0 + m1 * s1);
+    } else if constexpr (TY == T_Q8_X) {   // the quarter's two Q8_0 blocks
+        const uint32_t dd = __ldg((const uint32_t*) b + q);
+        uint32_t w[16];
+#pragma unroll
+        for (int i = 0; i < 4; ++i) *(uint4*) &w[4 * i] = __ldg((const uint4*) (b + Q8X_Q + 64 * q + 16 * i));
+        const float* x0 = xc + 65 * q;
+        float a0 = 0.f, a1 = 0.f;
+#pragma unroll
+        for (int wi = 0; wi < 8; ++wi) {
+            const float4 f0 = u8x4(w[wi] ^ 0x80808080u, 128.f), f1 = u8x4(w[8 + wi] ^ 0x80808080u, 128.f);
+            const int l = 4 * wi;
+            a0 += f0.x * x0[l], a1 += f1.x * x0[32 + l];
+            a0 += f0.y * x0[l + 1], a1 += f1.y * x0[33 + l];
+            a0 += f0.z * x0[l + 2], a1 += f1.z * x0[34 + l];
+            a0 += f0.w * x0[l + 3], a1 += f1.w * x0[35 + l];
+        }
+        __half_raw r0, r1;
+        r0.x = (unsigned short) (dd & 0xFFFF);
+        r1.x = (unsigned short) (dd >> 16);
+        return __half2float(__half(r0)) * a0 + __half2float(__half(r1)) * a1;
     } else {   // Q6_K, padded
         const int n = q >> 1, o = q & 1;
         uint32_t wl[8], wh[8];
