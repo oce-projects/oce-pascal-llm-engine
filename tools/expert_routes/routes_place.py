@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""routes_place.py 1.1.0: where to put whole experts so that the cards share the work, from routes_dump's picks.
+"""routes_place.py 1.2.0: where to put whole experts so that the cards share the work, from routes_dump's picks.
 
 routes_place.py ROUTES.bin [--names a,b,...]     texts read by routes_dump
-routes_place.py PICKS.bin --served               the engine's own windows (Q4E_SELDUMP while serving: T, then 40 x T x 8 picks)
+routes_place.py PICKS.bin --served               the engine's own recording (Q4E_SELDUMP while serving; records())
 A placement is made on one half of the chunks and judged on the other half. The number judged is the share of a window's
 expert work that falls on the busiest card: 1/cards is perfect; cutting every expert gives 0.5 on two cards, 6/16 on three
 (Q8_0 blocks). Two experts picked in the same window cost most on the same card, so the placement keeps them apart."""
@@ -35,22 +35,51 @@ def windows(chunks, il, T):
     return np.concatenate(out)
 
 
+HEAD = np.dtype([("magic", "<i4"), ("kind", "<i4"), ("T", "<i4"), ("pos", "<i4"), ("kept", "<i4"), ("req", "<i4"),
+                 ("ms", "<i8"), ("win_ms", "<f4"), ("weights", "<i4")])
+MAGIC = 0x32505851
+WINDOW, CHUNK, PROMPT_ROW = 0, 1, 2
+
+
+def records(path, nl=40):
+    """The engine's recording (Q4E_SELDUMP while serving; Engine::Picks): (head, picks [nl, T, 8], weights or None), one at a time.
+    The first form of it (int32: T, then nl x T x 8 picks; tools/selstat.py's) is read too. A record cut by a stop is left out."""
+    b = np.memmap(path, np.uint8, "r")
+    if len(b) >= 4 and int(b[:4].view("<i4")[0]) != MAGIC:
+        a, o = b[:len(b) // 4 * 4].view("<i4"), 0
+        while o < len(a) and o + 1 + nl * int(a[o]) * K <= len(a):
+            h = np.zeros((), HEAD)
+            h["T"] = h["kept"] = a[o]
+            yield h, a[o + 1:o + 1 + nl * int(a[o]) * K].reshape(nl, -1, K), None
+            o += 1 + nl * int(a[o]) * K
+        return
+    o = 0
+    while o + HEAD.itemsize <= len(b):
+        h = b[o:o + HEAD.itemsize].view(HEAD)[0]
+        if h["magic"] != MAGIC:
+            raise SystemExit(f"{path}: no record at byte {o}")
+        n = nl * int(h["T"]) * K
+        o += HEAD.itemsize
+        e = o + (2 * n if h["weights"] else n)
+        if e > len(b):
+            return
+        yield h, b[o:o + n].reshape(nl, -1, K), (b[o + n:e].reshape(nl, -1, K) if h["weights"] else None)
+        o = e
+
+
 def load_served(path, nl=40, block=200):
-    """The served windows as counts a layer, blocks of windows in turn to the two halves: (halves -> layer -> windows x NEXP), sizes."""
-    a = np.fromfile(path, np.int32)
-    o, at = 0, []
-    while o < len(a) and o + 1 + nl * a[o] * K <= len(a):                    # a record cut by a stop is left out
-        at.append((o + 1, int(a[o])))
-        o += 1 + nl * int(a[o]) * K
-    half = [[np.zeros((0, NEXP), np.float32)] * nl for _ in (0, 1)]
-    for h in (0, 1):
-        w = [x for i, x in enumerate(at) if i // block % 2 == h]
+    """The reply windows as counts a layer, blocks of windows in turn to the two halves: (halves -> layer -> windows x NEXP), sizes."""
+    ws = [np.array(s, np.int64) for h, s, _ in records(path, nl) if h["kind"] == WINDOW]
+    half = [[None] * nl for _ in (0, 1)]
+    for g in (0, 1):
+        w = [x for i, x in enumerate(ws) if i // block % 2 == g]
+        row = np.repeat(np.arange(len(w)), [x.shape[1] * K for x in w])
         for il in range(nl):
             m = np.zeros((len(w), NEXP), np.float32)
-            for r, (p, T) in enumerate(w):
-                np.add.at(m[r], a[p + il * T * K:p + (il + 1) * T * K], 1)
-            half[h][il] = m
-    return half, np.array([t for _, t in at])
+            if w:
+                np.add.at(m, (row, np.concatenate([x[il].ravel() for x in w])), 1)
+            half[g][il] = m
+    return half, np.array([x.shape[1] for x in ws])
 
 
 def place(C, cards, start, sign=1):
@@ -117,12 +146,16 @@ def main():
     ap.add_argument("routes")
     ap.add_argument("--names", default="")
     ap.add_argument("--served", action="store_true")
+    ap.add_argument("--chunks", type=int, default=0, help="chunks of each text, evenly spread (0: all)")
     o = ap.parse_args()
     if o.served:
         (tr, te), T = load_served(o.routes)
         print("windows", len(T), "rows a window %.2f" % T.mean(), "layers", len(tr))
         return compare(len(tr), lambda half, il, _: (tr, te)[half][il], ("served",))
     tx, ck = load(o.routes)
+    if o.chunks:
+        keep = np.concatenate([w[np.linspace(0, len(w) - 1, min(o.chunks, len(w))).astype(int)] for w in (np.where(tx == t)[0] for t in sorted(set(tx)))])
+        tx, ck = tx[keep], [ck[i] for i in keep]
     names = o.names.split(",") if o.names else [str(t) for t in sorted(set(tx))]
     nl = len(ck[0])
     print("chunks", len(ck), "tokens", sum(c.shape[1] for c in ck), "layers", nl)

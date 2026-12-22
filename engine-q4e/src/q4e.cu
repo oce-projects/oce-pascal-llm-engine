@@ -1364,7 +1364,7 @@ void load_card(Card& k, const GgufMin& g) {
     k.w_rlog = dalloc(TMAX * (NEXP + 1)); k.w_wsel = dalloc(TMAX * TOPK); k.w_h = dalloc(TMAX * TOPK * FFH); k.w_shgu = dalloc(TMAX * 2 * FFH);
     k.w_shh = dalloc(TMAX * FFH);
     CK(cudaMalloc(&k.w_sel, TMAX * TOPK * sizeof(int)));
-    if (std::getenv("Q4E_SELDUMP")) CK(cudaMalloc(&k.w_seldump, (size_t) NL * TMAX * TOPK * sizeof(int)));
+    if (std::getenv("Q4E_SELDUMP")) CK(cudaMalloc(&k.w_seldump, (size_t) 2 * NL * TMAX * TOPK * sizeof(int)));   // picks, then weights
     k.w_pk = dalloc(TMAX * D); k.w_pkn = dalloc(TMAX * D); k.w_pqn = dalloc(TMAX * D); k.w_pv = dalloc(TMAX * N); k.w_pg = dalloc(TMAX * D);
     k.w_pgn = dalloc(TMAX * D);
     k.w_logits = dalloc((size_t) TMAX * (VOCAB / 2)); k.w_am = dalloc(2 * TMAX);
@@ -3268,8 +3268,11 @@ struct Engine {
             if (!krouter && !krp && !skip("route")) bf32(kc, L.router, kc.w_mixed, N, kc.w_rlog, NEXP + 1);
             if (!krouter && !krp && !skip("route")) k_route3<<<tg(), 32, 0, kc.st>>>(kc.w_rlog, NEXP + 1, kc.w_sel, kc.w_wsel);   // rows past T: harmless picks
             mark(kc, "w_route");
-            if (kc.w_seldump && !Lover)
+            if (kc.w_seldump && !Lover) {
                 CK(cudaMemcpyAsync(kc.w_seldump + (size_t) il * TMAX * TOPK, kc.w_sel, TMAX * TOPK * sizeof(int), cudaMemcpyDeviceToDevice, kc.st));
+                CK(cudaMemcpyAsync(kc.w_seldump + (size_t) (NL + il) * TMAX * TOPK, kc.w_wsel, TMAX * TOPK * sizeof(float),
+                                   cudaMemcpyDeviceToDevice, kc.st));
+            }
             if (!skip("moe")) dispatch_exp(L.gu_type, [&](auto ty) {
                 constexpr int TY = decltype(ty)::value;
                 if constexpr (TY == T_Q4_K || TY == T_Q5_K || nomins(TY)) {
@@ -4106,27 +4109,77 @@ struct Engine {
     // fold_md (the fold, 5 Dec): the MTP layer right after the window on the cards, over its T rows' pairs (row j's argmax, h of row
     // j) at positions pos0 + 1.., as the catch-up after the window would read them for the rows the window keeps (a later round
     // writes over the rest); fold_md[j] and mprob[j]: row j's draft, as mtp_window gives them
-    // Q4E_SELDUMP=FILE while serving: the experts each window of one conversation picked, appended to FILE as tools/selstat.py reads
-    // them (T, then NL x T x TOPK picks): expert numbers only, no token of the text. Prompt reads are not in it. It stops for good at
-    // Q4E_SELDUMP_MIB (512). Call it right after window(), whose picks are still on card 0.
-    void dump_picks(int T) {
-        if (!k[0].w_seldump || seldump_off) return;
-        static FILE* f = std::fopen(std::getenv("Q4E_SELDUMP"), "ab");
-        static const long long cap = (std::getenv("Q4E_SELDUMP_MIB") ? std::atoll(std::getenv("Q4E_SELDUMP_MIB")) : 512) << 20;
-        if (!f || std::ftell(f) >= cap) {
-            std::fprintf(stderr, "q4e: expert picks %s\n", f ? "recorded up to Q4E_SELDUMP_MIB: no more" : "not recorded: the file does not open");
-            if (f) std::fclose(f), f = nullptr;
-            seldump_off = true;
-            return;
+    // Q4E_SELDUMP=FILE while serving: which experts every token of one conversation picked, appended to FILE; tools/expert_routes
+    // reads it (load_served). Numbers only, no token of the text. A record: Head, then NL x T x TOPK picks (a byte each) and, for
+    // windows, as many weights (255 = 1). Windows go out at their commit, with the rows kept. It stops for good at Q4E_SELDUMP_MIB
+    struct Picks {
+        enum Kind { WINDOW = 0, CHUNK = 1, PROMPT_ROW = 2 };   // a reply's window, a chunk of a prompt, a prompt's rows read as a window
+        struct Head {
+            int magic, kind, T, pos, kept, req;   // kept: the rows committed (-1: never); req: the prompt read this belongs to
+            long long ms;                         // unix time
+            float win_ms;                         // the window's time (0: a chunk)
+            int weights;
+        };
+        static_assert(sizeof(Head) == 40, "the picks' record head");
+        FILE* f = nullptr;
+        long long cap = 0;
+        int req = 0;
+        std::vector<unsigned char> out;   // the window waiting for its commit
+        bool on() const { return f != nullptr; }
+        void open() {
+            const char* p = std::getenv("Q4E_SELDUMP");
+            if (!p) return;
+            cap = (std::getenv("Q4E_SELDUMP_MIB") ? std::atoll(std::getenv("Q4E_SELDUMP_MIB")) : 512) << 20;
+            f = std::fopen(p, "ab");
+            if (f) std::fseek(f, 0, SEEK_END);
+            std::fprintf(stderr, "q4e: expert picks %s %s (up to %lld MiB)\n", f ? "recorded in" : "NOT recorded, cannot open", p, cap >> 20);
         }
-        std::vector<int> v((size_t) NL * TMAX * TOPK), o(1, T);
+        // sel: [NL][ld][TOPK] picks, w: the same of weights or null; written at once unless hold
+        void add(int kind, int T, int pos, int kept, float win_ms, const int* sel, const float* w, int ld, bool hold) {
+            if (!f) return;
+            flush();
+            const long long now = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+            const Head h{0x32505851, kind, T, pos, kept, req, now, win_ms, w ? 1 : 0};
+            const size_t n = (size_t) NL * T * TOPK;
+            out.resize(sizeof h + (w ? 2 : 1) * n);
+            std::memcpy(out.data(), &h, sizeof h);
+            unsigned char* o = out.data() + sizeof h;
+            for (int l = 0; l < NL; ++l)
+                for (size_t i = 0; i < (size_t) T * TOPK; ++i) *o++ = (unsigned char) sel[(size_t) l * ld * TOPK + i];
+            if (w)
+                for (int l = 0; l < NL; ++l)
+                    for (size_t i = 0; i < (size_t) T * TOPK; ++i)
+                        *o++ = (unsigned char) std::max(0.f, std::min(255.f, 255.f * w[(size_t) l * ld * TOPK + i] + .5f));
+            if (!hold) flush();
+        }
+        void commit(int kept) {
+            if (out.empty()) return;
+            std::memcpy(out.data() + offsetof(Head, kept), &kept, sizeof kept);
+            flush();
+        }
+        void flush() {
+            if (out.empty() || !f) return;
+            const bool full = std::ftell(f) + (long long) out.size() > cap;
+            if (full || std::fwrite(out.data(), 1, out.size(), f) != out.size() || std::fflush(f)) {
+                std::fprintf(stderr, "q4e: expert picks: %s, no more recorded\n", full ? "Q4E_SELDUMP_MIB reached" : "a write failed");
+                std::fclose(f);
+                f = nullptr;
+            }
+            out.clear();
+        }
+    } picks;
+    // right after window(): its picks and weights are still on card 0
+    void dump_picks(int kind, int T, int pos, float win_ms) {
+        if (!picks.on()) return;
+        const size_t n = (size_t) NL * TMAX * TOPK;
+        static std::vector<int> v(2 * n);
         CK(cudaSetDevice(k[0].dev));
         CK(cudaMemcpy(v.data(), k[0].w_seldump, v.size() * sizeof(int), cudaMemcpyDeviceToHost));
-        for (int l = 0; l < NL; ++l) o.insert(o.end(), v.begin() + (size_t) l * TMAX * TOPK, v.begin() + ((size_t) l * TMAX + T) * TOPK);
-        std::fwrite(o.data(), sizeof(int), o.size(), f);
-        std::fflush(f);
+        std::vector<float> w(n);
+        std::memcpy(w.data(), v.data() + n, n * sizeof(float));
+        const bool hold = kind == Picks::WINDOW;
+        picks.add(kind, T, pos, hold ? -1 : T, win_ms, v.data(), w.data(), TMAX, hold);
     }
-    bool seldump_off = false;
     void window(const int* toks, int T, int pos0, int* next, std::vector<float>* last, bool snap = false, int* fold_md = nullptr) {
         Acc accw{t_win, n_win};
         const auto wt0 = std::chrono::steady_clock::now();
@@ -4628,6 +4681,7 @@ class Served : public ServeEngine {
             ~Rows() { en.drop_rows(0); }
         } rows_go{en};
         catch_up(ids[0]);
+        ++en.picks.req;
         const int pos0 = (int) en.hist.size();
         if (pos0 + n > MAXPOS) throw std::runtime_error("q4e serve: past the KV's " + std::to_string(MAXPOS) + " positions");
         int nxt = -1, start = 0;
@@ -4654,6 +4708,7 @@ class Served : public ServeEngine {
             if (i == n - 1 && (n > 1 || en.ck_pos != pos0)) en.save_ckpt(), ck_new = true, memlog("the checkpoint saved");
             const int T = i < n - 1 ? std::min(TMAX, n - 1 - i) : 1;
             en.window(ids + i, T, pos0 + i, nx.data(), nullptr);
+            en.dump_picks(Engine::Picks::PROMPT_ROW, T, pos0 + i, 0.f);
             if (en.d2) en.d2->keep(0, T, en.hist);
             nxt = nx[T - 1];
             lrow = T - 1;
@@ -4698,7 +4753,7 @@ class Served : public ServeEngine {
         vpos = (int) en.hist.size();
         vwin.assign(win, win + n);
         en.window(win, n, vpos, next, nullptr, n > 1, folded ? fmd.data() : nullptr);
-        en.dump_picks(n);
+        en.dump_picks(Engine::Picks::WINDOW, n, vpos, (float) ms(t1, std::chrono::steady_clock::now()));
         lrow = 0;
         vnext.assign(next, next + n);
         if (prof_on) prof.cu += ms(t0, t1), prof.ver += ms(t1, std::chrono::steady_clock::now()), ++prof.rounds;
@@ -4707,6 +4762,7 @@ class Served : public ServeEngine {
         auto t0 = std::chrono::steady_clock::now();
         const int n = (int) vwin.size();
         en.commit(a, n, vpos + a + 1);
+        en.picks.commit(a + 1);
         if (en.d2) en.d2->keep(0, a + 1, en.hist), d2_kept(a);
         // Q4E_ON=nosync (7 Dec, P1c): no wait here; k_commit's copies (a rejected draft's snapshots, ~30 MB) run while the host
         // sends the tokens and makes the next round's inputs: everything after them is on the same streams (the same bits)
@@ -5639,6 +5695,7 @@ int serve_main(int argc, char** argv) {
     if (mtp) en.capture_mtp();
     en.capture_d2();
     if (mtp) memstep("MTP graphs");
+    en.picks.open();
     en.pf = pf::make_reader(en, mtp, a.batch > 1);
     memstep("reader");
     std::fprintf(stderr, "q4e: GB free on the cards after: %s\n", mem.c_str());

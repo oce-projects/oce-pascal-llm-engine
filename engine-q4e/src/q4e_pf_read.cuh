@@ -1079,6 +1079,17 @@ struct Reader {
         return v;
     }
     // tokens toks[0..T) at positions pos0.. (with mtp: toks[T] is the next token); its end recorded in fin[set]
+    // Engine::picks: card 0's picks of the chunks of each staging set, [NL][TM][TOPK] in page-locked memory; written once the chunk is done
+    int* h_sel[2] = {};
+    int sel_T[2] = {}, sel_pos[2] = {};
+    void keep_picks(int s, int il, int t0, const Bufs& bb, int T) {
+        if (h_sel[s])
+            CK(cudaMemcpyAsync(h_sel[s] + ((size_t) il * TM + t0) * TOPK, bb.sel, (size_t) T * TOPK * sizeof(int), cudaMemcpyDeviceToHost, bb.st));
+    }
+    void write_picks(int s) {
+        if (h_sel[s] && sel_T[s]) en.picks.add(Engine::Picks::CHUNK, sel_T[s], sel_pos[s], sel_T[s], 0.f, h_sel[s], nullptr, TM, false);
+        sel_T[s] = 0;
+    }
     void chunk(const int* toks, int T, int pos0) {
         const int s = nchunk++ & 1;
         if (cp_on[s])
@@ -1090,6 +1101,10 @@ struct Reader {
             en.ple_rows(toks[t], h_pemb[s] + (size_t) t * N);
             en.hist.push_back(toks[t]);
             if (mtp) en.emb_row(toks[t + 1], pos0 + t + 1, h_memb[s] + (size_t) t * N);
+        }
+        if (en.picks.on()) {
+            if (!h_sel[s]) CK(cudaHostAlloc(&h_sel[s], (size_t) NL * TM * TOPK * sizeof(int), cudaHostAllocPortable));
+            sel_T[s] = T, sel_pos[s] = pos0;
         }
         const int nh = T >= 128 ? 2 : 1;   // short chunks in one piece: their exchanges are small, the halves' launches are not
         hlen[0] = nh == 2 ? (T / 2 + 3) / 4 * 4 : T;
@@ -1209,6 +1224,7 @@ struct Reader {
                         CK(cudaStreamWaitEvent(bb.st, G[c][h], 0));
                         if (c == 0) mark("mixed (waits)");
                         Chunk::route(bb, L, hlen[h]);
+                        if (c == 0) keep_picks(s, il, h ? hlen[0] : 0, bb, hlen[h]);
                         Chunk::group(bb, hlen[h]);
                         if (c == 0) mark("route + group");
                         Chunk::experts(bb, L, hlen[h]);
@@ -1234,6 +1250,7 @@ struct Reader {
                     Chunk::hc(bb, L.hcf_norm, L.hcf_di, L.hcf_up, hlen[h], cxn_on());
                     if (c == 0) mark("hc");
                     Chunk::route(bb, L, hlen[h]);
+                    if (c == 0) keep_picks(s, il, h ? hlen[0] : 0, bb, hlen[h]);
                     Chunk::group(bb, hlen[h]);
                     if (c == 0) mark("route + group");
                     Chunk::experts(bb, L, hlen[h]);
@@ -1319,8 +1336,10 @@ struct Reader {
             i += T;
             if (prev >= 0) {
                 for (int c = 0; c < 2; ++c) CK(cudaEventSynchronize(fin[ps][c]));
+                write_picks(ps);
                 if (done && !done(prev)) {
                     en.sync();
+                    write_picks(s);
                     return false;
                 }
             }
@@ -1328,6 +1347,7 @@ struct Reader {
         }
         if (en.d2) en.d2->prompt(d2_from, en.hist);
         en.sync();
+        if (prev >= 0) write_picks(ps);
         if (done) done(n);
         return true;
     }

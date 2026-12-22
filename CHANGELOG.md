@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.1 - 2026-12-22
+
+- `Q4E_SELDUMP=FILE` works while serving: the experts every token picked, for reply windows (with weights, window time and the rows
+  kept) and prompt chunks. Numbers only, no text; off by default; it stops at `Q4E_SELDUMP_MIB` (512).
+- `tools/expert_routes`: `routes_dump.cpp` records the picks of texts through llama.cpp, `routes_place.py` judges placements of whole
+  experts on two and three cards from either recording.
+- `bench/mb_q8x.cu`: the gate and up products of an expert cut for three and four cards.
+
 ## 0.1.0 - 2026-12-22
 
 - Import of q4e from Scream-P100 `b202038` (MIT, Megla123), unchanged, as the first commit.
