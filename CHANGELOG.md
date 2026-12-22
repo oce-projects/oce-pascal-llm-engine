@@ -7,6 +7,7 @@
 - `tools/expert_routes`: `routes_dump.cpp` records the picks of texts through llama.cpp, `routes_place.py` judges placements of whole
   experts on two and three cards from either recording.
 - `tools/replay/request_study.py`: what saved points and drafts from written text could give, from recorded requests, without a card.
+- `bench/mb_split3.cu`: a window's parts timed at a half and at the largest share of three cards, on one card.
 - `bench/mb_q8x.cu`: the gate and up products of an expert cut for three and four cards.
 
 ## 0.1.0 - 2026-12-22
