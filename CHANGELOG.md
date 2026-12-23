@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.1.3 - 2026-12-23
+
+- Kept conversations in shared pages (`src/q4e_pages.hpp`, `bench/test_pages.cpp`), in place of the parked ones. Conversations that start
+  the same share the pages (512 positions) of their common start, and a prompt goes on from any mark (a kept recurrent state) up to where
+  it differs: every `Q4E_CKP_EVERY` positions (8192, it was 65536), before a prompt's last token, and where an earlier prompt left the
+  conversation. Before, a kept conversation was of use only to a prompt that started with all of it. Nothing is moved to close gaps (it
+  took up to 4.8 s) and only new pages are copied: over 40 recorded requests the time spent keeping conversations goes from 9.40 to
+  1.20 s. Gone: `Q4E_PARK_SWAP`, `Q4E_PARK_PROMPT_MAX`, `Q4E_PARK_PROMPT_EVICT`; without a conversation cache there are no marks.
+- Prompt reading with 8-bit activations (`src/q4e_pf8.cuh`, `__dp4a`), off by default: about twice the speed (2,280 against 1,124 tokens/s
+  for a prompt of 17,024 tokens on two P40), not the same bits. `Q4E_ON=pfi8`: always; `Q4E_PF_I8_FILE=FILE`: while the file exists;
+  `Q4E_PF_I8_SEED=N`: for requests with that seed alone. In that mode the cards exchange f16 sums (`Q4E_OFF=pfh`: f32).
+- Sampled replies: the 64 best tokens are found on the card right behind the window (`k_top_few`), and the draft layer picks its drafts
+  with the random numbers the sampler will use (`Guess`, `Q4E_GUESS=0`: off): the same text, more drafts right.
+- Experts picked by several rows of a window are read once for their gate and up products (from 3 rows on, `Q4E_OFF=smonce`).
+- The draft layer launched right behind the window also with a Q8_0 token table.
+- Both cards load at the same time (`Q4E_LOAD=turns`: one after the other): 167 s against 200 s for the Q8_0 file.
+- `Q4E_BENCH_NLL=N`: the bench prints the mean -log p of the last N tokens of each text. `bench/mb_pf8.cu`, `bench/mb_top.cu`.
+
 ## 0.1.2 - 2026-12-23
 
 - Shorter window kernels (`src/q4e_small.cuh`): Pascal keeps about 32 KB of code an SM and a window ran about 111 KB of it, read again

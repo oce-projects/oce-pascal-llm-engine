@@ -493,6 +493,196 @@ __global__ void __launch_bounds__(256) k_moe_down_s(const uint8_t* __restrict__ 
     }
 }
 
+// The experts of a window of TT tokens, each different one read once (23 Dec 2026). In a coding agent's use the 8 TT choices of a window
+// name 77 % of different experts at 2 tokens, 71 % at 3, 61 % at 5: the rest was read from memory again. Blocks share the work out by
+// (different expert, eight rows) and hold every token's input; the sums are k_moe_gu_s's and k_moe_down_s's, term by term
+template <int TT>
+struct Uniq {
+    uint8_t m[TT * 8][TT];   // slot i (token * 8 + choice), token t: t's choice of the same expert, 8: none
+    uint8_t ul[TT * 8];      // the first slot of each different expert
+    int n0, n1;
+};
+template <int TT>
+__device__ __forceinline__ int uniq_make(const int* __restrict__ sel, Uniq<TT>& q) {   // 256 threads; returns how many are different
+    const int tid = threadIdx.x, i = tid / TT, t = tid % TT;
+    if (i < TT * 8) {
+        const int e = sel[i];
+        int k = 8;
+#pragma unroll
+        for (int j = 0; j < 8; ++j)
+            if (sel[t * 8 + j] == e) k = j;
+        q.m[i][t] = (uint8_t) k;
+    }
+    if (tid == 0) q.n1 = 0;
+    __syncthreads();
+    bool lead = tid < TT * 8;
+    if (lead)
+#pragma unroll 1
+        for (int u = 0; u < tid / 8; ++u) lead &= q.m[tid][u] == 8;
+    const unsigned b = __ballot_sync(0xffffffffu, lead);
+    if (tid == 0) q.n0 = __popc(b);
+    if (TT > 4 && tid == 32) q.n1 = __popc(b);
+    __syncthreads();
+    if (lead) q.ul[(tid >= 32 ? q.n0 : 0) + __popc(b & ((1u << (tid & 31)) - 1u))] = (uint8_t) tid;
+    __syncthreads();
+    return q.n0 + q.n1;
+}
+// gate and up of the experts, then (SH) the shared expert's 512 gate|up rows for every token: blocks (any number)
+template <int TT, bool SH>
+__global__ void __launch_bounds__(256) k_moe_guu_s(const uint8_t* __restrict__ G, const uint8_t* __restrict__ U, size_t ebytes, const int* __restrict__ sel,
+                                                   const float* __restrict__ x, float* __restrict__ h, const int8_t* __restrict__ shq,
+                                                   const __half* __restrict__ shd, float* __restrict__ shgu) {
+    constexpr int R = 256, LP = (N / 64) * 68;
+    __shared__ __align__(16) float xs[TT * LP];
+    __shared__ float ga[8][TT];
+    __shared__ Uniq<TT> q;
+#pragma unroll 1
+    for (int j = threadIdx.x; j < TT * N / 4; j += 256) {
+        const int c = j & (N / 4 - 1);
+        *(float4*) (xs + (j / (N / 4)) * LP + 68 * (c >> 4) + 4 * (c & 15)) = *(const float4*) (x + 4 * j);
+    }
+    const int nu = uniq_make<TT>(sel, q), ne = nu * (R / 8), ni = ne + (SH ? 2 * R / 8 : 0);
+    const int warp = threadIdx.x >> 5, lane = threadIdx.x & 31, qq = lane & 3;
+    int it = blockIdx.x;
+    KQ<T_Q8_X> nx;
+    auto load = [&](int i, int up) {
+        const int r = (i & (R / 8 - 1)) * 8 + warp;
+        kq_load<T_Q8_X>((up ? U : G) + (size_t) sel[q.ul[i / (R / 8)]] * ebytes + (size_t) (8 * r + (lane >> 2)) * Q8X_SB, qq, nx);
+    };
+    if (it < ne) load(it, 0);
+#pragma unroll 1
+    for (; it < ne; it += gridDim.x) {
+        const int s = q.ul[it / (R / 8)], r = (it & (R / 8 - 1)) * 8 + warp;
+#pragma unroll 1
+        for (int up = 0; up < 2; ++up) {
+            const KQ<T_Q8_X> c = nx;
+            if (!up) load(it, 1);
+            else if (it + (int) gridDim.x < ne) load(it + gridDim.x, 0);
+#pragma unroll 1
+            for (int t = s >> 3; t < TT; ++t) {
+                const int k = q.m[s][t];
+                if (k == 8) continue;
+                const float v = warp_sum(kq_dot<T_Q8_X>(c, qq, xs + t * LP + 68 * lane, 0.f, 0.f));
+                if (lane) continue;
+                if (!up) ga[warp][t] = v;
+                else h[(t * 8 + k) * R + r] = silu(ga[warp][t]) * v;
+            }
+        }
+    }
+    if constexpr (SH) {
+#pragma unroll 1
+        for (; it < ni; it += gridDim.x) {
+            const int r = (it - ne) * 8 + warp;
+            const int8_t* qr = shq + (size_t) r * N;
+            const __half* dr = shd + (size_t) r * (N >> 5);
+            int4 n4 = __ldg((const int4*) (qr + 16 * lane));
+            float nsc = __half2float(dr[lane >> 1]), a[TT];
+#pragma unroll
+            for (int t = 0; t < TT; ++t) a[t] = 0.f;
+#pragma unroll 1
+            for (int j = 0; j < N / 512; ++j) {
+                float wf[16];
+                s8x16(n4, wf);
+                const float sc = nsc;
+                if (j < N / 512 - 1) {
+                    n4 = __ldg((const int4*) (qr + 512 * (j + 1) + 16 * lane));
+                    nsc = __half2float(dr[16 * (j + 1) + (lane >> 1)]);
+                }
+                const float* xb = xs + 68 * (8 * j + (lane >> 2)) + 16 * (lane & 3);
+#pragma unroll
+                for (int t = 0; t < TT; ++t) {
+                    float s = 0.f;
+#pragma unroll
+                    for (int v = 0; v < 16; v += 4) {
+                        const float4 x4 = *(const float4*) (xb + t * LP + v);
+                        s += wf[v] * x4.x;
+                        s += wf[v + 1] * x4.y;
+                        s += wf[v + 2] * x4.z;
+                        s += wf[v + 3] * x4.w;
+                    }
+                    a[t] += sc * s;
+                }
+            }
+#pragma unroll
+            for (int t = 0; t < TT; ++t) {
+                const float v = warp_sum(a[t]);
+                if (lane == 0) shgu[t * 2 * R + r] = 0.f + 1.f * v;
+            }
+        }
+    }
+}
+// down: a warp has a row; eight different experts at a time, a quarter of a row of one a lane; each quarter's sum waits in shared memory
+// for the token's other experts, then the sum over the lanes as k_moe_down_s makes it
+template <int TT, bool SH>
+__global__ void __launch_bounds__(256) k_moe_downu_s(const uint8_t* __restrict__ Dw, size_t ebytes, const int* __restrict__ sel, const float* __restrict__ wsel,
+                                                     const float* __restrict__ h, float* __restrict__ y, const int8_t* __restrict__ shq,
+                                                     const __half* __restrict__ shd, const float* __restrict__ shgu, const float* __restrict__ gs, int gstride) {
+    __shared__ __align__(16) float hs[TT * 32 * 68];
+    __shared__ __align__(16) float p[TT * 256];   // the shared expert's input at first, then [warp][slot][quarter]
+    __shared__ Uniq<TT> q;
+    const int warp = threadIdx.x >> 5, lane = threadIdx.x & 31, qq = lane & 3;
+#pragma unroll 1
+    for (int j = threadIdx.x; j < TT * 512; j += 256) *(float4*) (hs + 68 * (j >> 4) + 4 * (j & 15)) = *(const float4*) (h + 4 * j);
+    if (SH)
+#pragma unroll 1
+        for (int t = 0; t < TT; ++t) p[t * 256 + threadIdx.x] = silu(shgu[t * 512 + threadIdx.x]) * shgu[t * 512 + 256 + threadIdx.x];
+    const int nu = uniq_make<TT>(sel, q), ns = (nu + 7) / 8;
+    float4 x0[SH ? TT : 1], x1[SH ? TT : 1];
+    float g[SH ? TT : 1], wk[TT];
+#pragma unroll
+    for (int t = 0; t < TT; ++t) {
+        wk[t] = wsel[t * 8 + (lane >> 2)];
+        if (SH) x0[t] = *(const float4*) (p + t * 256 + 8 * lane), x1[t] = *(const float4*) (p + t * 256 + 8 * lane + 4), g[t] = sigm(gs[t * gstride]);
+    }
+    __syncthreads();
+    float* const pw = p + warp * TT * 32;
+    KQ<T_Q8_X> nx;
+    auto load = [&](int rg, int s) {
+        const int u = s * 8 + (lane >> 2);
+        if (u < nu) kq_load<T_Q8_X>(Dw + (size_t) sel[q.ul[u]] * ebytes + (size_t) (rg * 8 + warp) * Q8X_SB, qq, nx);
+    };
+    int rg = blockIdx.x;
+    if (rg < N / 8) load(rg, 0);
+#pragma unroll 1
+    for (; rg < N / 8; rg += gridDim.x) {
+        const int r = rg * 8 + warp;
+#pragma unroll 1
+        for (int s = 0; s < ns; ++s) {
+            const KQ<T_Q8_X> c = nx;
+            if (s + 1 < ns) load(rg, s + 1);
+            else if (rg + (int) gridDim.x < N / 8) load(rg + gridDim.x, 0);
+            const int u = s * 8 + (lane >> 2), i = u < nu ? q.ul[u] : 0;
+            int t = u < nu ? i >> 3 : TT;
+            while (t < TT) {
+                const int sl = t * 8 + q.m[i][t];
+                pw[sl * 4 + qq] = kq_dot<T_Q8_X>(c, qq, hs + 68 * (sl * 4 + qq), 0.f, 0.f);
+                do ++t;
+                while (t < TT && q.m[i][t] == 8);
+            }
+        }
+        __syncwarp();
+        int2 w2;
+        float sc = 0.f;
+        if (SH) w2 = __ldg((const int2*) (shq + (size_t) r * 256 + 8 * lane)), sc = __half2float(shd[(size_t) r * 8 + (lane >> 2)]);
+#pragma unroll
+        for (int t = 0; t < TT; ++t) {
+            const float v = warp_sum(wk[t] * pw[t * 32 + lane]);
+            if constexpr (SH) {
+                const float4 f0 = s8x4((uint32_t) w2.x), f1 = s8x4((uint32_t) w2.y);
+                float sv = 0.f;
+                sv += f0.x * x0[t].x, sv += f0.y * x0[t].y, sv += f0.z * x0[t].z, sv += f0.w * x0[t].w;
+                sv += f1.x * x1[t].x, sv += f1.y * x1[t].y, sv += f1.z * x1[t].z, sv += f1.w * x1[t].w;
+                float a = 0.f;
+                a += sc * sv;
+                a = warp_sum(a);
+                if (lane == 0) y[t * N + r] = (0.f + v) + g[t] * 1.f * a;
+            } else if (lane == 0) {
+                y[t * N + r] = 0.f + v;
+            }
+        }
+    }
+}
+
 // k_w_gdn<TT, RR> for one conversation and a window of up to TG tokens: the keys and queries read four at a time, the rows in shared
 // memory in loops, one copy of a token's code
 template <int TT, int RR>

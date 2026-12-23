@@ -217,6 +217,41 @@ public:
         cand_.assign(pool_.begin(), pool_.begin() + (long) keep);
         return draw();
     }
+    // before generate()'s verify of 1 + drafts rows: the engine makes the lists that pick() will ask for with the window
+    void ahead(int nrows, const int* drafts, const std::vector<int>& seen) {
+        if (cards_) needs(0, nrows, drafts, seen);
+        if (cards_) e_->top_ahead(nrows, k_, bias_, adj_);
+    }
+    // the draft layer's guess at the pick j places on (ServeEngine::Guess): its candidates through the same rules, with the random number
+    // that pick will take. A pick takes one number, so they are known ahead: a copy of the generator (look_ahead, once a round)
+    bool guesses() const {
+        static const bool on = [] { const char* v = std::getenv("Q4E_GUESS"); return !(v && std::string(v) == "0"); }();
+        return on && s_.temperature > 0.f && s_.bias.empty();
+    }
+    void look_ahead(int n) {
+        std::mt19937_64 g = rng_;
+        ahead_.resize((size_t) n);
+        for (double& u : ahead_) u = std::uniform_real_distribution<double>(0.0, 1.0)(g);
+    }
+    int guess(const int* before, int j, const std::vector<int>& recent, std::vector<std::pair<float, int>>& c, ServeEngine::Sure& q) {
+        if (c.empty() || j >= (int) ahead_.size()) return -1;
+        if (s_.penalizes()) {
+            std::vector<int> seen(recent.end() - (long) std::min(recent.size(), (size_t) s_.pen_last_n), recent.end());
+            seen.insert(seen.end(), before, before + j);
+            count(seen);
+            for (auto& x : c)
+                for (const auto& [id, n] : cnt_)
+                    if (id == x.second) penalty(x.first, n);
+        }
+        std::sort(c.begin(), c.end(), better);
+        cand_.assign(c.begin(), c.begin() + (long) std::min(c.size(), (size_t) TOPK_N));
+        const int t = draw(ahead_[(size_t) j], &q);
+        // how sure: the draft layer's error moves the borders between tokens, so what counts is the distance from the nearest one. A
+        // first guess at the curve; the draft log has p and margin to fit it
+        q.conf = q.p + (1.f - q.p) * std::min(1.f, q.margin / 0.35f);
+        if (q.margin < 0.05f) q.conf *= 0.5f + 10.f * q.margin;
+        return t;
+    }
     int pick(const float* logits, const std::vector<int>& recent) {
         row_.assign(logits, logits + vocab_);
         for (const auto& [id, b] : s_.bias) row_[(size_t) id] += b;
@@ -230,8 +265,8 @@ private:
     static bool better(const std::pair<float, int>& a, const std::pair<float, int>& b) {
         return a.first > b.first || (a.first == b.first && a.second < b.second);
     }
-    // rows r .. of the window from the cards, as many as fit; cards_ off for good when the engine does not do it
-    void ask(int lane, int r, int nrows, const int* drafts, const std::vector<int>& seen) {
+    // what the picks of rows r .. need: the bias on the cards, the ids the penalties may move, the candidates a row (k_)
+    void needs(int r, int nrows, const int* drafts, const std::vector<int>& seen) {
         const bool sampled = s_.temperature > 0.f, pen = sampled && s_.penalizes();
         if (bias_ < 0 && !s_.bias.empty() && (bias_ = e_->bias_load(s_.bias)) < 0) {
             cards_ = false;
@@ -247,6 +282,11 @@ private:
             adj_.erase(std::remove_if(adj_.begin(), adj_.end(), [&](int id) { return id < 0 || id >= vocab_; }), adj_.end());
         }
         k_ = std::min(vocab_, (sampled ? TOPK_N : 1) + (int) adj_.size());
+    }
+    // rows r .. of the window from the cards, as many as fit; cards_ off for good when the engine does not do it
+    void ask(int lane, int r, int nrows, const int* drafts, const std::vector<int>& seen) {
+        needs(r, nrows, drafts, seen);
+        if (!cards_) return;
         int n = nrows - r;
         while (n > 0 && !e_->top_rows(lane, r, n, k_, bias_, adj_)) n /= 2;
         cards_ = n > 0;
@@ -299,7 +339,8 @@ private:
         }
         std::sort(cand_.begin(), cand_.end(), worse);
     }
-    int draw() {
+    int draw() { return draw(std::uniform_real_distribution<double>(0.0, 1.0)(rng_), nullptr); }
+    int draw(double u01, ServeEngine::Sure* q) {
         const int k = s_.top_k <= 0 || s_.top_k > (int) cand_.size() ? (int) cand_.size() : s_.top_k;
         int keep = k;
         const double mx = cand_[0].first;
@@ -326,10 +367,19 @@ private:
         p_.assign((size_t) keep, 0.0);
         double sum = 0.0;
         for (int i = 0; i < keep; ++i) sum += p_[(size_t) i] = std::exp(cand_[(size_t) i].first * inv_t - smx);
-        const double u = std::uniform_real_distribution<double>(0.0, 1.0)(rng_) * sum;
+        const double u = u01 * sum;
         double cum = 0.0;
-        for (int i = 0; i < keep; ++i)
-            if (u < (cum += p_[(size_t) i])) return cand_[(size_t) i].second;
+        for (int i = 0; i < keep; ++i) {
+            const double from = cum;
+            if (u < (cum += p_[(size_t) i]) || i == keep - 1) {
+                if (q) {   // as shares of 1: the pick's probability, u's distance from the places where another token would be picked
+                    q->p = (float) (p_[(size_t) i] / sum);
+                    q->margin = (float) (std::min(i ? u - from : 1e9, i < keep - 1 ? cum - u : 1e9) / sum);
+                    q->margin = std::max(0.f, std::min(q->margin, 1.f));
+                }
+                return cand_[(size_t) i].second;
+            }
+        }
         return cand_[(size_t) keep - 1].second;
     }
 
@@ -347,6 +397,7 @@ private:
     bool cards_ = false;
     int bias_ = -1, k_ = 0, r0_ = 0, r1_ = 0;   // the bias's handle, the candidates a row, the rows the engine holds
     std::vector<int> adj_, have_;
+    std::vector<double> ahead_;   // the numbers the next picks will take
     std::vector<std::pair<float, int>> pool_;
 };
 
@@ -591,10 +642,11 @@ DraftHook default_drafts(ServeEngine& e, const ServeArgs& a) {
     if ((K <= 0 && KM <= 0) || e.max_window() < 2) return nullptr;
     const char* mv = std::getenv("Q4E_LOOKUP_MIN");
     const int nmin_mtp = mv ? std::atoi(mv) : 6;
-    // Q4E_ARMS="2/0.6/0/6,4/0.45/0.6/6": policies taken in turn, one a request, to compare them on live traffic (with Q4E_DRAFTLOG):
-    // MTP drafts at most / the first one's least probability / the least product of all (0: each like the first) / Q4E_LOOKUP_MIN
+    // Q4E_ARMS="2/0.6/0/6/15,4/0.5/0.65/6/4": policies taken in turn, one a request, to compare them on live traffic (with
+    // Q4E_DRAFTLOG): MTP drafts at most / the first one's least probability / the least product of all (0: each like the first) /
+    // Q4E_LOOKUP_MIN / the prompt's drafts at most, --lookup of them once a round of them was all right
     struct Arm {
-        int spec, nmin;
+        int spec, nmin, cap;
         float first, chain;
     };
     std::vector<Arm> arms;
@@ -602,7 +654,7 @@ DraftHook default_drafts(ServeEngine& e, const ServeArgs& a) {
         for (const char* p = v; *p;) {
             Arm m{};
             int used = 0;
-            if (std::sscanf(p, "%d/%f/%f/%d%n", &m.spec, &m.first, &m.chain, &m.nmin, &used) != 4) {
+            if (std::sscanf(p, "%d/%f/%f/%d/%d%n", &m.spec, &m.first, &m.chain, &m.nmin, &m.cap, &used) != 5) {
                 std::fprintf(stderr, "q4e serve: Q4E_ARMS not understood at \"%s\": one policy for all\n", p);
                 arms.clear();
                 break;
@@ -612,20 +664,27 @@ DraftHook default_drafts(ServeEngine& e, const ServeArgs& a) {
             if (*p == ',') ++p;
         }
     if (!arms.empty()) std::fprintf(stderr, "q4e serve: %zu draft policies in turn, one a request\n", arms.size());
-    return [&e, K, KM0 = KM, nmin0 = nmin_mtp, arms](const std::vector<int>& ctx, int room) {
-        int KM = KM0, nmin_mtp = nmin0;
+    // the last round's drafts from the prompt and the reply's length then: all right when it grew by one more than them
+    return [&e, K, KM0 = KM, nmin0 = nmin_mtp, arms, sent = (size_t) 0, at = (size_t) 0](const std::vector<int>& ctx, int room) mutable {
+        int KM = KM0, nmin_mtp = nmin0, cap = K;
         if (!arms.empty()) {
             const int i = e.requests() % (int) arms.size();
-            KM = arms[(size_t) i].spec, nmin_mtp = arms[(size_t) i].nmin;
+            KM = arms[(size_t) i].spec, nmin_mtp = arms[(size_t) i].nmin, cap = arms[(size_t) i].cap;
             e.draft_policy(arms[(size_t) i].first, arms[(size_t) i].chain, i);
         }
+        if (sent && ctx.size() == at + sent + 1) cap = K;
+        cap = std::min(cap, K);
+        sent = 0, at = ctx.size();
         int m = 0;
-        std::vector<int> d = K > 0 ? lookup_drafts(ctx, std::min(K, room), 3, 16, &m) : std::vector<int>{};
+        std::vector<int> d = cap > 0 ? lookup_drafts(ctx, std::min(cap, room), 3, 16, &m) : std::vector<int>{};
         if (KM > 0 && (d.empty() || m < nmin_mtp)) {
             std::vector<int> md((size_t) std::min(std::max(KM, e.draft_cap()), room));
             const int n = e.draft(ctx.back(), (int) md.size(), md.data());
             if (n > 0) d.assign(md.begin(), md.begin() + std::min(n, (int) md.size()));
-        }
+            else if (arms.empty()) sent = d.size();
+            else d.clear();   // a short match, and the draft layer does not believe in any token: neither (they gave 56 tokens/s, one row 86)
+        } else
+            sent = d.size();
         return d;
     };
 }
@@ -683,6 +742,14 @@ Finish generate(ServeEngine& e, int first, const GenRequest& r, const DraftHook&
     }
     const int W = std::max(1, e.max_window());
     std::vector<int> win((size_t) W), next((size_t) W), seen;
+    // a sampled reply: the draft layer guesses with the sampler's own numbers
+    struct Unguess {
+        ServeEngine& e;
+        ~Unguess() { e.draft_guess(nullptr); }
+    } unguess{e};
+    const bool guesses = full && pk->guesses();
+    if (guesses)
+        e.draft_guess([&](const int* before, int j, std::vector<std::pair<float, int>>& c, ServeEngine::Sure& q) { return pk->guess(before, j, recent, c, q); });
     // Q4E_SERVE_PROF=1: where a round's time goes, from this loop's side (ms, printed when the reply ends)
     static const bool lp = [] { const char* v = std::getenv("Q4E_SERVE_PROF"); return v && std::string(v) == "1"; }();
     struct LoopProf {
@@ -711,6 +778,7 @@ Finish generate(ServeEngine& e, int first, const GenRequest& r, const DraftHook&
         L.lap();
         // drafts within the window, the reply's budget (a window gives its accepted drafts and one more) and the context
         const int room = std::min({W - 1, dcap, r.max_new - st.generated - 1, e.max_context() - (int) e.tokens().size() - 2});
+        if (guesses) pk->look_ahead(W);
         std::vector<int> d = drafts && room > 0 ? drafts(ctx, room) : std::vector<int>{};
         if ((int) d.size() > std::max(room, 0)) d.resize((size_t) std::max(room, 0));
         if ((int) e.tokens().size() + 1 + (int) d.size() > e.max_context()) return Finish::length;
@@ -718,6 +786,7 @@ Finish generate(ServeEngine& e, int first, const GenRequest& r, const DraftHook&
         win[0] = cur;
         std::copy(d.begin(), d.end(), win.begin() + 1);
         L.dr += L.lap();
+        if (full) pk->ahead(n, d.data(), recent);
         e.verify(win.data(), n, next.data());
         L.ver += L.lap();
         // a: the drafts accepted (each where the request's own pick equals it), nxt: the token after them
@@ -1244,6 +1313,10 @@ int serve(ServeEngine& e, const ServeArgs& a, std::istream& in, std::FILE* out) 
             const int total = (int) r.ids.size();
             int read = 0;
             auto last_pp = Clock::now() - std::chrono::hours(1);
+            // Q4E_PF_I8_SEED=N: a request with that seed has its prompt read with 8-bit activations, the others not: a way to test the
+            // quality of that read beside real work
+            static const char* const i8s = std::getenv("Q4E_PF_I8_SEED");
+            e.read_fast(i8s && r.s.seed && *r.s.seed == std::strtoull(i8s, nullptr, 10));
             const int first = e.prefill(r.ids.data() + kept, total - kept, [&](int done) {
                 read = done;
                 if (done >= total - kept || ms_since(last_pp) >= PP_EVERY_MS) {

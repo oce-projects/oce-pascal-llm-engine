@@ -35,6 +35,7 @@ public:
     GgufMin& operator=(const GgufMin&) = delete;
     const GTensor& t(const std::string& name) const;   // throws when missing
     const GTensor* find(const std::string& name) const;
+    void will_need(const std::string& prefix) const;         // the tensors whose names start so: asked from the disk ahead of their use
     int64_t i(const std::string& key) const;
     double f(const std::string& key) const;
     const std::string& s(const std::string& key) const;

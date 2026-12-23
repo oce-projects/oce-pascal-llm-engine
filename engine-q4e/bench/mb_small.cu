@@ -41,7 +41,7 @@ int main() {
     const int8_t* q = up(hq); const __half* d = up(hd); const float *x = up(hx), *w = up(hw), *sq = up(hs), *lip0 = up(hl), *rw = up(hr); float* res = up(hx);
     constexpr int NE = 64, R = 256; std::vector<uint8_t> he((size_t) NE * R * 8 * Q8X_SB); for (size_t i = 0; i < he.size(); ++i) he[i] = (uint8_t) g();
     for (size_t s = 0; s < he.size(); s += Q8X_SB) for (int i = 0; i < 8; ++i) { const __half h = __float2half(rf(2e-3f)); std::memcpy(&he[s + 2 * i], &h, 2); }
-    std::vector<int> sel(TMAX * 8); for (auto& v : sel) v = g() % NE; const uint8_t* E = up(he); const int* ds = up(sel); std::vector<float> hws(TMAX * 8); for (auto& v : hws) v = .1f + rf(.09f); const float* wd = up(hws);
+    std::vector<int> sel(TMAX * 8); for (int t = 0; t < TMAX; ++t) for (int k = 0; k < 8; ++k) for (bool dup = true; dup;) { sel[t * 8 + k] = (int) (g() % (t % 2 ? 20 : NE)); dup = false; for (int j = 0; j < k; ++j) dup |= sel[t * 8 + j] == sel[t * 8 + k]; } const uint8_t* E = up(he); const int* ds = up(sel); std::vector<float> hws(TMAX * 8); for (auto& v : hws) v = .1f + rf(.09f); const float* wd = up(hws);
     std::vector<uint16_t> hb((size_t) 257 * N); for (size_t i = 0; i < hb.size(); ++i) { uint32_t u; std::memcpy(&u, &hr[i], 4); hb[i] = (uint16_t) (u >> 16); }
     const uint16_t* rb = up(hb);
     const size_t ny = (size_t) TMAX * D + 4096; float* y = up(std::vector<float>(ny + 4096)); float* li = up(std::vector<float>((size_t) TMAX * (LR + HC)));
@@ -80,6 +80,7 @@ int main() {
             auto two = [&] { k_moe_gu_s<1><<<dim3(T, 128), 256, 0, st>>>(E, E + 8 * Q8X_SB, (size_t) (R - 1) * 8 * Q8X_SB, ds, x, y, 256); k_gq8_s<2048, T><<<64, 256, sm, st>>>(q, d, x, N, y + (size_t) T * 2048, 512, 512); };
             auto one = [&] { k_moe_gu_s<1, true><<<dim3(T, 128 + 64), 256, 0, st>>>(E, E + 8 * Q8X_SB, (size_t) (R - 1) * 8 * Q8X_SB, ds, x, y, 256, q, d, y + (size_t) T * 2048); };
             same("experts+shared", T, y, (size_t) T * (2048 + 512), two, one);
+            if constexpr (T > 1) for (int gr : {30, 60, 90, 120}) same(("read once " + std::to_string(gr)).c_str(), T, y, (size_t) T * (2048 + 512), one, [&, gr] { k_moe_guu_s<T, true><<<gr, 256, 0, st>>>(E, E + 8 * Q8X_SB, (size_t) (R - 1) * 8 * Q8X_SB, ds, x, y, q, d, y + (size_t) T * 2048); });
         }
         {   // down with the shared expert: its gate|up through k_w_swiglu, or as they are
             const float *hh = x, *gu = x + 777, *gs = x + 5; const int8_t* sq8 = q + 4096; const __half* sd = d + 64; float* shh = li;
@@ -88,6 +89,7 @@ int main() {
             auto nw = [&](auto sh) { constexpr bool S = decltype(sh)::value; k_moe_down_s<S><<<dim3(T, N / 16), 256, 0, st>>>(E, (size_t) N * Q8X_SB, ds, wd, hh, y, sq8, sd, gu, gs, 257); };
             same("down", T, y, (size_t) T * N, [&] { old(std::false_type{}); }, [&] { nw(std::false_type{}); });
             same("down + shared", T, y, (size_t) T * N, [&] { old(std::true_type{}); }, [&] { nw(std::true_type{}); });
+            if constexpr (T > 1) for (int gr : {30, 60, 90, 128}) same(("down once " + std::to_string(gr)).c_str(), T, y, (size_t) T * N, [&] { nw(std::true_type{}); }, [&, gr] { k_moe_downu_s<T, true><<<gr, 256, 0, st>>>(E, (size_t) N * Q8X_SB, ds, wd, hh, y, sq8, sd, gu, gs, 257); });
         }
         {   // the exchange (with itself) and the combine: two launches, one (T 1: k_w_xchg8c), the new one
             static float* full = up(std::vector<float>(TMAX * N)); static unsigned* done = up(std::vector<unsigned>(1, 0u)); static unsigned* slot4 = up(std::vector<unsigned>((size_t) XR * TMAX * N, X4_NONE));

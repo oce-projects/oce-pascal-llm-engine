@@ -43,6 +43,62 @@ __global__ void __launch_bounds__(1024) k_top_rows(const float* __restrict__ x, 
     unsigned long long* o = out + ((size_t) blockIdx.y * gridDim.x + blockIdx.x) * k;
     for (int j = threadIdx.x; j < k; j += 1024) o[j] = s[j];
 }
+// the same lists without sorting the row (23 Dec 2026): grid (NB, rows), block b of row r has the values b, b + NB, .. of a card's half.
+// The best of each thread's values first; the k-th of those 1024 is a bound the k best values are not below, so only the values from the
+// bound on (some more than k) are collected and sorted. out[r][b][0 .. k) as above, k <= TOP_FEW; over[0] = 1 when a block found more
+// values than its list holds (a row of equal values): k_top_rows then
+constexpr int TOP_FEW = 256, TOP_LIST = 1024;
+__device__ __forceinline__ void top_sort(unsigned long long* s, int n) {   // descending; n a power of two, 1024 threads
+    for (int size = 2; size <= n; size <<= 1)
+        for (int stride = size >> 1; stride > 0; stride >>= 1) {
+            const int t = threadIdx.x;
+            if (t < n / 2) {
+                const int i = 2 * t - (t & (stride - 1)), j = i + stride;
+                const bool desc = (i & size) == 0 || size == n;
+                const unsigned long long a = s[i], b = s[j];
+                if (desc ? a < b : a > b) s[i] = b, s[j] = a;
+            }
+            __syncthreads();
+        }
+}
+__global__ void __launch_bounds__(1024) k_top_few(const float* __restrict__ x, int M, int base, const float* __restrict__ bias, int k,
+                                                  unsigned long long* __restrict__ out, int* __restrict__ over) {
+    __shared__ unsigned long long s[TOP_LIST];
+    __shared__ int n;
+    const int NB = gridDim.x, step = NB * 1024;
+    const float* xr = x + (size_t) blockIdx.y * M;
+    auto key = [&](int i) { return ((unsigned long long) top_ord(__ldg(xr + i) + (bias ? __ldg(bias + i) : 0.f)) << 32) | (unsigned long long) (~(uint32_t) (base + i)); };
+    const int i0 = blockIdx.x + threadIdx.x * NB;
+    unsigned long long best = 0;
+    for (int i = i0; i < M; i += step) {
+        const unsigned long long v = key(i);
+        best = v > best ? v : best;
+    }
+    s[threadIdx.x] = best;
+    if (threadIdx.x == 0) n = 0;
+    __syncthreads();
+    top_sort(s, 1024);
+    const unsigned long long bound = s[k - 1];
+    __syncthreads();
+    for (int i = i0; i < M; i += step) {
+        const unsigned long long v = key(i);
+        if (v >= bound && v) {
+            const int j = atomicAdd(&n, 1);
+            if (j < TOP_LIST) s[j] = v;
+        }
+    }
+    __syncthreads();
+    const int have = n;
+    if (have > TOP_LIST) {
+        if (threadIdx.x == 0) *over = 1;
+        return;
+    }
+    const int m = have <= 128 ? 128 : have <= 256 ? 256 : have <= 512 ? 512 : 1024;
+    if (threadIdx.x >= have && threadIdx.x < max(m, k)) s[threadIdx.x] = 0ull;
+    __syncthreads();
+    top_sort(s, m);
+    if (threadIdx.x < k) out[((size_t) blockIdx.y * NB + blockIdx.x) * k + threadIdx.x] = s[threadIdx.x];
+}
 // grid (ceil(n / 256), rows): out[r][j] = x[r][ids[j] - base] + bias for the ids of this card's half
 __global__ void k_top_at(const float* __restrict__ x, int M, int base, const float* __restrict__ bias, const int* __restrict__ ids, int n,
                          float* __restrict__ out) {

@@ -232,6 +232,13 @@ const GTensor* GgufMin::find(const std::string& name) const {
     auto it = tensors_.find(name);
     return it == tensors_.end() ? nullptr : &it->second;
 }
+void GgufMin::will_need(const std::string& prefix) const {
+    const uintptr_t pg = (uintptr_t) sysconf(_SC_PAGESIZE);
+    for (auto it = tensors_.lower_bound(prefix); it != tensors_.end() && it->first.compare(0, prefix.size(), prefix) == 0; ++it) {
+        const uintptr_t a = (uintptr_t) it->second.data / pg * pg, b = (uintptr_t) it->second.data + it->second.nbytes;
+        if (it->second.data && b > a) madvise((void*) a, b - a, MADV_WILLNEED);   // only a hint: a failure costs nothing
+    }
+}
 const GTensor& GgufMin::t(const std::string& name) const {
     const GTensor* x = find(name);
     if (!x) throw std::runtime_error("gguf_min: no tensor " + name);

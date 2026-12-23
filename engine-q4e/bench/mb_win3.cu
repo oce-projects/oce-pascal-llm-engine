@@ -127,7 +127,7 @@ struct Card {
     cudaGraph_t g{}; cudaGraphExec_t ge{};
     template <class T> T* a(size_t n) { T* p; CK(cudaMalloc(&p, n * sizeof(T))); CK(cudaMemset(p, 0, n * sizeof(T))); return p; }
 };
-enum { S_DENSE = 1, S_HCA = 2, S_HCB = 4, S_ROUTE = 8, S_GU = 16, S_X = 32, S_DOWN = 64, S_GDN64 = 128, S_GDN = 256, S_GDN80 = 512, S_XC = 1024, S_GRID = 2048, S_GUSH = 4096 };   // SMALL=mask: the kernels with less code (q4e_small.cuh)
+enum { S_DENSE = 1, S_HCA = 2, S_HCB = 4, S_ROUTE = 8, S_GU = 16, S_X = 32, S_DOWN = 64, S_GDN64 = 128, S_GDN = 256, S_GDN80 = 512, S_XC = 1024, S_GRID = 2048, S_GUSH = 4096, S_ONCE = 8192, S_DONCE = 16384 };   // SMALL=mask: the kernels with less code (q4e_small.cuh)
 static int g_small = 0;
 constexpr size_t MIXN = (size_t) (LR + HC) * D + (size_t) D * LR;   // a mixer's dense values
 constexpr size_t QPOOL = (size_t) 1400 << 20;
@@ -201,11 +201,16 @@ template <int T> static void window(Card& k, int what) {
         if (what & MOE) {
             const size_t eb = (size_t) k.rows * 8 * Q8X_SB, db = (size_t) N * k.sbd;
             const int* s = k.sel + il * PT * 8;
-            if ((g_small & S_GUSH) && k.rows == 256 && (what & SHARED)) k_moe_gu_s<1, true><<<dim3(T, k.rows / 2 + 64), 256, 0, k.st>>>(k.G + il * eb * EXPERTS, k.U + il * eb * EXPERTS, eb, s, k.mixed, k.h, k.rows, k.q + sg, k.d + sg / 32, k.gu);
+            static const int og = std::getenv("ONCE") ? std::atoi(std::getenv("ONCE")) : 60, dg = std::getenv("DONCE") ? std::atoi(std::getenv("DONCE")) : 60;   // blocks
+            if constexpr (T > 1) if ((g_small & S_ONCE) && k.rows == 256 && (what & SHARED)) k_moe_guu_s<T, true><<<og, 256, 0, k.st>>>(k.G + il * eb * EXPERTS, k.U + il * eb * EXPERTS, eb, s, k.mixed, k.h, k.q + sg, k.d + sg / 32, k.gu);
+            if (T > 1 && (g_small & S_ONCE) && k.rows == 256 && (what & SHARED)) ;
+            else if ((g_small & S_GUSH) && k.rows == 256 && (what & SHARED)) k_moe_gu_s<1, true><<<dim3(T, k.rows / 2 + 64), 256, 0, k.st>>>(k.G + il * eb * EXPERTS, k.U + il * eb * EXPERTS, eb, s, k.mixed, k.h, k.rows, k.q + sg, k.d + sg / 32, k.gu);
             else if (g_small & S_GU) k_moe_gu_s<1><<<dim3(T, k.rows / 2), 256, 0, k.st>>>(k.G + il * eb * EXPERTS, k.U + il * eb * EXPERTS, eb, s, k.mixed, k.h, k.rows);
             else k_w_moe_gu3<T_Q8_X, 2><<<dim3(T, k.rows / 2), 256, 0, k.st>>>(k.G + il * eb * EXPERTS, k.U + il * eb * EXPERTS, (size_t) 8 * Q8X_SB, eb, s, k.mixed, k.h, k.rows);
             const uint8_t* W = k.Dn + il * db * EXPERTS;
-            if (k.rows == 256 && (g_small & S_DOWN) && !rsh) k_moe_down_s<true><<<dim3(T, N / 16), 256, 0, k.st>>>(W, db, s, k.wsel, k.h, k.part, k.q + sd, k.d + sd / 32, k.gu, k.rlog + EXPERTS, EXPERTS + 1);
+            if constexpr (T > 1) if ((g_small & S_DONCE) && k.rows == 256 && (g_small & S_DOWN) && !rsh) k_moe_downu_s<T, true><<<dg, 256, 0, k.st>>>(W, db, s, k.wsel, k.h, k.part, k.q + sd, k.d + sd / 32, k.gu, k.rlog + EXPERTS, EXPERTS + 1);
+            if (T > 1 && (g_small & S_DONCE) && k.rows == 256 && (g_small & S_DOWN) && !rsh) ;
+            else if (k.rows == 256 && (g_small & S_DOWN) && !rsh) k_moe_down_s<true><<<dim3(T, N / 16), 256, 0, k.st>>>(W, db, s, k.wsel, k.h, k.part, k.q + sd, k.d + sd / 32, k.gu, k.rlog + EXPERTS, EXPERTS + 1);
             else if (k.rows == 256) k_w_moe_down3<T_Q8_X, 2, true><<<dim3(T, N / 16), 256, 0, k.st>>>(W, (size_t) Q8X_SB, db, s, k.wsel, k.h, k.part, k.q + sd, k.d + sd / 32, k.shh, k.rlog + EXPERTS, EXPERTS + 1);
             else if (k.rows == 192) k_down_cut<6, 2><<<dim3(T, N / 16), 256, 0, k.st>>>(W, db, s, k.wsel, k.h, k.part);
             else k_down_cut<5, 2><<<dim3(T, N / 16), 256, 0, k.st>>>(W, db, s, k.wsel, k.h, k.part);

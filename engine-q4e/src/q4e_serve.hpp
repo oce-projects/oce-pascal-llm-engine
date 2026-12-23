@@ -83,11 +83,25 @@ public:
         (void) lane, (void) r0, (void) nrows, (void) k, (void) bias, (void) ids;
         return false;
     }
+    // the rows 0 .. nrows - 1 of the next verify, said before it: an engine can make their lists behind the window (top_rows with the
+    // same arguments then only takes them)
+    virtual void top_ahead(int nrows, int k, int bias, const std::vector<int>& ids) { (void) nrows, (void) k, (void) bias, (void) ids; }
     virtual void top_row(int r, int k, std::vector<std::pair<float, int>>& out) { (void) r, (void) k, (void) out; }
     virtual float top_at(int r, int j) {
         (void) r, (void) j;
         return 0.f;
     }
+    // a sampled reply's drafts (23 Dec 2026): guess(before, j, c, q) gives draft j (after the drafts before[0 .. j)) from the draft layer's
+    // best candidates c = (logit, id), with the random number the sampler will use for that very token: drafts and picks then differ only
+    // where the two layers' distributions do. q: how sure it is (the gates' measure), its probability, its distance from another pick.
+    // Drafts only: the reply's tokens are the same with and without. Empty: the likeliest token
+    struct Sure {
+        float conf = 0.f, p = 0.f, margin = 0.f;
+    };
+    using Guess = std::function<int(const int* before, int j, std::vector<std::pair<float, int>>& c, Sure& q)>;
+    virtual void draft_guess(Guess g) { (void) g; }
+    // the next prompt's read with 8-bit activations (faster, not the same bits) for this request alone
+    virtual void read_fast(bool on) { (void) on; }
     // the draft layer (MTP), optional: up to k tokens after `last` (the token the next verify starts with); 0: none
     virtual int draft(int last, int k, int* out) {
         (void) last, (void) k, (void) out;

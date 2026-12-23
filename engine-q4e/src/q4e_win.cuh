@@ -4794,10 +4794,19 @@ __global__ void k_fold_tok(const float* __restrict__ am, unsigned long long* pee
 }
 // a token row of the IQ4_NL table (page-locked host memory, mapped) to f32 as the host's iq4nl_row makes it; blocks T. Q6: the
 // Q6_K table of UD-Q5_K_XL (12 Dec) as the host's deq_k_row makes it: (d * sc) * (q - 32), the same two roundings
-template <bool Q6 = false>
+template <bool Q6 = false, bool Q8 = false>   // Q8: the Q8_0 table of ggml-org's Q8_0 file (23 Dec) as the host's q8_0_row makes it
 __global__ void __launch_bounds__(256) k_fold_emb(const uint8_t* __restrict__ tab, size_t rb, const int* __restrict__ tok, float* __restrict__ e) {
     const int t = blockIdx.x;
     const uint8_t* row = tab + (size_t) tok[t] * rb;
+    if constexpr (Q8) {
+        for (int j = threadIdx.x; j < N; j += 256) {
+            const uint8_t* p = row + 34 * (j >> 5);
+            __half_raw r;
+            r.x = (unsigned short) (p[0] | (p[1] << 8));
+            e[(size_t) t * N + j] = __half2float(__half(r)) * (float) (int8_t) p[2 + (j & 31)];
+        }
+        return;
+    }
     if constexpr (Q6) {
         for (int j = threadIdx.x; j < N; j += 256) {
             const uint8_t* b = row + 210 * (j >> 8);

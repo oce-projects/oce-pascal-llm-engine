@@ -1475,6 +1475,20 @@ __global__ void k_pf_f16(const float* __restrict__ x, __half* __restrict__ y, si
     for (size_t i = (size_t) blockIdx.x * blockDim.x + threadIdx.x; i < n; i += (size_t) gridDim.x * blockDim.x) y[i] = __float2half_rn(x[i]);
 }
 
+// The reader with 8-bit activations sends its sums and mixed rows as f16 (23 Dec 2026): half the bytes over the bus. Both cards add the
+// two rounded parts, their own too, so their copies stay the same. Values past f16's range are held at its end
+__global__ void k_pf_h(const float* __restrict__ x, __half* __restrict__ y, size_t n) {
+    for (size_t i = (size_t) blockIdx.x * blockDim.x + threadIdx.x; i < n; i += (size_t) gridDim.x * blockDim.x)
+        y[i] = __float2half_rn(fmaxf(-65504.f, fminf(65504.f, x[i])));
+}
+__global__ void k_pf_addh(const __half* __restrict__ card0, const __half* __restrict__ card1, float* __restrict__ full, size_t n) {
+    for (size_t i = (size_t) blockIdx.x * blockDim.x + threadIdx.x; i < n; i += (size_t) gridDim.x * blockDim.x)
+        full[i] = __half2float(card0[i]) + __half2float(card1[i]);
+}
+__global__ void k_pf_f32(const __half* __restrict__ x, float* __restrict__ y, size_t n) {
+    for (size_t i = (size_t) blockIdx.x * blockDim.x + threadIdx.x; i < n; i += (size_t) gridDim.x * blockDim.x) y[i] = __half2float(x[i]);
+}
+
 // ---------------------------------------------------------------- QSA over a chunk (the tokens at QSA_LONG and after)
 // The block scores of T tokens at positions r0 .. r0 + T - 1: sc[t][j] = sum_h relu(q_h . k_j) / sqrt(128) for the token's visible
 // blocks j < (r + 1) / 4, the same products in the same order as k_idx_score's (float4 groups in dimension order, heads in order).

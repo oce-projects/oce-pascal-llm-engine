@@ -17,6 +17,7 @@
 #include <mutex>
 
 #include "q4e_pf.cuh"
+#include "q4e_pf8.cuh"
 
 namespace q4e {
 namespace pf {
@@ -192,10 +193,43 @@ void run_gemm(const P& p, dim3 g, cudaStream_t st) {
     else k_gemm<P, NT, RG, RL, TL, 0><<<g, NT, 0, st>>>(p);
 #endif
 }
+// Q4E_ON=pfi8: the products with 8-bit activations (q4e_pf8.cuh: sm_61 and later; not the f32 path's bits)
+// Q4E_PF_I8_FILE=PATH: the same while the file is there, looked at when a prompt's read starts: both ways compared on a running server
+inline bool g_i8_file = false, g_i8_req = false;   // g_i8_req: this request alone (ServeEngine::read_fast)
+inline void pf_i8_look() {
+    static const char* const p = std::getenv("Q4E_PF_I8_FILE");
+    if (!p) return;
+    FILE* f = std::fopen(p, "r");
+    g_i8_file = f != nullptr;
+    if (f) std::fclose(f);
+}
+inline bool pf_i8() {
+#if defined(Q4E_TITAN) && !Q4E_F32
+    return g_i8_file || g_i8_req || Engine::on("pfi8");
+#else
+    return false;
+#endif
+}
+#if !defined(Q4E_TITAN) || Q4E_F32
+struct X8 {
+    int8_t* q = nullptr;
+    float* d = nullptr;
+};
+#endif
+inline int mbt() { return pf_i8() ? 64 : g_mbt; }   // the experts' tiles: slots
 // Y (+)= g scale W . X for Q8_0 rows 0..M-1 of m (rows ldw = m.ncols long), splits of K columns
+// x8 (with pf_i8): where X's rows go in 8 bits, or (X nullptr) where they are already
 inline void dense8(const Mat& m, int M, int K, int splits, const __half* X, int ldx, int T, float* Y, int ldy, size_t ysplit, float scale, int acc,
-                   const float* gs, int gstride, cudaStream_t st, int cfg = -1, int col0 = 0) {   // col0: K columns from there on
+                   const float* gs, int gstride, cudaStream_t st, int cfg = -1, int col0 = 0, X8 x8 = {}) {   // col0: K columns from there on
     if (!m.q8) throw std::runtime_error("q4e-pf: a dense product needs Q8_0");
+#if defined(Q4E_TITAN) && !Q4E_F32
+    if (x8.q && pf_i8()) {
+        if (X) k_pf_x8<<<dim3(K * splits / 256, T), 256, 0, st>>>(X, ldx, K * splits, x8.q, x8.d);
+        const Dense8I p{m.q8 + col0, m.q8d + col0 / 32, M, K, m.ncols, splits, x8, T, Y, ldy, ysplit, scale, acc, gs, gstride};
+        k_gemm8<Dense8I, 128, 16, 4, 8, 3><<<dim3(cdiv(M, 64), cdiv(T, 64), splits), 128, 0, st>>>(p);
+        return;
+    }
+#endif
     const Dense8 p{m.q8 + col0, m.q8d + col0 / 32, M, K, m.ncols, X, ldx, T, Y, ldy, ysplit, scale, acc, gs, gstride};
     cfg = cfg < 0 ? g_cfg : cfg;
 #if Q4E_F32
@@ -262,6 +296,8 @@ struct Bufs {
     int* hi = nullptr;   // their page-locked staging: two sets of 8 (Reader's chunks alternate)
     float *emb, *pemb, *res, *sqp, *rs, *lip, *li, *mixed, *part, *recv, *full;
     __half *xn, *lo, *mixed_h;
+    X8 x8;   // a product's activations in 8 bits (pf_i8): scratch of the main stream, one a card
+    X8 xn8(int T) const { return {(int8_t*) xn, (float*) ((char*) xn + (size_t) T * D)}; }   // xn's in xn's own place
     float *qkvz, *cy, *go_raw;
     float2* gb;
     __half* go;
@@ -320,9 +356,14 @@ struct Bufs {
         const size_t T = tm;
         const int scs = b[0].scs;
         const int qb = (int) std::min<size_t>(T, std::max<size_t>(64, ((size_t) 72 << 20) / ((size_t) scs * 4) / 64 * 64));
+        X8 x8;
+#if defined(Q4E_TITAN) && !Q4E_F32
+        x8.q = cv.get<int8_t>(T * 2 * N), x8.d = cv.get<float>(T * 2 * N / 32);
+#endif
         for (int h = 0; h < nh; ++h) {   // what lives across a layer's phases
             Bufs& x = b[h];
             x.qb = qb;
+            x.x8 = x8;
             x.pemb = cv.get<float>(T * N); x.res = cv.get<float>(T * D); x.sqp = cv.get<float>(T * 32); x.li = cv.get<float>(T * (LR + HC));
             x.mixed = cv.get<float>(T * N); x.part = cv.get<float>(T * N); x.full = cv.get<float>(T * N); x.mixed_h = cv.get<__half>(T * N);
             x.recv = x.full;
@@ -409,10 +450,22 @@ struct Chunk {
     // a hyper-connection mixer: res -> xn (f16), li (lo rows f16 + inject f32), mixed (f32 and f16)
     // (xn_done: take made xn and rs already, k_pf_cxn)
     static void hc(Bufs& b, const float* norm, const Mat& di, const Mat& up, int T, bool xn_done = false) {
-        if (!xn_done) k_pf_xn<<<dim3(D / 256, T), 256, 0, b.st>>>(b.res, norm, b.sqp, b.xn, b.rs, EPS);
-        dense8(di, LR, N, HC, b.xn, D, T, b.lip, LR, (size_t) T * LR, 1.f / HC, 0, nullptr, 0, b.st, 2);
+        const bool i8 = pf_i8();
+#if defined(Q4E_TITAN) && !Q4E_F32
+        if (!xn_done && i8) k_pf_xn8<<<dim3(D / 256, T), 256, 0, b.st>>>(b.res, norm, b.sqp, b.xn8(T).q, b.xn8(T).d, b.rs, EPS);
+#endif
+        if (!xn_done && !i8) k_pf_xn<<<dim3(D / 256, T), 256, 0, b.st>>>(b.res, norm, b.sqp, b.xn, b.rs, EPS);
+        dense8(di, LR, N, HC, i8 ? nullptr : b.xn, D, T, b.lip, LR, (size_t) T * LR, 1.f / HC, 0, nullptr, 0, b.st, 2, 0, b.xn8(T));
         k_pf_inject<<<cdiv(T, 2), 256, 0, b.st>>>(di.q8, di.q8d, b.res, norm, b.rs, b.li, T);
         k_pf_lo<<<T, LR, 0, b.st>>>(b.lip, (size_t) T * LR, b.li, b.lo);
+#if defined(Q4E_TITAN) && !Q4E_F32
+        if (i8) {
+            k_pf_x8<<<dim3(LR / 256, T), 256, 0, b.st>>>(b.lo, LR, LR, b.x8.q, b.x8.d);
+            const HcUpI pi{up.q8, up.q8d, b.x8, T, LR, b.res, b.rs, norm, b.mixed, b.mixed_h};
+            k_gemm8<HcUpI, 128, 16, 4, 8, 3><<<dim3(D / 64, cdiv(T, 64)), 128, 0, b.st>>>(pi);
+            return;
+        }
+#endif
         const HcUp p{up.q8, up.q8d, b.lo, T, LR, b.res, b.rs, norm, b.mixed, b.mixed_h};
         // P100: tiles of 64 x 64 (5 Dec, 2,048 tokens: 1.259 ms against 1.353 with 128 x 64; the same sums); P5000: 128 x 32 f32
 #if Q4E_F32
@@ -438,14 +491,14 @@ struct Chunk {
     // a GDN sublayer in three parts: the recurrence's inputs (gdn_a), the recurrence (k_pf_gdn_core4 on st), its output's norm
     // and projection (gdn_c)
     static void gdn_a(Bufs& b, const Layer& L, int T) {
-        dense8(L.qkvzba, 6176, N, 1, b.mixed_h, N, T, b.qkvz, 6176, 0, 1.f, 0, nullptr, 0, b.st);
+        dense8(L.qkvzba, 6176, N, 1, b.mixed_h, N, T, b.qkvz, 6176, 0, 1.f, 0, nullptr, 0, b.st, -1, 0, b.x8);
         k_pf_gdn_conv<<<dim3(32, T), 128, 0, b.st>>>(b.qkvz, 6176, L.conv_w, L.conv_st, b.cy, EPS);
         k_pf_gdn_conv_state<<<16, 256, 0, b.st>>>(b.qkvz, 6176, L.conv_st, T);
         k_pf_gdn_gb<<<cdiv(T * 16, 256), 256, 0, b.st>>>(b.qkvz, 6176, L.dt_bias, L.ssm_a, b.gb, T);
     }
     static void gdn_c(Bufs& b, const Layer& L, int T) {
         k_pf_gdn_norm<<<dim3(16, T), 128, 0, b.st>>>(b.go_raw, b.qkvz, 6176, L.ssm_norm, b.go, EPS);
-        dense8(L.ssm_out, N, 2048, 1, b.go, 2048, T, b.part, N, 0, 1.f, 0, nullptr, 0, b.st);
+        dense8(L.ssm_out, N, 2048, 1, b.go, 2048, T, b.part, N, 0, 1.f, 0, nullptr, 0, b.st, -1, 0, b.x8);
     }
     static void gdn(Bufs& b, const Layer& L, int T) {
         gdn_a(b, L, T);
@@ -461,7 +514,7 @@ struct Chunk {
     // scores, the selection (k_idx_sel's rules) and k_w_attn3 over the selected positions
     // select: the indexer's query, the block scores and the selection too (false: the other card makes them, attn_qsa gets them)
     static void attn_pre(Bufs& b, const Layer& L, int T, int pos0, bool select = true) {
-        dense8(L.wqkv, 4608, N, 1, b.mixed_h, N, T, b.qkv, 4608, 0, 1.f, 0, nullptr, 0, b.st);
+        dense8(L.wqkv, 4608, N, 1, b.mixed_h, N, T, b.qkv, 4608, 0, 1.f, 0, nullptr, 0, b.st, -1, 0, b.x8);
         if (L.kt.bt) k_kv_claim<<<1, 32, 0, b.st>>>(L.Kc, L.Vc, L.kt, b.dpos, b.dT);   // two tiers: the half's blocks get slots
         k_w_attn_prep<<<dim3(9, T), 256, 0, b.st>>>(b.qkv, L.q_norm, L.k_norm, L.Kc, L.Vc, b.dpos, ROPE_BASE, EPS, b.dT, L.kt);
         const bool qsa = L.idx_k.d != nullptr;
@@ -601,7 +654,7 @@ struct Chunk {
             const int G = kq_on() ? std::min(g_qg, g_qk) : g_qg;
             k_pf_attn3c<<<dim3(8, Tq), 256, 0, b.st>>>(b.apart, G, b.pln, b.qkv + (size_t) td * 4608, b.att + (size_t) td * 2048);
         }
-        dense8(L.wo, N, 2048, 1, b.att, 2048, T, b.part, N, 0, 1.f, 0, nullptr, 0, b.st);
+        dense8(L.wo, N, 2048, 1, b.att, 2048, T, b.part, N, 0, 1.f, 0, nullptr, 0, b.st, -1, 0, b.x8);
     }
     static void attn(Bufs& b, const Layer& L, int T, int pos0) {
         attn_pre(b, L, T, pos0);
@@ -616,7 +669,7 @@ struct Chunk {
     }
     static void group(Bufs& b, int T) {
         k_pf_moe_count<<<NEXP, 256, 0, b.st>>>(b.sel, 8 * T, b.cnt);
-        k_pf_moe_scan<<<1, NEXP, 0, b.st>>>(b.cnt, b.off, b.tiles, b.ntiles, g_mbt);
+        k_pf_moe_scan<<<1, NEXP, 0, b.st>>>(b.cnt, b.off, b.tiles, b.ntiles, mbt());
         k_pf_moe_list<<<NEXP, 256, 0, b.st>>>(b.sel, 8 * T, b.off, b.list);
     }
     // Q4E_PF_TSKIP=1 (6 Dec, off by default; the same bits): in an expert's tile the token groups with no slot leave the products
@@ -629,7 +682,16 @@ struct Chunk {
     // tiles of g_mbt slots: 32 (128 threads, 128 weight rows x 32 slots), 16 (128 threads, 256 rows x 16 slots) or 64 (64 rows x 64)
     static void gu(Bufs& b, const Layer& L, int T) {
         const MoeTiles mt{b.list, b.tiles, b.ntiles, tskip()};
-        const int maxt = 8 * T / g_mbt + NEXP;
+        const int maxt = 8 * T / mbt() + NEXP;
+#if defined(Q4E_TITAN) && !Q4E_F32
+        if (pf_i8()) {   // (b.x8 holds the mixed rows after this: shared_gu)
+            if (L.gu_type != T_Q8_X || L.d_type != T_Q8_X) throw std::runtime_error("q4e-pf: Q4E_ON=pfi8 needs Q8_0 experts");
+            k_pf_x8<<<dim3(N / 256, T), 256, 0, b.st>>>(b.mixed_h, N, N, b.x8.q, b.x8.d);
+            const MoeGUI p{L.gate_e, L.up_e, L.gu_rb, L.gu_eb, mt, b.x8, N, b.h, g_hscale};
+            k_gemm8<MoeGUI, 128, 16, 4, 8, 3><<<dim3(maxt, FFH / 32), 128, 0, b.st>>>(p);
+            return;
+        }
+#endif
         kq_dispatch(L.gu_type, [&](auto ty) {
             constexpr int TY = decltype(ty)::value;
             const MoeGU<TY> p{L.gate_e, L.up_e, L.gu_rb, L.gu_eb, mt, b.mixed_h, N, b.h, g_hscale};
@@ -653,7 +715,15 @@ struct Chunk {
     }
     static void down(Bufs& b, const Layer& L, int T) {
         const MoeTiles mt{b.list, b.tiles, b.ntiles, tskip()};
-        const int maxt = 8 * T / g_mbt + NEXP;
+        const int maxt = 8 * T / mbt() + NEXP;
+#if defined(Q4E_TITAN) && !Q4E_F32
+        if (pf_i8()) {
+            k_pf_x8<<<dim3(FFH / 256, 8 * T), 256, 0, b.st>>>(b.h, FFH, FFH, b.x8.q, b.x8.d);
+            const MoeDownI p{L.down_e, L.d_rb, L.d_eb, mt, b.x8, b.wsel, b.ye, 1.f / g_hscale, FFH};
+            k_gemm8<MoeDownI, 128, 16, 4, 8, 3><<<dim3(maxt, N / 64), 128, 0, b.st>>>(p);
+            return;
+        }
+#endif
         kq_dispatch(L.d_type, [&](auto ty) {
             constexpr int TY = decltype(ty)::value;
             const MoeDown<TY> p{L.down_e, L.d_rb, L.d_eb, mt, b.h, b.wsel, b.ye, 1.f / g_hscale, FFH};
@@ -680,9 +750,9 @@ struct Chunk {
         down(b, L, T);
     }
     static void shared(Bufs& b, const Layer& L, int T) {
-        dense8(L.sh_gu, 2 * FFH, N, 1, b.mixed_h, N, T, b.shgu, 2 * FFH, 0, 1.f, 0, nullptr, 0, b.st);
+        dense8(L.sh_gu, 2 * FFH, N, 1, b.mixed_h, N, T, b.shgu, 2 * FFH, 0, 1.f, 0, nullptr, 0, b.st, -1, 0, b.x8);
         k_pf_swiglu<<<T, FFH, 0, b.st>>>(b.shgu, b.shh);
-        dense8(L.sh_down, N, FFH, 1, b.shh, FFH, T, b.ysh, N, 0, 1.f, 0, b.rlog + NEXP, NEXP + 1, b.st);
+        dense8(L.sh_down, N, FFH, 1, b.shh, FFH, T, b.ysh, N, 0, 1.f, 0, b.rlog + NEXP, NEXP + 1, b.st, -1, 0, b.x8);
     }
     static void moe(Bufs& b, const Layer& L, int T) {
         route(b, L, T);
@@ -703,11 +773,11 @@ struct Chunk {
         static const bool eh5 = [] { const char* e = std::getenv("Q4E_PF_EH5"); return !(e && std::string(e) == "0"); }();
         for (int s = 0; s < HC; ++s) {
             const __half* xs = b.mx + (size_t) s * T * 2 * N;
-            if (eh5) dense8(kc.eh, N, N, 1, xs + N, 2 * N, T, b.mres + s * N, D, 0, 1.f, 0, nullptr, 0, b.st, -1, N);
-            else dense8(kc.eh, N, 2 * N, 1, xs, 2 * N, T, b.mres + s * N, D, 0, 1.f, 0, nullptr, 0, b.st);
+            if (eh5) dense8(kc.eh, N, N, 1, xs + N, 2 * N, T, b.mres + s * N, D, 0, 1.f, 0, nullptr, 0, b.st, -1, N, b.x8);
+            else dense8(kc.eh, N, 2 * N, 1, xs, 2 * N, T, b.mres + s * N, D, 0, 1.f, 0, nullptr, 0, b.st, -1, 0, b.x8);
         }
         if (eh5) {
-            dense8(kc.eh, N, N, 1, b.mx, 2 * N, T, b.mqkv, N, 0, 1.f, 0, nullptr, 0, b.st);
+            dense8(kc.eh, N, N, 1, b.mx, 2 * N, T, b.mqkv, N, 0, 1.f, 0, nullptr, 0, b.st, -1, 0, b.x8);
             k_pf_eh_add<<<dim3(D / 256, T), 256, 0, b.st>>>(b.mqkv, b.mres);
         }
         k_w_part<<<dim3(D / 256, T), 256, 0, b.st>>>(b.mres, b.msqp, b.dT);
@@ -719,7 +789,7 @@ struct Chunk {
         kv.q8 += (size_t) 4096 * N;
         kv.q8d += (size_t) 4096 * (N / 32);
         kv.nrows = 512;
-        dense8(kv, 512, N, 1, m.mixed_h, N, T, m.qkv + 4096, 4608, 0, 1.f, 0, nullptr, 0, m.st);
+        dense8(kv, 512, N, 1, m.mixed_h, N, T, m.qkv + 4096, 4608, 0, 1.f, 0, nullptr, 0, m.st, -1, 0, m.x8);
         if (L.kt.bt) k_kv_claim<<<1, 32, 0, b.st>>>(L.Kc, L.Vc, L.kt, b.dposm, b.dT);
         k_w_attn_prep<<<dim3(9, T), 256, 0, m.st>>>(m.qkv, L.q_norm, L.k_norm, L.Kc, L.Vc, b.dposm, ROPE_BASE, EPS, b.dT, L.kt);   // (q rows: unused)
         if (L.idx_k.d) idx_keys(m, L, T, b.dposm);
@@ -839,8 +909,31 @@ struct Reader {
         for (auto& m : marks) CK(cudaEventDestroy(m.second));
         marks.clear();
     }
+    // the f16 of a half's partial sums, [0] this card's, [1] the other's (8-bit reads; Q4E_OFF=pfh: f32 as without them)
+    __half* tx[2][2][2] = {};
+    static bool halves() { return pf_i8() && !Engine::off("pfh"); }
+    void send_h(int h, int T, bool own) {   // send / send_own (own: each card its own rows)
+        for (int c = 0; c < 2; ++c) {
+            CK(cudaSetDevice(en.k[c].dev));
+            for (auto& p : tx[c][h])
+                if (!p) p = dmal<__half>((size_t) b[c][h].TM * N);
+            k_pf_h<<<128, 256, 0, en.k[c].st>>>(b[c][h].part, tx[c][h][0], (size_t) T * N);
+            CK(cudaEventRecord(P[c][h], en.k[c].st));
+        }
+        for (int c = 0; c < 2; ++c) {
+            CK(cudaSetDevice(en.k[c].dev));
+            const size_t o = own ? (size_t) own0(c, T) * N : 0, n = (size_t) (own ? ownn(c, T) : T) * N;
+            __half *mine = tx[c][h][0] + o, *theirs = tx[c][h][1] + o;
+            CK(cudaStreamWaitEvent(xs[c], P[c][h], 0));
+            CK(cudaStreamWaitEvent(xs[c], P[1 - c][h], 0));
+            CK(cudaMemcpyPeerAsync(theirs, en.k[c].dev, tx[1 - c][h][0] + o, en.k[1 - c].dev, n * 2, xs[c]));
+            k_pf_addh<<<128, 256, 0, xs[c]>>>(c ? theirs : mine, c ? mine : theirs, b[c][h].full + o, n);
+            CK(cudaEventRecord(X[c][h], xs[c]));
+        }
+    }
     // half h's partial sums are queued on both compute streams: each card's exchange stream pulls the other's and adds them
     void send(int h, int T) {
+        if (halves()) return send_h(h, T, false);
         for (int c = 0; c < 2; ++c) {
             CK(cudaSetDevice(en.k[c].dev));
             CK(cudaEventRecord(P[c][h], en.k[c].st));
@@ -868,6 +961,11 @@ struct Reader {
             CK(cudaStreamWaitEvent(en.k[c].st, X[c][h], 0));
             CK(cudaStreamWaitEvent(en.k[c].st, X[1 - c][h], 0));
             Bufs& bb = b[c][h];
+#if defined(Q4E_TITAN) && !Q4E_F32
+            if (mixer && cxn_on() && pf_i8())
+                k_pf_cxn8<<<dim3(HC, T), 256, 0, en.k[c].st>>>(bb.res, bb.full, bb.li, bb.sqp, en.k[c].L[il].*mixer, bb.xn8(T).q, bb.xn8(T).d, bb.rs, EPS);
+            else
+#endif
             if (mixer && cxn_on())
                 k_pf_cxn<<<dim3(HC, T), 256, 0, en.k[c].st>>>(bb.res, bb.full, bb.li, bb.sqp, en.k[c].L[il].*mixer, bb.xn, bb.rs, EPS);
             else
@@ -936,6 +1034,7 @@ struct Reader {
     }
     // send for the cards' own rows: a card pulls the other's partial sums of its rows and adds them (card 0's + card 1's, as send)
     void send_own(int h, int T) {
+        if (halves()) return send_h(h, T, true);
         for (int c = 0; c < 2; ++c) {
             CK(cudaSetDevice(en.k[c].dev));
             CK(cudaEventRecord(P[c][h], en.k[c].st));
@@ -959,6 +1058,11 @@ struct Reader {
             CK(cudaStreamWaitEvent(en.k[c].st, X[1 - c][h], 0));
             const Bufs v = rows(b[c][h], own0(c, T));
             const int n = ownn(c, T);
+#if defined(Q4E_TITAN) && !Q4E_F32
+            if (mixer && cxn_on() && pf_i8())
+                k_pf_cxn8<<<dim3(HC, n), 256, 0, en.k[c].st>>>(v.res, v.full, v.li, v.sqp, en.k[c].L[il].*mixer, v.xn8(n).q, v.xn8(n).d, v.rs, EPS);
+            else
+#endif
             if (mixer && cxn_on())
                 k_pf_cxn<<<dim3(HC, n), 256, 0, en.k[c].st>>>(v.res, v.full, v.li, v.sqp, en.k[c].L[il].*mixer, v.xn, v.rs, EPS);
             else
@@ -982,8 +1086,13 @@ struct Reader {
             const size_t o = (size_t) own0(1 - c, T) * N, n = (size_t) ownn(1 - c, T) * N;
             CK(cudaStreamWaitEvent(xs[c], M[c][h], 0));   // (its own stream past the last layer's reads of these rows)
             CK(cudaStreamWaitEvent(xs[c], M[1 - c][h], 0));
-            CK(cudaMemcpyPeerAsync(b[c][h].mixed + o, en.k[c].dev, b[1 - c][h].mixed + o, en.k[1 - c].dev, n * 4, xs[c]));
-            k_pf_f16<<<128, 256, 0, xs[c]>>>(b[c][h].mixed + o, b[c][h].mixed_h + o, n);
+            if (halves()) {   // f16 over the bus; both cards then have every row as its f16 says (the router must pick alike on both)
+                CK(cudaMemcpyPeerAsync(b[c][h].mixed_h + o, en.k[c].dev, b[1 - c][h].mixed_h + o, en.k[1 - c].dev, n * 2, xs[c]));
+                k_pf_f32<<<128, 256, 0, xs[c]>>>(b[c][h].mixed_h, b[c][h].mixed, (size_t) T * N);
+            } else {
+                CK(cudaMemcpyPeerAsync(b[c][h].mixed + o, en.k[c].dev, b[1 - c][h].mixed + o, en.k[1 - c].dev, n * 4, xs[c]));
+                k_pf_f16<<<128, 256, 0, xs[c]>>>(b[c][h].mixed + o, b[c][h].mixed_h + o, n);
+            }
             CK(cudaEventRecord(G[c][h], xs[c]));
         }
     }
@@ -1296,6 +1405,7 @@ struct Reader {
         ReadPower::Hold power_hold(n);   // Q4E_READ_POWER: the higher limit while a long read runs
         // the read's attention over the identity's rows only with Q4E_PF_KID=1 (6 Dec: QSA's attention at 36k took 86.2 us a token
         // that way against 75.2 over the staged segments); the windows read them either way
+        pf_i8_look();
         static const bool kid_on = [] { const char* e = std::getenv("Q4E_PF_KID"); return e && std::string(e) == "1"; }();
         kid = kid_on && en.kv_ident();
         struct Timed {   // Q4E_PF_TIMING=1: card 0's pieces of this read on stderr (a sync a chunk: a little slower)
@@ -1328,10 +1438,12 @@ struct Reader {
         d2_from = std::max(pos0, pos0 + n - D2WIN);
         int prev = -1, ps = 0;   // the chunk before: its end (tokens), its set
         for (int i = 0; i < n;) {
-            const int T = std::min(TM, n - i), s = nchunk & 1;
+            int T = std::min(TM, n - i);
+            const int s = nchunk & 1, br = en.branch_at - pos0 - i;   // (a chunk ends where an earlier prompt left this one)
+            if (br > 0 && br < T) T = br;
             chunk(ids + i, T, pos0 + i);
             const int ce = Engine::ckp_every();   // a host checkpoint at the chunk that crosses a multiple of ce positions
-            if (ce > 0 && (pos0 + i + T) / ce > (pos0 + i) / ce) en.save_hckpt();
+            if (T == br || (ce > 0 && (pos0 + i + T) / ce > (pos0 + i) / ce)) en.save_mark(T == br);
             collect();
             i += T;
             if (prev >= 0) {
