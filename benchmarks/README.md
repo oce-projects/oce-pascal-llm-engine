@@ -3,6 +3,11 @@
 The engine was measured on one machine, with Tesla P40 cards. **We are looking for people with other Pascal cards who want to try it and
 share their numbers**: Tesla P100, Quadro P6000 / P5000, Titan Xp / X, GTX 1080 Ti. A failure is a useful report too.
 
+**A machine with four Tesla P40 would help most.** 96 GB hold models that three cards do not, at better precision, or two conversations at
+the same time, each on its own pair of cards. For one conversation with a small model we expect little: from the bench of
+[three cards](../docs/EXPERIMENTS.md#three-cards) we calculate about 1.1 to 1.3 times the speed of two, because every card added also adds
+exchanges between the cards. It is a calculation, nobody has measured it.
+
 <!-- table: tools/community_table.py -->
 
 | Who | Cards | Model | Writing Python, tok/s | Reading a long prompt, tok/s | Report |
