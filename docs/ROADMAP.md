@@ -2,12 +2,13 @@
 
 Rule: a change goes in only with its speed measured and its answers checked against the version before it.
 
-**Done:** 8-bit weights, 204,800 positions, short kernels, tuned drafts, conversations in shared pages, 8-bit and 16-bit reading. See
+**Done:** 8-bit weights, 204,800 positions, short kernels, tuned drafts, conversations in shared pages, 8-bit and 16-bit reading, Qwen3.6. See
 [EXPERIMENTS.md](EXPERIMENTS.md).
 
 | Next | Why | State |
 |---|---|---|
-| Other models | the list below, one at a time | Qwen3.6-35B-A3B is being ported |
+| Quality of Qwen3.6 | its speed is measured, its answers are not | the 270 questions, to be run |
+| Other models | the list below, one at a time | Qwen3-Next-80B-A3B is being ported |
 | Tesla P100 | the other large Pascal card | builds, kernels right on a P40; needs the card |
 | Numbers from other machines | the engine was measured on one | [testers wanted](../benchmarks/README.md) |
 | One million positions | a third card, or RAM, for the conversation's memory | to be tested with Qwen4 |
@@ -26,7 +27,7 @@ the same script, a line in [MODELS](MODELS.md). Original weights only, no fine-t
 
 | Order | Model | Cards | Speed today (write, tok/s) | What the port takes |
 |---|---|---:|---:|---|
-| 1 | Qwen3.6-35B-A3B, Q8_0 | 2 | 34.2 (Ollama) | small: Qwen4 without hyper-connections, n-gram embeddings and indexer |
+| done | Qwen3.6-35B-A3B, Q8_0 | 2 | 55.0 (llama.cpp), **225.6 here** | done in 0.3.0 |
 | 2 | Qwen3-Next-80B-A3B, 4 bits | 2, tight | not measured | medium: same width and attention, 48 layers, 512 experts, 10 a token |
 | 3 | Qwen3.8-27B, Q8_0, dense | 2 | 7.3 (Ollama, a fine-tune) | medium: another width, no experts |
 | 4 | GPT-OSS 120B, Q8_0 | 3 | 48.2 (llama.cpp) | large: another architecture, and a split in three |

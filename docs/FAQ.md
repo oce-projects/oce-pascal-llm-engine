@@ -12,7 +12,8 @@ uses. If you have two, please [tell us](../CONTRIBUTING.md) what you see.
 
 **On newer cards?** Not tried. They have faster ways to do the same sums, and engines that use them.
 
-**Which models?** Qwen4-35B-A3B. See [MODELS](MODELS.md) for the ones studied and for what a new one takes.
+**Which models?** Qwen4-35B-A3B and Qwen3.6-35B-A3B, each with its own build. See [MODELS](MODELS.md) for the ones studied and for what a
+new one takes.
 
 **Is 8-bit reading worse?** On 270 questions we saw no difference beyond noise: 260 and 262 right answers against 262 and 261. Set
 `Q4E_PF_INT=0` if you want the exact sums and half the speed.

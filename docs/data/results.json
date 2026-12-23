@@ -37,5 +37,102 @@
   "two cards": [12.43, 15.40, 18.73, 25.97],
   "three cards, card to card": [10.87, 14.17, 17.56, 24.50],
   "three cards, through host memory": [11.26, 14.48, 17.98, 24.80]
- }
+ },
+ "qwen3.6-35b-a3b_q8_0": {
+  "versions": [
+   "llama.cpp",
+   "first port",
+   "0.3.0"
+  ],
+  "writing_tok_s": {
+   "Python, temperature 0": [
+    55.0,
+    224.5,
+    225.6
+   ],
+   "Python, temperature 1": [
+    56.2,
+    215.6,
+    215.8
+   ],
+   "Italian, temperature 0": [
+    55.1,
+    149.5,
+    150.4
+   ],
+   "Italian, temperature 1": [
+    56.3,
+    138.8,
+    137.9
+   ],
+   "JavaScript, temperature 0": [
+    55.0,
+    223.9,
+    225.9
+   ],
+   "JavaScript, temperature 1": [
+    56.4,
+    219.6,
+    215.5
+   ],
+   "Python with thinking": [
+    55.9,
+    161.4,
+    175.4
+   ],
+   "A file written again with small changes": [
+    54.2,
+    272.4,
+    279.6
+   ]
+  },
+  "reading_tok_s": {
+   "20328": [
+    1560.4,
+    1368.7,
+    2662.1
+   ],
+   "27680": [
+    1290.2,
+    1100.6,
+    2336.0
+   ],
+   "59611": [
+    994.9,
+    616.5,
+    1730.7
+   ],
+   "129667": [
+    603.9,
+    305.6,
+    1044.9
+   ]
+  }
+ },
+ "qwen4_long_context_524288": [
+  {
+   "prompt": 42936,
+   "new": 42936,
+   "read_tok_s": 2510.7,
+   "write_tok_s": 161.0,
+   "words_found": 1,
+   "words_hidden": 1
+  },
+  {
+   "prompt": 228540,
+   "new": 185058,
+   "read_tok_s": 2178.4,
+   "write_tok_s": 156.8,
+   "words_found": 2,
+   "words_hidden": 2
+  },
+  {
+   "prompt": 334437,
+   "new": 105342,
+   "read_tok_s": 1757.9,
+   "write_tok_s": 151.8,
+   "words_found": 3,
+   "words_hidden": 3
+  }
+ ]
 }

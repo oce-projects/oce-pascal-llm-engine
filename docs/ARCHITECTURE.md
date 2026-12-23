@@ -19,6 +19,9 @@ Qwen4-35B-A3B has 40 layers. Three of four mix the tokens with a recurrence (gat
 layer sends every token to 8 of 256 experts. Four parallel lanes, the hyper-connections, carry the values from layer to layer through two
 small mixers.
 
+Qwen3.6-35B-A3B is the same without the lanes, the n-gram part and the chosen positions of the attention: it looks at the whole
+conversation. Its engine is built with `-DQ4E_QWEN36`.
+
 ## Both cards on every layer
 
 General engines give each card some of the layers, so one card waits while the other works. Here each card holds half of each part:
@@ -83,6 +86,7 @@ reading in whole numbers, need a quality test and a decision. [RESULTS](RESULTS.
 | `q4e_win.cuh`, `q4e_small.cuh` | kernels of the writing windows; the short ones are in the second |
 | `q4e_pf.cuh`, `q4e_pf_read.cuh` | kernels and steps of prompt reading |
 | `q4e_pf8.cuh` | reading with 8-bit and 16-bit whole numbers |
+| `q4e_dense.cuh` | attention over the whole context, for Qwen3.6 |
 | `q4e_pages.hpp` | the kept conversations; no CUDA inside, tested without a card |
 | `q4e_serve.cpp` | the conversation with the server, sampling, draft policies |
 | `q4e_top.cuh` | the 64 best tokens, found on the card |

@@ -3,20 +3,20 @@
 [![Buy me a coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-d9342b?logo=buymeacoffee&logoColor=white)](https://buymeacoffee.com/oscarcontatoengineering)
 [![Donate via PayPal](https://img.shields.io/badge/Donate%20via%20PayPal-0070ba?logo=paypal&logoColor=white)](https://www.paypal.biz/OSCARCONTATO94)
 
-![Version](https://img.shields.io/badge/version-0.2.0-blue)
+![Version](https://img.shields.io/badge/version-0.3.0-blue)
 ![CUDA](https://img.shields.io/badge/CUDA-12.x-76b900)
 ![License](https://img.shields.io/badge/license-Apache%202.0-green)
 
 An LLM engine for NVIDIA **Pascal** cards, made to give old Tesla P40 cards the speed that general engines leave on the table. It runs
 **Qwen4-35B-A3B with 8-bit weights on two P40**, writes code at about 170 tokens per second and reads long prompts at about 2,300, behind
-an OpenAI-compatible API.
+an OpenAI-compatible API. **Qwen3.6-35B-A3B** runs too, and writes code at about 225.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/speed-dark.svg">
   <img alt="Tokens per second on two Tesla P40: llama.cpp, version 0.1.0 and version 0.2.0" src="docs/images/speed-light.svg">
 </picture>
 
-| Two Tesla P40, Q8_0, tokens per second | llama.cpp | This engine | Times |
+| Qwen4 on two Tesla P40, Q8_0, tokens per second | llama.cpp | This engine | Times |
 |---|---:|---:|---:|
 | Writing Python | 39.8 | **168.8** | 4.2 |
 | Writing JavaScript | 35.3 | **187.6** | 5.3 |
@@ -42,7 +42,7 @@ engine and has not been tested with it.
 | **Qwen4-35B-A3B**, Q8_0 | experts | **optimized** | 39.8 | **168.8** |
 | Qwen4-35B-A3B, UD-Q6_K_XL | experts | works, last measured with 0.1.0 | - | 135.5 |
 | Qwen4-35B-A3B, UD-Q4_K_XL | experts | works, last measured with 0.1.0 | - | 132.2 |
-| Qwen3.6-35B-A3B, Q8_0 | experts | studied, not supported yet | 48.3 | - |
+| **Qwen3.6-35B-A3B**, Q8_0 | experts | works, speed measured, quality not yet | 55.0 | **225.6** |
 | Qwen3.8-27B, Q8_0 | dense | studied, not supported yet | 7.3 | - |
 
 Tokens per second while writing. What each model needs, and how its "before" was measured: [docs/MODELS.md](docs/MODELS.md).

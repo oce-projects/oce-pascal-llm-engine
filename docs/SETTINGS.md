@@ -1,7 +1,7 @@
 # Settings
 
 The values to start from are in [`configs/p40-2x-q8.json`](../configs/p40-2x-q8.json). They are the ones measured best on two Tesla P40.
-A configuration has `args`, given to the engine, and `env`, its environment.
+A configuration has `args`, given to the engine, and `env`, its environment. Qwen3.6 has [its own](../configs/p40-2x-qwen36-q8.json).
 
 ## Arguments
 
@@ -69,7 +69,8 @@ policies on real work.
 |---|---|---|
 | `Q4E_LOAD` | both together | `turns`: one card after the other |
 | `Q4E_XCHG` | card to card, checked at start | `host`: through RAM, for cards that cannot reach each other |
-| `Q4E_KV_KEEP_MIB` | `1500` | memory a card left free beside the conversation |
+| `Q4E_KV_KEEP_MIB` | `1500` | memory a card left free beside the conversation. **Qwen3.6 wants `1200`**: all 204,800 positions must fit on the cards, or the fast attention stays off (the log says so) |
+| `Q4E_EXTRA_GGUF` | - | a second GGUF, for a draft layer that is not in the model's file |
 
 ## Logs
 
@@ -85,4 +86,5 @@ None of them holds text. All are off by default.
 ## Switching improvements off
 
 `Q4E_OFF=name,name` turns single improvements off, `Q4E_ON=name` turns some on. To compare with the kernels from before 0.1.2:
-`Q4E_OFF=small`. Names: `smdense`, `smhc`, `smroute`, `smgu`, `smdown`, `smgdn`, `smx`, `xcs`, `gush`, `smonce`, `pfh`.
+`Q4E_OFF=small`. `Q4E_DENSE=0` and `Q4E_OFF=dnwin`: Qwen3.6's
+attention from before 0.3.0, in reading and in writing. Names: `smdense`, `smhc`, `smroute`, `smgu`, `smdown`, `smgdn`, `smx`, `xcs`, `gush`, `smonce`, `pfh`.
