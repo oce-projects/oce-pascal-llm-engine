@@ -40,6 +40,7 @@ Each bench names its build command in its first lines. Most compare the new kern
 | `mb_pf8.cu`, `mb_pf16.cu` | how fast and how exact is reading in whole numbers? |
 | `mb_switch.cu` | what does a change of kernel cost? |
 | `mb_win3.cu` | how long does a window take on two and on three cards? |
+| `mb_dense.cu` | is the attention over the whole context right, and how fast? |
 | `test_pages.cpp` | does the store of conversations hold up? (no card) |
 
 ## Rules we follow

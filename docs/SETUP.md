@@ -28,6 +28,8 @@ One folder holds everything. It is called `$DATA` here.
 9. `mkdir -p $DATA/log` and copy `configs/p40-2x-q8.json` into `$DATA`.
 10. Start: `DATA=$DATA $DATA/repo/docker/run.sh p40-2x-q8.json`
 
+For **Qwen3.6**, step 3 has one more setting and step 9 another file: see [MODELS](MODELS.md#qwen36-35b-a3b-the-first-port).
+
 Loading took 150 to 170 s from a SATA disk. The measured machine starts the same engine through its own launcher; `docker/run.sh` with this
 configuration was not run after the settings of 0.1.6. If a step fails, please open an issue.
 

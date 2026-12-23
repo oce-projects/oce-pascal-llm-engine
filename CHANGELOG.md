@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.3.0 - 2026-12-23
+
+A second model. For Qwen4 nothing changes: the new build gives the same four answers as the one before (`tools/known_answers.py`).
+
+- **Qwen3.6-35B-A3B**, original weights, Q8_0, two P40: writes Python at 225.6 tokens/s (llama.cpp 55.0), reads 129,667 tokens at
+  1,044.9 tokens/s (llama.cpp 603.9). A build of its own, `-DQ4E_QWEN36`. Its answers were not measured on the 270 questions yet.
+- `src/q4e_dense.cuh`: attention over the whole context as a matrix product, in the reader and in windows; bench `mb_dense.cu`.
+- `configs/p40-2x-qwen36-q8.json`; `tools/qwen36_gguf.py` turns Ollama's file into one that llama.cpp reads.
+- Qwen4 measured with a conversation of 334,437 tokens.
+- `Q4E_EXTRA_GGUF`: a draft layer in a file of its own. The log says when the conversation does not fit on the cards.
+- Community benchmarks: `benchmarks/`, `tools/share_benchmark.py`, `tools/community_table.py`. The documents say that the engine is text only.
+
 ## 0.2.0 - 2026-12-23
 
 The first release after 0.1.0. The engine is the one of 0.1.5, compared with 0.1.0 it writes 1.2 to 1.35 times as fast and reads long
