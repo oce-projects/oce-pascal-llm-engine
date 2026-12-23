@@ -29,7 +29,10 @@ constexpr bool GROUPED_V = true;   // its files keep the value heads by key head
 constexpr int NL = 48, NEXP = 512, TOPK = 10, VOCAB = 151936;
 #else
 constexpr bool GROUPED_V = false;
-constexpr int NL = 40, NEXP = 256, TOPK = 8, VOCAB = 248320;
+#ifndef Q4E_NEXP   // 128: Groot-19B-A3B, Qwen3.5-35B-A3B's layers with half its experts
+#define Q4E_NEXP 256
+#endif
+constexpr int NL = 40, NEXP = Q4E_NEXP, TOPK = 8, VOCAB = 248320;
 #endif
 constexpr int NEL = NEXP / 32;   // the router's logits a lane of a warp
 static_assert(NEXP % 32 == 0 && NL % 4 == 0, "q4e: the model's shape");

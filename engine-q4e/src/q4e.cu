@@ -84,7 +84,9 @@ namespace q4e {
     } while (0)
 
 constexpr int FF = 512, FFH = FF / 2, NVH = 32, NKH = 16, HS = 128, NQH = 16, HD = 256;
-constexpr float EPS = 1e-6f, ROPE_BASE = 1e7f;
+constexpr float EPS = 1e-6f;
+// the base of the rotary positions: 1e7 for Qwen4, Qwen3.6 and Qwen3-Next, 5e6 for Qwen3-Coder-Next. Read from the model's file (rope.freq_base)
+inline float ROPE_BASE = 1e7f;
 #ifndef Q4E_MAXPOS
 #define Q4E_MAXPOS 32768
 #endif
@@ -1899,6 +1901,8 @@ struct Engine {
                 if (have != x.second && !(std::string(x.first) == "block_count" && have == NL + 1))
                     throw std::runtime_error("q4e: " + key + " is " + std::to_string(have) + ", this build is for " + std::to_string(x.second));
             }
+            if (g.has(arch + ".rope.freq_base")) ROPE_BASE = (float) g.f(arch + ".rope.freq_base");
+            if (ROPE_BASE != 1e7f) std::fprintf(stderr, "q4e: rotary positions on base %.0f, from the file\n", (double) ROPE_BASE);
             plain_names();
         }
         tok_embd = &g.t("token_embd.weight");
