@@ -17,11 +17,11 @@
   "--draft-vocab",
   "/data/repo/engine/data/draft_vocab_sl.bin",
   "--max-context",
-  "131072",
+  "204800",
   "--spec",
-  "2",
+  "4",
   "--lookup",
-  "15",
+  "4",
   "--conversation-cache-mib",
   "8192",
   "--batch",
@@ -30,13 +30,14 @@
  "env": {
   "Q4E_KEEP_Q6K": "1",
   "Q4E_PF": "1",
-  "Q4E_PF_CHUNK": "4096",
+  "Q4E_PF_CHUNK": "6144",
   "Q4E_PF_TSKIP": "1",
   "Q4E_PF32_MOE": "1",
   "Q4E_PF_HCSPLIT": "1",
   "Q4E_PF_GDNSIDE": "2",
   "Q4E_SELR": "2",
   "Q4E_PF_QSA2": "1",
-  "Q4E_PARK_PROMPT_MAX": "131072"
+  "Q4E_PF_INT": "8",
+  "Q4E_ARMS": "4/0.5/0.65/6/4"
  }
 }

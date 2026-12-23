@@ -13,7 +13,7 @@ endorsed by its author.
 | `engine-q35/` | Scream-P100: teaches Strata's server Qwen4's template and tool calls | MIT |
 | `engine/data/draft_vocab_sl.bin` | sFNX's `draft_vocab_en.bin` by John Fink plus token ids chosen by Megla123 | MIT, [third_party/sfnx](third_party/sfnx/NOTICE.md) |
 | `scripts/`, `profile/`, `bench/`, `docs/UPSTREAM_Q4E.md` | Scream-P100 | MIT |
-| `docker/`, `configs/`, `tools/`, the other files in `docs/`, `engine-q4e/bench/mb_q8x.cu` | ours | MIT |
+| `docker/`, `configs/`, `tools/`, the other files in `docs/`, `engine-q4e/src/q4e_small.cuh`, `q4e_pf8.cuh`, `q4e_pages.hpp`, `engine-q4e/bench/discarded/`, `engine-q4e/bench/mb_q8x.cu` | ours | MIT |
 
 Not included: the model files (their licences are their owners'), and [Strata](https://github.com/Niko1221/Strata)'s server v0.2.9
 (MIT, [third_party/strata](third_party/strata/LICENSE)), which this engine runs behind.

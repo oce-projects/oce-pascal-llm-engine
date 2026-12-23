@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.6 - 2026-12-23
+
+No change to the engine.
+
+- `docs/RESULTS.md`: every version side by side: llama.cpp, 0.1.0, now; 40 recorded requests; window times; ways of reading; quality.
+- `docs/EXPERIMENTS.md`: everything tried between 0.1.0 and 0.1.5, kept or not, the three-card bench included.
+- `tools/replay/replay_requests.py`, `tools/replay/cache_sim.py`, `tools/window_times.py`: the tests behind those numbers.
+- `engine-q4e/bench/discarded/`: the kernels that were left out, with their benches.
+- `configs/p40-2x-q8.json`: the settings measured best (204,800 positions, windows of up to 5, chunks of 6144, 8-bit reading:
+  `Q4E_PF_INT=0` for f32). `Q4E_PARK_PROMPT_MAX` is gone from both configurations.
+
 ## 0.1.5 - 2026-12-23
 
 - Prompt reading with 16-bit activations (`src/q4e_pf8.cuh`, `dp2a`, sm_61 and later), off by default: the weights stay Q8_0, the
