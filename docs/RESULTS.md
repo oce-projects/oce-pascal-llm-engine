@@ -1,12 +1,14 @@
 # Results
 
-One machine: Xeon E5-2699 v4, 128 GB RAM, two of three Tesla P40 24 GB on PCIe x8, driver 580, CUDA 12.6 in a container. Models:
-Qwen4-35B-A3B, and [Qwen3.6-35B-A3B](#qwen36-35b-a3b) at the end. One conversation at a time. 22 and 23 December 2026. Each number is one run unless it says otherwise. What was tried on
+One machine: Xeon E5-2699 v4, 128 GB RAM, two of three Tesla P40 24 GB on PCIe x8, driver 580, CUDA 12.6 in a container. This
+page goes deep into three models: Qwen4-35B-A3B, [Qwen3.6-35B-A3B](#qwen36-35b-a3b) and [Qwen3-Next-80B-A3B](#qwen3-next-80b-a3b). **All
+models side by side: [ALL_RESULTS](ALL_RESULTS.md).** One conversation at a time. 22 and 23 December 2026. Each number is one run unless it says otherwise. What was tried on
 the way, and what did not work, is in [EXPERIMENTS.md](EXPERIMENTS.md). How to repeat it: [BENCHMARKS.md](BENCHMARKS.md). The same numbers
 for programs: [`data/results.json`](data/results.json).
 
 Version 0.2.0 has the engine of 0.1.5: only documents, tools and the licence changed. Version 0.3.0 adds Qwen3.6, 0.4.0 adds
-Qwen3-Next-80B and a million positions; for Qwen4 the engine gives the same answers in all three.
+Qwen3-Next-80B and a million positions; for Qwen4 the engine gives the same answers in all three. Version 0.5.0 adds one card, two engines and
+five models; Qwen4's numbers were not taken again.
 
 ## Where it started, where it is
 

@@ -1,7 +1,10 @@
-# How the engine works
+# How the engines work
 
-About 22,000 lines of C++ and CUDA, without libraries. One process drives two cards and serves one conversation at a time (several at once are
-possible, see the end).
+Three engines, one idea: **all cards work on every layer at the same time**. `engine-q4e` came first and this page describes it. What the two
+newer ones do differently is [at the end](#the-other-two-engines). Which one runs your model: [ENGINES](ENGINES.md).
+
+`engine-q4e` is about 22,000 lines of C++ and CUDA, without libraries. One process drives two cards and serves one conversation at a time
+(several at once are possible, see below).
 
 ```mermaid
 flowchart TB
@@ -98,3 +101,38 @@ reading in whole numbers, need a quality test and a decision. [RESULTS](RESULTS.
 
 `--batch 4` lets up to four conversations share a window. It comes from the base engine, was not measured here with 8-bit weights, and the
 short kernels were written for one conversation. The configurations use `--batch 1`.
+
+## One card
+
+Both halves of the engine can live on one card. As two programs they waited for each other for ever: a kernel that turns in circles until
+another has written works only if the card runs both, and nothing promises that. Now a window is **one graph** with both halves in it, and the
+graph's edges say what comes first.
+
+## The other two engines
+
+| | `engine-q4e` | `engine-oss` | `engine-dense` |
+|---|---|---|---|
+| Models | Qwen4, Qwen3.6, Qwen3-Next and their like | GPT-OSS 20B, 120B | Qwen3.8-27B |
+| Source | `engine-q4e/src/` | `engine-oss/src/`, `engine-common/src/` | `engine-dense/src/`, `engine-common/src/` |
+| Cards | 1 or 2, equal halves | 1 to 3, shares by free memory | 2 or 3, shares by groups of heads |
+| What is shared out | heads, rows of every expert, output words | the same | heads, rows of the dense part, output words |
+| Layers | recurrence, attention | attention over 128 positions, attention over all | recurrence, attention |
+| Drafts | draft layer, copies | DFlash model, copies | draft layer, copies |
+| Reading | whole numbers, 8 or 16 bits | whole numbers, 8 bits | whole numbers, 8 bits |
+| Server | Strata's | its own | Strata's |
+
+**Kept from q4e.** The reader of GGUF files and the serving side are the same files, so all three speak the same language to a server.
+
+**Shared kernels**, in `engine-common/src/`:
+
+| File | What it holds |
+|---|---|
+| `att.cuh` | attention over any number of keys, for one token or a window |
+| `prod.cuh` | the product of a big 8-bit matrix with one or more tokens |
+| `dflash.cuh`, `dflash_host.hpp` | the DFlash draft model: it writes several drafts in one pass |
+
+**Memory of GPT-OSS.** Half of its layers look at 128 positions only. They keep the last 8,192 in a ring, and that is what makes room for
+131,072 positions beside the 120B.
+
+**How many drafts.** `engine-dense` measures how long a window of each size takes and how often each draft holds. It adds a draft when the
+words it should bring are worth more than its time. No threshold to choose.

@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.5.0 - not released yet
+
+One card, three cards, two new engines and five more models. Qwen4's numbers are those of before.
+
+**To check before the release.** The changes to `engine-q4e` (one card, rotary base from the file, 128 experts) were measured each in its own
+build. Put together they build for every shape, but **that build was not started yet**: its answers for Qwen4, Qwen3.6 and Qwen3-Next have to
+be the same as 0.4.0's. The same for `engine-oss` and `engine-dense`, which now share the GGUF reader and the serving side of `engine-q4e`.
+
+- **One card** (`Q4E_ONE_CARD=1`): both halves of `engine-q4e` in one graph. Qwen3.6-35B-A3B with experts of 3 and 4 bits writes Python at
+  147.7 tokens/s (llama.cpp 57.6), with 131,072 positions. The next turn of a conversation is slower than llama.cpp's: 5.96 s against 4.36.
+- **`engine-oss` 0.2.0**, new: GPT-OSS on one to three cards, with its own server. 120B on three cards: 98.9 tokens/s (llama.cpp 53.0). 20B on
+  one: 94.7 (75.4). Those numbers are of its version 0.1.1. 0.2.0 has a new attention kernel, 31.3 to 61.8 tokens/s after 52,000 tokens, and
+  drafts from a DFlash model, 86.2 to 113.4 tokens/s on six texts with the same words. **Both were tested on the 20B on one card only.**
+- **`engine-dense` 0.3.0**, new: Qwen3.8-27B, a dense model, 57.4 tokens/s on two cards and 66.5 on three, drafts from its own draft layer.
+- `engine-common`: the kernels that the two share.
+- **Ornith 1.5 35B** (195.2 tokens/s), **Groot-19B-A3B** (196.4, `-DQ4E_NEXP=128`) and **Qwen3-Coder-Next** (143.6) on `engine-q4e`.
+- The base of the rotary positions comes from the model's file. It was fixed in the code, and Qwen3-Coder-Next gave wrong answers.
+- `tools/dflash_gguf.py`: a DFlash draft model as a GGUF file. `tools/all_results.py`, `tools/gains.py`: the pages with every number.
+- **Documents**: ALL_RESULTS, GAINS, ENGINES, PORTING, HARDWARE, TROUBLESHOOTING, GLOSSARY, LEGAL, a security page, a citation file, forms for
+  problems and for models. ROADMAP has the list of the models to optimize. Six new configurations.
+- `NOTICE` names Project Neo's server, llama.cpp's model files and DFlash.
+- **Not measured**: the quality of any model but Qwen4; more than one run of each test; any other machine.
+
 ## 0.4.0 - 2026-12-23
 
 A third model, and a million positions. Qwen4 and Qwen3.6 gave the same text as with 0.3.0 in every answer compared (temperature 0: 4 for

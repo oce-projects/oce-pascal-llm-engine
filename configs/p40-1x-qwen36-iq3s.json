@@ -1,0 +1,42 @@
+{
+ "tokenizer": "/data/prep-qwen36/tokenizer",
+ "model_name": "qwen3.6-35b-a3b-iq3s",
+ "port": 8080,
+ "gpu": "0",
+ "drafting": "mtp",
+ "lib_dirs": [],
+ "exe": "/data/repo/engine-q4e/build-qwen36/q4e",
+ "cwd": "/data/repo",
+ "log": "/data/log/engine.log",
+ "args": [
+  "--native",
+  "/data/models/Qwen3.6-35B-A3B-IQ3S.gguf",
+  "--mtp",
+  "nextn",
+  "--draft-vocab",
+  "/data/repo/engine/data/draft_vocab_sl.bin",
+  "--max-context",
+  "131072",
+  "--spec",
+  "4",
+  "--lookup",
+  "4",
+  "--conversation-cache-mib",
+  "1024",
+  "--batch",
+  "1"
+ ],
+ "env": {
+  "Q4E_PF": "1",
+  "Q4E_PF_CHUNK": "4096",
+  "Q4E_PF32_MOE": "1",
+  "Q4E_PF_GDNSIDE": "2",
+  "Q4E_SELR": "2",
+  "Q4E_PARK_PROMPT_MAX": "131072",
+  "Q4E_ARMS": "4/0.5/0.65/6/4",
+  "Q4E_PF_INT": "8",
+  "Q4E_KV_KEEP_MIB": "1200",
+  "Q4E_ONE_CARD": "1"
+ },
+ "arch": "qwen35moe"
+}

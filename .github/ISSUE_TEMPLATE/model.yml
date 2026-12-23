@@ -1,0 +1,18 @@
+name: A model you would like
+description: Ask for a model to be brought to these engines
+title: "Model: "
+labels: [model]
+body:
+  - type: markdown
+    attributes:
+      value: "docs/ROADMAP.md has the list of the next ones. Original weights come first, fine-tunes only when they have the shape of a model that runs already."
+  - type: input
+    id: model
+    attributes: {label: "The model, with a link"}
+    validations: {required: true}
+  - type: input
+    id: cards
+    attributes: {label: Your cards, placeholder: "2 x Tesla P40"}
+  - type: textarea
+    id: why
+    attributes: {label: "What you would use it for, and how fast it runs for you today"}

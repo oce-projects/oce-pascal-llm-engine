@@ -17,11 +17,15 @@ A Python module of 900 tokens, temperature 0.
 | Qwen4-35B-A3B | 2 | 39.8 | **168.8** | **4.2 times** |
 | Qwen3.6-35B-A3B | 2 | 55.0 | **225.4** | **4.1 times** |
 | Ornith 1.5 35B | 2 | 53.6 | **195.2** | **3.6 times** |
+| Groot-19B-A3B | 2 | 56.6 | **196.4** | **3.5 times** |
 | Qwen3-Coder-Next | 2 | 43.8 | **143.6** | **3.3 times** |
 | Qwen3-Next-80B-A3B | 2 | 45.8 | **149.3** | **3.3 times** |
 | Qwen3.6-35B-A3B, one card | 1 | 57.6 | **147.7** | **2.6 times** |
 | Mistral 5 Nano 95B-A7B | 3, then 2 | 33.7 | **76.3** | **2.3 times** |
-| Groot-19B-A3B | 2 | - | **196.4** | - |
+| GPT-OSS 120B | 3 | 53.0 | **98.9** | **1.9 times** |
+| GPT-OSS 20B, one card | 1 | 75.4 | **94.7** | **1.3 times** |
+| Qwen3.8-27B | 2 | - | **57.4** | - |
+| Qwen3.8-27B, three cards | 3 | - | **66.5** | - |
 
 ## Reading
 
@@ -32,11 +36,15 @@ A new prompt, none of it in the cache.
 | Qwen4-35B-A3B | - | - | - | - |
 | Qwen3.6-35B-A3B | 1,560 | **2,663** | 995 | **1,732** |
 | Ornith 1.5 35B | 1,527 | **2,658** | 992 | **1,727** |
+| Groot-19B-A3B | 1,690 | **2,755** | 1,058 | **1,768** |
 | Qwen3-Coder-Next | 1,210 | **1,493** | 807 | **1,068** |
 | Qwen3-Next-80B-A3B | 1,245 | **1,571** | 825 | **1,105** |
 | Qwen3.6-35B-A3B, one card | 881 | **1,343** | - | **862** |
 | Mistral 5 Nano 95B-A7B | 512 | **1,075** | 384 | **1,049** |
-| Groot-19B-A3B | - | **2,755** | - | **1,768** |
+| GPT-OSS 120B | 1,024 | **1,177** | 741 | **777** |
+| GPT-OSS 20B, one card | 925 | **1,263** | - | **733** |
+| Qwen3.8-27B | - | **580** | - | **433** |
+| Qwen3.8-27B, three cards | - | **696** | - | **496** |
 
 ## Real work
 
@@ -46,12 +54,16 @@ Most of each prompt is the one before, so the cache counts. The requests are pri
 | Model | Time for all, before | after | First token, before | after |
 |---|---:|---:|---:|---:|
 | Ornith 1.5 35B | 192.7 s | **80.4 s** | 1.66 s | **0.74 s** |
+| Groot-19B-A3B | 174.8 s | **78.6 s** | 1.55 s | **0.67 s** |
+| GPT-OSS 120B | 371.6 s | **331.3 s** | 2.71 s | **1.23 s** |
 
 Tool calls with valid arguments, of those made:
 
 | Model | Before | After |
 |---|---:|---:|
 | Ornith 1.5 35B | 28 of 31 | 31 of 32 |
+| Groot-19B-A3B | 25 of 26 | 25 of 26 |
+| GPT-OSS 120B | 14 of 15 | 9 of 9 |
 
 ## What each model lets the cards divide
 
@@ -106,6 +118,25 @@ The same as Qwen3.6-35B-A3B: no line of code was needed. **Any model with the sh
 | Prompt of 20,000 tokens | 1,527.3 | 2,658.1 | **1.7 times** |
 | Prompt of 60,000 tokens | 992.3 | 1,727.1 | **1.7 times** |
 | Prompt of 130,000 tokens | 603.0 | 1,044.0 | **1.7 times** |
+
+### Groot-19B-A3B
+
+Q8_0, 20.2 GB. the shape of Qwen3.6 with 128 experts in place of 256. Engine: engine-q4e, builds `Q4E_QWEN36` and `Q4E_NEXP=128`. State: works, answers not checked with the 270 questions.
+
+The same as Qwen3.6-35B-A3B, with one constant changed. Fewer experts make a window of several tokens share more of them.
+
+| | Before | After | Gain |
+|---|---:|---:|---:|
+| Python module | 56.6 | 196.4 | **3.5 times** |
+| JavaScript | 57.4 | 225.6 | **3.9 times** |
+| Italian text | 56.7 | 191.4 | **3.4 times** |
+| Python, thinking first | 57.1 | 150.0 | **2.6 times** |
+| Edit of a file | 56.0 | 288.4 | **5.1 times** |
+| Prompt of 20,000 tokens | 1,689.6 | 2,755.4 | **1.6 times** |
+| Prompt of 60,000 tokens | 1,058.1 | 1,768.5 | **1.7 times** |
+| Prompt of 130,000 tokens | 627.9 | 1,057.7 | **1.7 times** |
+
+Its Italian is broken on both engines (Italian, Spanish and English mixed in one sentence): that is the model, not the engine.
 
 ### Qwen3-Coder-Next
 
@@ -173,24 +204,83 @@ The original engine keeps every layer on two cards and the experts that do not f
 | Prompt of 20,000 tokens | 512.4 | 1,075.2 | **2.1 times** |
 | Prompt of 60,000 tokens | 384.3 | 1,049.1 | **2.7 times** |
 
-### Groot-19B-A3B
+### GPT-OSS 120B
 
-Q8_0, 20.2 GB. the shape of Qwen3.6 with 128 experts in place of 256. Engine: engine-q4e, builds `Q4E_QWEN36` and `Q4E_NEXP=128`. State: works, answers not checked with the 270 questions.
+MXFP4 experts, Q8_0 the rest, 63.4 GB. 128 experts, 4 a token; attention over 128 positions and over all, layer by layer in turn. Engine: engine-oss. State: works, answers not checked with the 270 questions.
 
-The same as Qwen3.6-35B-A3B, with one constant changed. Fewer experts make a window of several tokens share more of them.
+The 8 groups of attention heads, the 2,880 hidden units of every expert and the output words are shared out by what each card has free, so the split is not even. The even layers keep the last 8,192 positions only: that is what makes room for 131,072 positions beside the model.
 
 | | Before | After | Gain |
 |---|---:|---:|---:|
-| Python module | - | 196.4 | - |
-| JavaScript | - | 225.6 | - |
-| Italian text | - | 191.4 | - |
-| Python, thinking first | - | 150.0 | - |
-| Edit of a file | - | 288.4 | - |
-| Prompt of 20,000 tokens | - | 2,755.4 | - |
-| Prompt of 60,000 tokens | - | 1,768.5 | - |
-| Prompt of 130,000 tokens | - | 1,057.7 | - |
+| Python module | 53.0 | 98.9 | **1.9 times** |
+| JavaScript | 50.6 | 104.6 | **2.1 times** |
+| Italian text | 50.5 | 99.0 | **2.0 times** |
+| Python, thinking first | 50.6 | 93.4 | **1.8 times** |
+| Edit of a file | 50.2 | 125.8 | **2.5 times** |
+| Prompt of 20,000 tokens | 1,023.7 | 1,177.1 | **1.1 times** |
+| Prompt of 60,000 tokens | 740.6 | 777.2 | **1.0 times** |
+| Prompt of 130,000 tokens | - | 484.6 | - |
 
-Its Italian is broken on both engines (Italian, Spanish and English mixed in one sentence): that is the model, not the engine.
+The word hidden in the long prompts did not come back within the test's few tokens (before and after): the model thinks before it answers.
+
+Measured with version 0.1.1 of the engine. 0.2.0, faster in long texts, was tested on the 20B only.
+
+### GPT-OSS 20B, one card
+
+MXFP4 experts, Q8_0 the rest, 12.1 GB. 32 experts, 4 a token. Engine: engine-oss. State: works, answers not checked with the 270 questions.
+
+Nothing to divide: the gain is in the kernels, and in the drafts. These rows were measured with version 0.1.1, without drafts. Version 0.2.0 with a DFlash draft model wrote 98 to 126 tokens a second in a test of its own ([all results](ALL_RESULTS.md#drafts)).
+
+| | Before | After | Gain |
+|---|---:|---:|---:|
+| Python module | 75.4 | 94.7 | **1.3 times** |
+| JavaScript | 75.1 | 94.2 | **1.3 times** |
+| Italian text | 74.9 | 86.4 | **1.2 times** |
+| Python, thinking first | 74.2 | 82.3 | **1.1 times** |
+| Edit of a file | 72.7 | 114.5 | **1.6 times** |
+| Prompt of 20,000 tokens | 925.2 | 1,262.7 | **1.4 times** |
+| Prompt of 60,000 tokens | - | 733.4 | - |
+| Prompt of 130,000 tokens | - | 417.8 | - |
+
+The word hidden in the long prompts did not come back within the test's few tokens (before and after): the model thinks before it answers.
+
+### Qwen3.8-27B
+
+Q8_0, 29.0 GB. dense, 48 recurrent layers and 16 of attention; draft layer in the file. Engine: engine-dense. State: works, answers not checked with the 270 questions.
+
+All of it, by rows: a dense model reads every weight for every token, so each card takes its share and reads it while the others read theirs. The exchange between the cards is small beside the weights. A window of 5 tokens reads the weights once, so drafts are worth more than with experts.
+
+| | Before | After | Gain |
+|---|---:|---:|---:|
+| Python module | - | 57.4 | - |
+| JavaScript | - | 61.1 | - |
+| Italian text | - | 31.5 | - |
+| Python, thinking first | - | 47.3 | - |
+| Edit of a file | - | 79.5 | - |
+| Prompt of 20,000 tokens | - | 579.5 | - |
+| Prompt of 60,000 tokens | - | 433.2 | - |
+| Prompt of 130,000 tokens | - | 301.0 | - |
+
+llama.cpp was not put through this test. On six short texts, in another test of the same day, it wrote 9.0 to 9.4 tokens a second on the same two cards; this engine 50.6 to 77.3 on the same texts ([all results](ALL_RESULTS.md#drafts)).
+
+### Qwen3.8-27B, three cards
+
+Q8_0, 29.0 GB. dense, 48 recurrent layers and 16 of attention; draft layer in the file. Engine: engine-dense. State: works, answers not checked with the 270 questions.
+
+The same in three. The attention has 4 groups of heads, so one card has 2 of them and the others wait for it while reading: a better balance is still to be done.
+
+| | Before | After | Gain |
+|---|---:|---:|---:|
+| Python module | - | 66.5 | - |
+| JavaScript | - | 74.3 | - |
+| Italian text | - | 39.7 | - |
+| Python, thinking first | - | 58.2 | - |
+| Edit of a file | - | 96.2 | - |
+| Prompt of 20,000 tokens | - | 695.8 | - |
+| Prompt of 60,000 tokens | - | 496.3 | - |
+| Prompt of 130,000 tokens | - | 328.5 | - |
+
+llama.cpp was not run on three cards.
 
 ## Not done yet
 
@@ -198,16 +288,13 @@ Models measured with llama.cpp only. **The last column is a hypothesis**, not a 
 
 | Model | Cards | Before: writing | Before: reading 20,000 | What could be divided |
 |---|---:|---:|---:|---|
-| GPT-OSS 120B | 3 | - | - | The 8 groups of attention heads, the 2,880 hidden units of every expert and the output words are shared out by what each card has free, so the split is not even. The even layers keep the last 8,192 positions only: that is what makes room for 131,072 positions beside the model. |
 | GPT-OSS 20B, two cards | 2 | - | - | As in the 120B, in two equal halves. The words are those of one card. |
-| GPT-OSS 20B, one card | 1 | 75.4 | 925 | Nothing to divide: the gain is only in the kernels. The memory of the card is already the limit in writing, so there is little left to win. |
-| Qwen3-Coder-30B-A3B | 2 | - | - | Heads by group, rows of the experts, output words: all three, as in GPT-OSS. No recurrent layers. No draft layer in the file. |
-| Gemma 4 26B-A4B | 2 | - | - | Experts and dense part by rows, output words. The heads come in 8 groups in most layers and 2 in the others. |
+| Qwen3-Coder-30B-A3B | 2 | 53.9 | 795 | Heads by group, rows of the experts, output words: all three, as in GPT-OSS. No recurrent layers. No draft layer in the file. |
+| Gemma 4 26B-A4B | 2 | 46.7 | - | Experts and dense part by rows, output words. The heads come in 8 groups in most layers and 2 in the others. |
 | Nemotron 3.5 Lightning 30B-A3B | 2 | - | - | Experts by rows, output words. The recurrent layers need kernels of their own. |
 | Gemma 4 26B-A4B, one card | 1 | 52.7 | 644 | Only the kernels, as with GPT-OSS 20B. |
 | GLM-4.7-Flash, one card | 1 | 53.9 | - | Only the kernels. |
 | LFM2.5-24B-A2B, one card | 1 | 74.2 | 1,368 | Only the kernels. |
 | MiniCPM5-15B-A2.5B, one card | 1 | 67.7 | 776 | Only the kernels. |
-| Qwen3.8-27B | 2 | - | - | All of it, by rows: a dense model reads every weight for every token, so each card added takes its whole share. The draft layer would help more than with experts, because a window of 4 tokens reads the weights once. |
 | Gemma 4 31B | 2 | - | - | All of it, by rows. |
 | Devstral Small 2 24B | 2 | - | - | All of it, by rows. |

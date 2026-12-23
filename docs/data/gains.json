@@ -27,7 +27,10 @@
     "italian": 105.9,
     "thinking": 123.8,
     "read_90k": 2345
-   }
+   },
+   "short": "Qwen4 35B|2 cards",
+   "positions": "204,800",
+   "json": "12 of 12"
   },
   {
    "key": "qwen36",
@@ -57,7 +60,11 @@
     "read_12k": 2663.0,
     "read_40k": 1732.0,
     "read_90k": 1045.3
-   }
+   },
+   "short": "Qwen3.6 35B|2 cards",
+   "positions": "204,800",
+   "run_before": "qwen36-llama",
+   "run_after": "qwen36-0.4.0"
   },
   {
    "key": "qwen36_1",
@@ -93,7 +100,11 @@
      "calls": 30,
      "good_calls": 28
     }
-   }
+   },
+   "short": "Qwen3.6 35B|1 card, 3-4 bits",
+   "positions": "131,072",
+   "run_before": "qwen36_1-llama",
+   "run_after": "qwen36_1-0.5.0"
   },
   {
    "key": "next80",
@@ -122,7 +133,11 @@
     "edit": 183.8,
     "read_12k": 1571.1,
     "read_40k": 1104.6
-   }
+   },
+   "short": "Qwen3-Next|80B, 2 cards",
+   "positions": "65,536",
+   "run_before": "next80-llama",
+   "run_after": "next80-0.4.0"
   },
   {
    "key": "coder",
@@ -158,7 +173,11 @@
     "edit": 182.8,
     "read_12k": 1492.9,
     "read_40k": 1068.4
-   }
+   },
+   "short": "Coder-Next|80B, 2 cards",
+   "positions": "65,536",
+   "run_before": "coder-llama",
+   "run_after": "coder-0.5.0"
   },
   {
    "key": "ornith35",
@@ -204,7 +223,11 @@
      "calls": 32,
      "good_calls": 31
     }
-   }
+   },
+   "short": "Ornith 35B|2 cards",
+   "positions": "204,800",
+   "run_before": "ornith35-llama",
+   "run_after": "ornith35-0.4.0"
   },
   {
    "key": "groot",
@@ -235,7 +258,29 @@
      "calls": 26,
      "good_calls": 25
     }
-   }
+   },
+   "before": {
+    "python": 56.6,
+    "javascript": 57.4,
+    "italian": 56.7,
+    "thinking": 57.1,
+    "edit": 56.0,
+    "read_12k": 1689.6,
+    "read_40k": 1058.1,
+    "read_90k": 627.9,
+    "real": {
+     "requests": 24,
+     "total_s": 174.8,
+     "first_token_s": 1.55,
+     "writing": 51.1,
+     "calls": 26,
+     "good_calls": 25
+    }
+   },
+   "short": "Groot 19B|2 cards",
+   "positions": "204,800",
+   "run_before": "groot-llama",
+   "run_after": "groot-0.5.0"
   },
   {
    "key": "oss120",
@@ -245,7 +290,51 @@
    "cards": 3,
    "engine": "engine-oss",
    "state": "works, answers not checked with the 270 questions",
-   "divided": "The 8 groups of attention heads, the 2,880 hidden units of every expert and the output words are shared out by what each card has free, so the split is not even. The even layers keep the last 8,192 positions only: that is what makes room for 131,072 positions beside the model."
+   "divided": "The 8 groups of attention heads, the 2,880 hidden units of every expert and the output words are shared out by what each card has free, so the split is not even. The even layers keep the last 8,192 positions only: that is what makes room for 131,072 positions beside the model.",
+   "after": {
+    "python": 98.9,
+    "javascript": 104.6,
+    "italian": 99.0,
+    "thinking": 93.4,
+    "edit": 125.8,
+    "read_12k": 1177.1,
+    "word_not_back": true,
+    "read_40k": 777.2,
+    "read_90k": 484.6,
+    "real": {
+     "requests": 24,
+     "total_s": 331.3,
+     "first_token_s": 1.23,
+     "writing": 45.0,
+     "calls": 9,
+     "good_calls": 9
+    }
+   },
+   "before": {
+    "python": 53.0,
+    "javascript": 50.6,
+    "italian": 50.5,
+    "thinking": 50.6,
+    "edit": 50.2,
+    "read_12k": 1023.7,
+    "word_not_back": true,
+    "read_40k": 740.6,
+    "real": {
+     "requests": 24,
+     "total_s": 371.6,
+     "first_token_s": 2.71,
+     "writing": 43.9,
+     "calls": 15,
+     "good_calls": 14
+    }
+   },
+   "short": "GPT-OSS|120B, 3 cards",
+   "positions": "131,072",
+   "run_before": "oss120-llama",
+   "run_after": "oss120-0.1.1",
+   "notes": [
+    "Measured with version 0.1.1 of the engine. 0.2.0, faster in long texts, was tested on the 20B only."
+   ]
   },
   {
    "key": "oss20_2",
@@ -265,7 +354,7 @@
    "cards": 1,
    "engine": "engine-oss",
    "state": "works, answers not checked with the 270 questions",
-   "divided": "Nothing to divide: the gain is only in the kernels. The memory of the card is already the limit in writing, so there is little left to win.",
+   "divided": "Nothing to divide: the gain is in the kernels, and in the drafts. These rows were measured with version 0.1.1, without drafts. Version 0.2.0 with a DFlash draft model wrote 98 to 126 tokens a second in a test of its own ([all results](ALL_RESULTS.md#drafts)).",
    "before": {
     "python": 75.4,
     "javascript": 75.1,
@@ -274,7 +363,30 @@
     "edit": 72.7,
     "read_12k": 925.2,
     "word_not_back": true
-   }
+   },
+   "after": {
+    "python": 94.7,
+    "javascript": 94.2,
+    "italian": 86.4,
+    "thinking": 82.3,
+    "edit": 114.5,
+    "read_12k": 1262.7,
+    "word_not_back": true,
+    "read_40k": 733.4,
+    "read_90k": 417.8,
+    "real": {
+     "requests": 24,
+     "total_s": 392.0,
+     "first_token_s": 1.22,
+     "writing": 39.5,
+     "calls": 7,
+     "good_calls": 7
+    }
+   },
+   "short": "GPT-OSS 20B|1 card",
+   "positions": "131,072",
+   "run_before": "oss20_1-llama",
+   "run_after": "oss20_1-0.1.1"
   },
   {
    "key": "nano",
@@ -303,7 +415,11 @@
     "edit": 105.8,
     "read_12k": 1075.2,
     "read_40k": 1049.1
-   }
+   },
+   "short": "Mistral 5 Nano|95B, 2 cards",
+   "positions": "131,072",
+   "run_before": "nano-llama",
+   "run_after": "nano-m5n"
   },
   {
    "key": "coder30",
@@ -313,7 +429,24 @@
    "cards": 2,
    "engine": "-",
    "state": "to port",
-   "divided": "Heads by group, rows of the experts, output words: all three, as in GPT-OSS. No recurrent layers. No draft layer in the file."
+   "divided": "Heads by group, rows of the experts, output words: all three, as in GPT-OSS. No recurrent layers. No draft layer in the file.",
+   "before": {
+    "python": 53.9,
+    "javascript": 54.0,
+    "italian": 53.9,
+    "thinking": 53.4,
+    "edit": 49.6,
+    "read_12k": 794.7,
+    "read_40k": 354.5,
+    "real": {
+     "requests": 24,
+     "total_s": 355.1,
+     "first_token_s": 3.22,
+     "writing": 37.9,
+     "calls": 34,
+     "good_calls": 34
+    }
+   }
   },
   {
    "key": "gemma26",
@@ -323,7 +456,11 @@
    "cards": 2,
    "engine": "-",
    "state": "to port",
-   "divided": "Experts and dense part by rows, output words. The heads come in 8 groups in most layers and 2 in the others."
+   "divided": "Experts and dense part by rows, output words. The heads come in 8 groups in most layers and 2 in the others.",
+   "before": {
+    "python": 46.7,
+    "italian": 46.9
+   }
   },
   {
    "key": "nemo30",
@@ -410,12 +547,70 @@
   {
    "key": "qwen38",
    "name": "Qwen3.8-27B",
-   "file": "Q8_0",
+   "file": "Q8_0, 29.0 GB",
    "kind": "dense, 48 recurrent layers and 16 of attention; draft layer in the file",
    "cards": 2,
-   "engine": "-",
-   "state": "to port",
-   "divided": "All of it, by rows: a dense model reads every weight for every token, so each card added takes its whole share. The draft layer would help more than with experts, because a window of 4 tokens reads the weights once."
+   "engine": "engine-dense",
+   "state": "works, answers not checked with the 270 questions",
+   "divided": "All of it, by rows: a dense model reads every weight for every token, so each card takes its share and reads it while the others read theirs. The exchange between the cards is small beside the weights. A window of 5 tokens reads the weights once, so drafts are worth more than with experts.",
+   "short": "Qwen3.8 27B|2 cards",
+   "positions": "131,072",
+   "run_after": "qwen38-0.3.0",
+   "notes": [
+    "llama.cpp was not put through this test. On six short texts, in another test of the same day, it wrote 9.0 to 9.4 tokens a second on the same two cards; this engine 50.6 to 77.3 on the same texts ([all results](ALL_RESULTS.md#drafts))."
+   ],
+   "after": {
+    "python": 57.4,
+    "javascript": 61.1,
+    "italian": 31.5,
+    "thinking": 47.3,
+    "edit": 79.5,
+    "read_12k": 579.5,
+    "read_40k": 433.2,
+    "read_90k": 301.0,
+    "real": {
+     "requests": 24,
+     "total_s": 323.3,
+     "first_token_s": 1.9,
+     "writing": 62.1,
+     "calls": 40,
+     "good_calls": 38
+    }
+   }
+  },
+  {
+   "key": "qwen38_3",
+   "name": "Qwen3.8-27B, three cards",
+   "file": "Q8_0, 29.0 GB",
+   "kind": "dense, 48 recurrent layers and 16 of attention; draft layer in the file",
+   "cards": 3,
+   "engine": "engine-dense",
+   "state": "works, answers not checked with the 270 questions",
+   "divided": "The same in three. The attention has 4 groups of heads, so one card has 2 of them and the others wait for it while reading: a better balance is still to be done.",
+   "short": "Qwen3.8 27B|3 cards",
+   "positions": "262,144",
+   "run_after": "qwen38_3-0.3.0",
+   "notes": [
+    "llama.cpp was not run on three cards."
+   ],
+   "after": {
+    "python": 66.5,
+    "javascript": 74.3,
+    "italian": 39.7,
+    "thinking": 58.2,
+    "edit": 96.2,
+    "read_12k": 695.8,
+    "read_40k": 496.3,
+    "read_90k": 328.5,
+    "real": {
+     "requests": 24,
+     "total_s": 277.5,
+     "first_token_s": 1.71,
+     "writing": 74.7,
+     "calls": 41,
+     "good_calls": 38
+    }
+   }
   },
   {
    "key": "gemma31",

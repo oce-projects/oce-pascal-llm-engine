@@ -1,0 +1,57 @@
+# Hardware
+
+## The machine everything was measured on
+
+| Part | What it is |
+|---|---|
+| Cards | three Tesla P40 24 GB, PCIe 3.0: two on 8 lanes, one on 16 |
+| Processor | Xeon E5-2699 v4, 22 cores |
+| RAM | 128 GB |
+| Driver, CUDA | 580, 12.6 in a container |
+
+While writing, a card took at most 182 W. Its limit was set to 200 W: raising it to 250 W changed nothing.
+
+## What runs on what
+
+Memory is what the engine took on each card, other programs taken off. It includes the room for conversations.
+
+| You have | You can run | Writing (tok/s) | Memory (GiB) |
+|---|---|---:|---:|
+| one P40 | Qwen3.6-35B-A3B, 3 and 4 bits | 147.7 | 22.9 |
+| one P40 | GPT-OSS 20B | 94.7 | 13.6 GB in a test with 131,072 positions |
+| two P40 | Qwen3.6-35B-A3B, 8 bits | 225 | 21.5 + 21.5 |
+| two P40 | Groot-19B-A3B, 8 bits | 196.4 | 13.2 + 13.2 |
+| two P40 | Ornith 1.5 35B, 8 bits | 195.2 | 21.5 + 21.5 |
+| two P40 | **Qwen4-35B-A3B, 8 bits** | 168.8 | 21.1 + 21.1, and 22.3 GB of RAM |
+| two P40 | Qwen3-Next-80B, Qwen3-Coder-Next, 3 and 4 bits | 149.3, 143.6 | 21.5 + 21.5 |
+| two P40 | Qwen3.8-27B, dense, 8 bits | 57.4 | 18.9 + 18.9 |
+| three P40 | Qwen3.8-27B, dense, 8 bits | 66.5 | 19.1 + 13.9 + 13.9 |
+| three P40 | GPT-OSS 120B | 98.9 | not noted |
+
+Every number with its test: [ALL_RESULTS](ALL_RESULTS.md).
+
+## Other Pascal cards
+
+**None of these was tried.** The build target comes from NVIDIA's documentation.
+
+| Card | Memory | Build with | What to expect |
+|---|---:|---|---|
+| Tesla P100 | 16 GB | `ARCH=sm_60` | faster memory, less of it. No `dp4a`: no reading in 8-bit whole numbers. Only `engine-q4e` was built for it |
+| Quadro P6000 | 24 GB | `ARCH=sm_61` | the closest to a P40 |
+| Quadro P5000 | 16 GB | `ARCH=sm_61` | smaller files only |
+| Titan X (Pascal), Titan Xp | 12 GB | `ARCH=sm_61` | two hold what one P40 holds |
+| GTX 1080 Ti | 11 GB | `ARCH=sm_61` | the same, a little tighter |
+
+If you own one, [your numbers](../benchmarks/README.md) are worth more than this table.
+
+## Things that matter
+
+- **The cards should reach each other over PCIe.** The engine checks at the start. If they cannot, the sums go through RAM: slower, still right.
+- **The driver** must still support Pascal. **CUDA 13 does not**: use 12.x.
+- **Other programs on the cards** take memory and time. Close them, or leave room with the engine's "keep" settings.
+- **Cooling.** The P40 has no fan of its own: it needs the air of a server case or a fan added to it.
+
+## A fourth P40
+
+Not tested. By what was measured: a dense model would gain, because every card reads its share. A model with experts would not, because the
+exchanges already take what the third card gives. Four cards also hold two models of two cards each.

@@ -1,44 +1,55 @@
 # Models
 
-The engine is not general: its kernels are written for the exact shape of a model. This page says which models are done, which were studied,
-and what a new one takes. A model counts as **optimized** only when its speed and its answers were both measured.
+The engines are not general: their kernels are written for the exact shape of a model. This page describes the models that are done. What a new
+one takes is in [PORTING](PORTING.md), how to build and start each in [ENGINES](ENGINES.md).
 
 **Text only.** The engine reads and writes text. The vision part that some of these models have (Qwen4, Qwen3.6) is not in the engine: it is
 not loaded and has never been tested here. It may come later ([ROADMAP](ROADMAP.md)).
 
-| Model | Kind | State | Before (tok/s) | With this engine (tok/s) | Right answers of 270 |
+| Model | Kind | Engine | Before (tok/s) | Now (tok/s) | Right answers of 270 |
 |---|---|---|---:|---:|---:|
-| **Qwen4-35B-A3B**, Q8_0 | experts | **optimized** | 39.8 | **168.8** | 260 and 262 |
-| Qwen4-35B-A3B, UD-Q6_K_XL | experts | works | - | 135.5 (0.1.0) | 260 |
-| Qwen4-35B-A3B, UD-Q4_K_XL | experts | works | - | 132.2 (0.1.0) | not run |
-| **Qwen3.6-35B-A3B**, Q8_0 | experts | works | 55.0 | **225.6** | not run |
-| **Qwen3-Next-80B-A3B**, 3 and 4 bits | experts | works | 45.8 | **149.3** | not run |
-| Mistral 5 Nano 95B-A7B, MXFP4 | experts | runs on another engine, [below](#mistral-5-nano-the-original-projects-engine) | 33.7 | 76.3 | not run |
-| Qwen3.8-27B, Q8_0 | dense | studied | 7.3 | - | - |
+| **Qwen4-35B-A3B**, Q8_0 | experts | `engine-q4e` | 39.8 | **168.8** | 260 and 262 |
+| Qwen4-35B-A3B, UD-Q6_K_XL | experts | `engine-q4e` | - | 135.5 (0.1.0) | 260 |
+| Qwen4-35B-A3B, UD-Q4_K_XL | experts | `engine-q4e` | - | 132.2 (0.1.0) | not run |
+| **Qwen3.6-35B-A3B**, Q8_0 | experts | `engine-q4e` | 55.0 | **225.4** | 98 of the first 101 |
+| Qwen3.6-35B-A3B, 3 and 4 bits, one card | experts | `engine-q4e` | 57.6 | **147.7** | not run |
+| **Ornith 1.5 35B**, Q8_0 | experts | `engine-q4e` | 53.6 | **195.2** | not run |
+| **Groot-19B-A3B**, Q8_0 | experts | `engine-q4e` | 56.6 | **196.4** | not run |
+| **Qwen3-Next-80B-A3B**, 3 and 4 bits | experts | `engine-q4e` | 45.8 | **149.3** | not run |
+| **Qwen3-Coder-Next**, 3 and 4 bits | experts | `engine-q4e` | 43.8 | **143.6** | not run |
+| **GPT-OSS 120B**, MXFP4, three cards | experts | `engine-oss` | 53.0 | **98.9** | not run |
+| **GPT-OSS 20B**, MXFP4, one card | experts | `engine-oss` | 75.4 | **94.7** | not run |
+| **Qwen3.8-27B**, Q8_0, two cards | dense | `engine-dense` | - | **57.4** | not run |
+| Qwen3.8-27B, Q8_0, three cards | dense | `engine-dense` | - | **66.5** | not run |
+| Mistral 5 Nano 95B-A7B, MXFP4 | experts | another one, [below](#mistral-5-nano-the-original-projects-engine) | 33.7 | 76.3 | not run |
 
-How the "before" numbers were taken, all on Tesla P40 cards of the same machine:
-
-- Qwen4: llama.cpp, two cards, a Python module of 900 tokens.
-- Qwen3.6: llama.cpp, two cards, the original weights, the same Python module (23 December 2026).
-- Qwen3-Next-80B: llama.cpp, two cards, the same file and Python module (23 December 2026).
-- Mistral 5 Nano: llama.cpp on **three** cards, because the file does not fit on two (23 December 2026).
-- Qwen3.8-27B: Ollama, chat in real use, on a fine-tune of the model (29 November 2026).
-
-They say where each model starts. They were not taken with one method, so they do not rank the models.
+Only **Qwen4 counts as optimized**: speed and answers were both measured. The others work and are fast; how good their answers are was not
+measured here. "Before" is llama.cpp on the same cards with the same Python module, 23 December 2026 (Mistral 5 Nano: on three cards, because
+the file does not fit on two). The next models: [ROADMAP](ROADMAP.md#models-to-optimize).
 
 ## Best configuration
 
-| Model | File | Context | Memory used on the two cards |
+| Model | File | Context | Memory used on each card |
 |---|---|---:|---:|
 | Qwen4-35B-A3B, Q8_0 | [`configs/p40-2x-q8.json`](../configs/p40-2x-q8.json) | 204,800 | 21.1 and 23.2 GiB of 24 |
 | Qwen4-35B-A3B, UD-Q6_K_XL | [`configs/p40-2x-q6.json`](../configs/p40-2x-q6.json) | 204,800 | not noted |
 | Qwen4-35B-A3B, Q8_0, longest | [`configs/p40-2x-q8-1m.json`](../configs/p40-2x-q8-1m.json) | 1,048,576 | 21.5 and 23.6 GiB, and RAM |
-| Qwen3.6-35B-A3B, Q8_0 | [`configs/p40-2x-qwen36-q8.json`](../configs/p40-2x-qwen36-q8.json) | 204,800 | not noted |
+| Qwen3.6-35B-A3B, Q8_0 | [`configs/p40-2x-qwen36-q8.json`](../configs/p40-2x-qwen36-q8.json) | 204,800 | 21.5 and 21.5 GiB |
 | Qwen3-Next-80B-A3B, 3 and 4 bits | [`configs/p40-2x-qwen3-next-iq3s.json`](../configs/p40-2x-qwen3-next-iq3s.json) | 65,536 | 21.5 and 23.7 GiB, 2.1 of them other programs' |
+| Qwen3-Coder-Next, 3 and 4 bits | [`configs/p40-2x-qwen3-coder-next-iq3s.json`](../configs/p40-2x-qwen3-coder-next-iq3s.json) | 65,536 | 21.5 and 21.5 GiB |
+| Qwen3.6-35B-A3B, one card | [`configs/p40-1x-qwen36-iq3s.json`](../configs/p40-1x-qwen36-iq3s.json) | 131,072 | 22.9 GiB |
+| Ornith 1.5 35B, Q8_0 | [`configs/p40-2x-ornith35-q8.json`](../configs/p40-2x-ornith35-q8.json) | 204,800 | 21.5 and 21.5 GiB |
+| Groot-19B-A3B, Q8_0 | [`configs/p40-2x-groot19-q8.json`](../configs/p40-2x-groot19-q8.json) | 204,800 | 13.2 and 13.2 GiB |
+| Qwen3.8-27B, Q8_0, two cards | [`configs/p40-2x-qwen38-q8.json`](../configs/p40-2x-qwen38-q8.json) | 131,072 | 18.9 and 18.9 GiB |
+| Qwen3.8-27B, Q8_0, three cards | [`configs/p40-3x-qwen38-q8.json`](../configs/p40-3x-qwen38-q8.json) | 262,144 | 19.1, 13.9 and 13.9 GiB |
+
+For Qwen4 and Qwen3-Next the second number includes about 2.1 GiB of other programs; the others do not.
 
 The Q8_0 model file is 60.0 GB in two parts: 38.2 GB of weights for the cards and 21.8 GB of n-gram embeddings that stay in RAM.
 
-## How far the studied models are
+GPT-OSS has no configuration file: its server takes options ([ENGINES](ENGINES.md#gpt-oss-and-its-server)).
+
+## The shapes, side by side
 
 From the headers of the GGUF files:
 
@@ -53,7 +64,7 @@ From the headers of the GGUF files:
 | Hyper-connections | 4 lanes | none | none |
 | Sparse attention with an indexer | yes | no | no |
 | N-gram embeddings | yes | no | no |
-| Draft layer in the file | yes | yes | not in the file studied |
+| Draft layer in the file | yes | yes | yes |
 
 ### Qwen3.6-35B-A3B: the first port
 
@@ -94,7 +105,23 @@ llama-quantize --imatrix imatrix_unsloth.gguf_file --allow-requantize \
 - The result is 39.3 GB. `Q4E_EXTRA_GGUF` names the draft layer's file, with its experts at 4 bits too.
 - `tools/draft_vocab.py` makes the list of draft tokens for the new vocabulary from Qwen4's list.
 - **Tight.** 131,072 positions did not fit here, 65,536 do.
-- Qwen3-Coder-Next has the same shape. Not tested yet.
+- **Qwen3-Coder-Next** has the same shape and uses the same build. It has no draft layer of its own: it borrows Qwen3-Next's, and its drafts
+  hold often enough to write 3.3 times as fast as llama.cpp.
+
+### Ornith 1.5 35B and Groot-19B-A3B
+
+- **Ornith** has the exact shape of Qwen3.6: not one line of code changed. Same build, its own tokenizer.
+- **Groot** has 128 experts in place of 256: one constant, `-DQ4E_NEXP=128`. Its Italian mixes languages, with llama.cpp too: it is the model.
+
+### GPT-OSS 20B and 120B
+
+A family of its own: 4 experts a token, no recurrent layers, and attention that looks at 128 positions in one layer and at all in the next.
+`engine-oss` was written for it.
+
+- **Shared out**: the 8 groups of attention heads, the units inside every expert, the output words. Each card's share follows its free memory.
+- **131,072 positions beside the 120B** on three cards, because half of the layers keep their last 8,192 positions only.
+- **Drafts**: none in the file. A [DFlash](ENGINES.md#drafts-for-gpt-oss) model makes them, tested on the 20B.
+- The tables were measured with version 0.1.1. Version 0.2.0 is about twice as fast after 52,000 tokens, tested on the 20B.
 
 ### Mistral 5 Nano: the original project's engine
 
@@ -120,20 +147,17 @@ repository. Built for the P40 (`ARCH=sm_61`) it runs without changes. Two P40, 1
 ### Qwen3.8-27B: a dense model
 
 Every token reads all the weights: 27.2 GB, against a few GB for a model with experts. The memory of the cards sets a ceiling that no kernel
-can pass. With 347 GB/s a card:
+can pass without drafts. `engine-dense` was written for it. With 347 GB/s a card:
 
-| | Ceiling without drafts |
-|---|---:|
-| One card after the other, as general engines split it | 12.8 tok/s |
-| Both cards at the same time, as this engine works | 25.5 tok/s |
+| Without drafts | Ceiling, calculated | Measured |
+|---|---:|---:|
+| One card after the other, as general engines split it | 12.8 tok/s | 9.0 to 9.4 (llama.cpp) |
+| Two cards at the same time | 25.5 tok/s | 19.9 |
+| Three cards at the same time | 38.3 tok/s | 26.0 |
 
-Those are calculations, not measurements. Drafts can go past the ceiling, because one window reads the weights once for several tokens. The
-width is another one, so the kernels have to be written for it. **Not tested.**
+Drafts go past the ceiling, because one window reads the weights once for several tokens: 50.6 to 77.3 tokens a second on two cards, on six
+short texts. The layers' widths differ from Qwen3.6's, so the kernels are its own; the recurrent layers work the same way.
 
 ## Adding a model
 
-1. Compare its header with the table above. Same width and same experts: a port. Another width: new kernels.
-2. Measure it first with llama.cpp on the same cards, with `tools/bench_speed.py`. Without a "before" there is no result.
-3. Check every new kernel against a reference in double precision, as `engine-q4e/bench/mb_q8x.cu` does.
-4. Compare the first tokens and a set of questions with known answers against llama.cpp.
-5. Only then tune it, and add a line to the tables of this page.
+The questions to ask, the steps and our mistakes are in [PORTING](PORTING.md).

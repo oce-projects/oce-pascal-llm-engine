@@ -1,3 +1,6 @@
+**In this repository** only one data file comes from sFNX: `engine/data/draft_vocab_sl.bin`, the list of draft tokens. The text below is the notice of
+Scream-P100, where more of sFNX is used; it is kept as it was.
+
 # sFNX, the split-every-layer engine for Qwen3.8-Flash-Next
 
 The files under `src/split/` come from https://github.com/johnfink8/sfnx (commit f9ba1e9), its engine (`src/`), the engine

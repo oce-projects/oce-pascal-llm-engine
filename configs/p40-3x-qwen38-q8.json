@@ -1,0 +1,31 @@
+{
+ "tokenizer": "/data/prep-qwen38/tokenizer",
+ "model_name": "qwen3.8-27b-q8_0",
+ "port": 8080,
+ "gpu": "0,1,2",
+ "drafting": "mtp",
+ "lib_dirs": [],
+ "exe": "/data/repo/engine-dense/build/dense",
+ "cwd": "/data/repo",
+ "log": "/data/log/engine.log",
+ "args": [
+  "--native",
+  "/data/models/Qwen3.8-27B-Q8_0.gguf",
+  "--mtp",
+  "nextn",
+  "--draft-vocab",
+  "/data/repo/engine/data/draft_vocab_sl.bin",
+  "--max-context",
+  "262144",
+  "--spec",
+  "7",
+  "--lookup",
+  "5",
+  "--conversation-cache-mib",
+  "0",
+  "--batch",
+  "1"
+ ],
+ "env": {},
+ "arch": "qwen35"
+}

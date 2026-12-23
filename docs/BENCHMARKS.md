@@ -8,7 +8,8 @@
 | what keeping conversations saves | `tools/replay/cache_sim.py`, `request_study.py` | recorded requests, no card |
 | how experts could be placed | `tools/expert_routes/routes_place.py` | the file of `Q4E_SELDUMP`, no card |
 | the same answers as before | `tools/known_answers.py` | a running server |
-| a single kernel | `engine-q4e/bench/mb_*.cu` | a free card |
+| a single kernel | `engine-q4e/bench/mb_*.cu`, `engine-oss/bench/`, `engine-dense/bench/` | a free card |
+| a table and charts of all runs | `tools/all_results.py`, `tools/gains.py` | the results of `bench_speed.py`, no card |
 
 ## Speeds
 
@@ -43,6 +44,8 @@ Each bench names its build command in its first lines. Most compare the new kern
 | `mb_win3.cu` | how long does a window take on two and on three cards? |
 | `mb_dense.cu` | is the attention over the whole context right, and how fast? |
 | `test_pages.cpp` | does the store of conversations hold up? (no card) |
+| `mb_att.cu`, `mb_group.cu` in `engine-oss/bench` | attention by the number of keys; groups of experts while reading |
+| `mb_gemm.cu` in `engine-dense/bench` | the dense part's product while reading |
 
 ## Rules we follow
 
@@ -52,4 +55,13 @@ Each bench names its build command in its first lines. Most compare the new kern
 4. **Say how many runs.** One run is one run. Differences of a few answers or of 1 % are noise.
 5. **Failures are written down** in [EXPERIMENTS.md](EXPERIMENTS.md), with their numbers.
 
-The charts are drawn from `docs/data/results.json` by `tools/charts.py`.
+## The pages that write themselves
+
+| Page | Written by | From |
+|---|---|---|
+| [ALL_RESULTS](ALL_RESULTS.md) and its charts | `tools/all_results.py` | all the files in `docs/data/` |
+| [GAINS](GAINS.md) | `tools/gains.py` | `docs/data/gains.json` |
+| the charts of [RESULTS](RESULTS.md) | `tools/charts.py` | `docs/data/results.json` |
+
+To add a run: `python3 tools/all_results.py --add ID bench.json key=MODEL engine=NAME version=N cards=N`, then `python3 tools/all_results.py`.
+With `--check` the first two say whether a page is behind its data.

@@ -1,6 +1,6 @@
 # Experiments
 
-What was tried between 0.1.0 and 0.3.0 (22 and 23 December 2026) on Tesla P40 cards, with the numbers, kept or not. Final numbers:
+What was tried between 0.1.0 and 0.5.0 (22 and 23 December 2026) on Tesla P40 cards, with the numbers, kept or not. Final numbers:
 [RESULTS.md](RESULTS.md). Benches are in `engine-q4e/bench/`, those of discarded ideas in `engine-q4e/bench/discarded/`.
 
 **Same bits** means: the same answers to the control questions and, for a kernel, no different value against the one it replaces.
@@ -26,11 +26,20 @@ What was tried between 0.1.0 and 0.3.0 (22 and 23 December 2026) on Tesla P40 ca
 | Attention over the whole context as a matrix product (Qwen3.6) | reading 129,667 tokens: 305.6 to 1,044.9 tokens/s | no, rounding | 0.3.0 |
 | Experts of 3 and 4 bits read in whole numbers (Qwen3-Next) | reading 19,619 tokens: 479.9 to 1,571.1 tokens/s | no, rounding | 0.4.0 |
 | A million positions on two cards (Qwen4) | 977,004 tokens held, 127.3 tokens/s written | - | 0.4.0, a setting |
-| **Three cards** | **about 1.07 times (window bench)** | - | **no** |
+| One card, both halves in one graph (Qwen3.6, 3 and 4 bits) | 147.7 tokens/s; the next turn is slower than llama.cpp's | - | 0.5.0 |
+| **Three cards for Qwen4** | **about 1.07 times (window bench)** | - | **no** |
+| `engine-oss`: sums exchanged in 16 bits while reading | GPT-OSS 120B, 4,163 tokens: 900 to 1,364.7 tokens/s | no, rounding | 0.5.0 |
+| `engine-oss`: new attention kernel | one layer, window of 4, 50,000 keys: 6,394.9 to 948.8 us | no, rounding | 0.5.0 |
+| The same kernel for reading | 2,048 tokens, 50,000 keys: 263.3 to 310.5 ms | no | no, slower |
+| `engine-oss`: drafts from a DFlash model | GPT-OSS 20B, six texts, mean: 86.2 to 113.4 tokens/s | same words | 0.5.0, a switch |
+| `engine-dense`: reading in two halves, new product | Qwen3.8-27B, 10,534 tokens: 439.1 to 639.7 tokens/s | no, rounding | 0.5.0 |
+| `engine-dense`: a third card | without drafts 19.8 to 25.8 tokens/s, mean of six texts | no, rounding | 0.5.0 |
+| `engine-dense`: drafts by their cost, not by a threshold | mean of eight tests: 50.2 to 50.8 tokens/s | same words | 0.5.0 |
 
 ## Three cards
 
-**The engine runs on two cards. There is no three-card version of it**: the gain was measured first, on a bench, and was too small.
+**`engine-q4e` runs on one or two cards. There is no three-card version of it**: the gain was measured first, on a bench, and was too small.
+The other two engines do run on three: GPT-OSS 120B needs the room, and Qwen3.8-27B is dense, so every card has weights to read.
 
 `mb_win3.cu` runs a whole window of 40 layers with the engine's kernels, weights of the real sizes (random values), experts recorded from
 real work and the real exchanges between the cards. Left out: the attention's own kernel, PLE, drafts, the host's work. Every expert is cut

@@ -32,6 +32,7 @@ GTypeInfo gtype_info(uint32_t t) {
         case G_IQ4_NL: return {32, 18};
         case G_IQ3_XXS: return {256, 98};
         case G_NVFP4: return {64, 36};
+        case G_MXFP4: return {32, 17};   // GPT-OSS's and Mistral 5 Nano's experts
     }
     throw std::runtime_error("gguf_min: tensor type " + std::to_string(t) + " is not known here");
 }

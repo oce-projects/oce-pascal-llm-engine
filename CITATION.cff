@@ -1,0 +1,11 @@
+cff-version: 1.2.0
+message: "If this project helps your work, please cite it."
+title: "oce-pascal-llm-engine: LLM engines for NVIDIA Pascal cards"
+type: software
+authors:
+  - family-names: Contato
+    given-names: Oscar
+version: 0.5.0
+license: Apache-2.0
+repository-code: "https://github.com/oce-projects/oce-pascal-llm-engine"
+keywords: [cuda, pascal, tesla-p40, llm, inference, mixture-of-experts, speculative-decoding]

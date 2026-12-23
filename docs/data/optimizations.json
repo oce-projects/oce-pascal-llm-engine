@@ -1,0 +1,447 @@
+{
+ "changes": [
+  {
+   "what": "Window kernels with less code",
+   "engine": "engine-q4e",
+   "version": "0.1.2",
+   "on": "a window of 3 tokens",
+   "before": 19.46,
+   "after": 16.05,
+   "unit": "ms",
+   "bits": "yes",
+   "better": "less",
+   "kept": true,
+   "d": 2
+  },
+  {
+   "what": "Exchange and sum in one launch",
+   "engine": "engine-q4e",
+   "version": "0.1.2",
+   "on": "3 tokens, one card",
+   "before": 9.1,
+   "after": 4.38,
+   "unit": "us",
+   "bits": "yes",
+   "better": "less",
+   "kept": true,
+   "d": 2
+  },
+  {
+   "what": "An expert picked by several tokens read once",
+   "engine": "engine-q4e",
+   "version": "0.1.3",
+   "on": "a window of 5 tokens, one card",
+   "before": 19.52,
+   "after": 18.53,
+   "unit": "ms",
+   "bits": "yes",
+   "better": "less",
+   "kept": true,
+   "d": 2
+  },
+  {
+   "what": "Kept conversations in shared pages",
+   "engine": "engine-q4e",
+   "version": "0.1.3",
+   "on": "keeping them, over 40 requests",
+   "before": 9.4,
+   "after": 1.2,
+   "unit": "s",
+   "bits": "yes",
+   "better": "less",
+   "kept": true,
+   "d": 2
+  },
+  {
+   "what": "Both cards load at the same time",
+   "engine": "engine-q4e",
+   "version": "0.1.3",
+   "on": "loading Qwen4",
+   "before": 200,
+   "after": 167,
+   "unit": "s",
+   "bits": "yes",
+   "better": "less",
+   "kept": true,
+   "d": 0
+  },
+  {
+   "what": "The 64 best tokens found on the card",
+   "engine": "engine-q4e",
+   "version": "0.1.3",
+   "on": "5 rows",
+   "before": 238,
+   "after": 49,
+   "unit": "us",
+   "bits": "yes",
+   "better": "less",
+   "kept": true,
+   "d": 0
+  },
+  {
+   "what": "Prompts read in 8-bit whole numbers",
+   "engine": "engine-q4e",
+   "version": "0.1.3",
+   "on": "22,549 tokens",
+   "before": 1149,
+   "after": 2489,
+   "unit": "tok/s",
+   "bits": "no: quality checked",
+   "better": "more",
+   "kept": true,
+   "d": 0
+  },
+  {
+   "what": "Short reads over the cards' own rows",
+   "engine": "engine-q4e",
+   "version": "0.1.4",
+   "on": "114 tokens",
+   "before": 309,
+   "after": 246,
+   "unit": "ms",
+   "bits": "yes",
+   "better": "less",
+   "kept": true,
+   "d": 0
+  },
+  {
+   "what": "No draft where the sampler would refuse it",
+   "engine": "engine-q4e",
+   "version": "0.1.4",
+   "on": "writing, recorded requests",
+   "before": 125.7,
+   "after": 130.4,
+   "unit": "tok/s",
+   "bits": "yes",
+   "better": "more",
+   "kept": true
+  },
+  {
+   "what": "Copies in windows of 5, not of 16",
+   "engine": "engine-q4e",
+   "version": "0.1.4",
+   "on": "a long copy",
+   "before": 205,
+   "after": 250,
+   "unit": "tok/s",
+   "bits": "yes",
+   "better": "more",
+   "kept": true,
+   "d": 0
+  },
+  {
+   "what": "Prompts read in 16-bit whole numbers",
+   "engine": "engine-q4e",
+   "version": "0.1.5",
+   "on": "22,549 tokens",
+   "before": 1149,
+   "after": 1870,
+   "unit": "tok/s",
+   "bits": "no: quality checked",
+   "better": "more",
+   "kept": true,
+   "d": 0
+  },
+  {
+   "what": "Two rows a warp in windows of 4 and 5",
+   "engine": "engine-q4e",
+   "version": "0.1.5",
+   "on": "a window of 5 tokens",
+   "before": 20.94,
+   "after": 20.39,
+   "unit": "ms",
+   "bits": "yes",
+   "better": "less",
+   "kept": true,
+   "d": 2
+  },
+  {
+   "what": "Attention over the whole context as a matrix product",
+   "engine": "engine-q4e",
+   "version": "0.3.0",
+   "on": "Qwen3.6 reading 129,667 tokens",
+   "before": 305.6,
+   "after": 1044.9,
+   "unit": "tok/s",
+   "bits": "no: rounding",
+   "better": "more",
+   "kept": true
+  },
+  {
+   "what": "Experts of 3 and 4 bits read in whole numbers",
+   "engine": "engine-q4e",
+   "version": "0.4.0",
+   "on": "Qwen3-Next reading 19,619 tokens",
+   "before": 479.9,
+   "after": 1571.1,
+   "unit": "tok/s",
+   "bits": "no: rounding",
+   "better": "more",
+   "kept": true
+  },
+  {
+   "what": "Sums exchanged in 16 bits while reading",
+   "engine": "engine-oss",
+   "version": "0.1.1",
+   "on": "GPT-OSS 120B, 4,163 tokens, 3 cards",
+   "before": 900,
+   "after": 1364.7,
+   "unit": "tok/s",
+   "bits": "no: rounding",
+   "better": "more",
+   "kept": true
+  },
+  {
+   "what": "New attention kernel, a window of 1",
+   "engine": "engine-oss",
+   "version": "0.2.0",
+   "on": "one layer, 10,534 tokens to look at",
+   "before": 391.0,
+   "after": 131.0,
+   "unit": "us",
+   "bits": "no: rounding",
+   "better": "less",
+   "kept": true
+  },
+  {
+   "what": "New attention kernel, a window of 4",
+   "engine": "engine-oss",
+   "version": "0.2.0",
+   "on": "one layer, 50,000 tokens to look at",
+   "before": 6394.9,
+   "after": 948.8,
+   "unit": "us",
+   "bits": "no: rounding",
+   "better": "less",
+   "kept": true
+  },
+  {
+   "what": "The two together: writing deep in a text",
+   "engine": "engine-oss",
+   "version": "0.2.0",
+   "on": "GPT-OSS 20B after 52,000 tokens",
+   "before": 31.3,
+   "after": 61.8,
+   "unit": "tok/s",
+   "bits": "no: rounding",
+   "better": "more",
+   "kept": true
+  },
+  {
+   "what": "Shorter expert products in reading",
+   "engine": "engine-oss",
+   "version": "0.2.0",
+   "on": "GPT-OSS 20B, 52,000 tokens, gate and up",
+   "before": 13.41,
+   "after": 10.06,
+   "unit": "s",
+   "bits": "no: rounding",
+   "better": "less",
+   "kept": true,
+   "d": 2
+  },
+  {
+   "what": "Drafts from a DFlash model",
+   "engine": "engine-oss",
+   "version": "0.2.0",
+   "on": "GPT-OSS 20B, mean of six texts",
+   "before": 86.2,
+   "after": 113.4,
+   "unit": "tok/s",
+   "bits": "yes: the same words",
+   "better": "more",
+   "kept": true
+  },
+  {
+   "what": "Drafts from the model's own draft layer",
+   "engine": "engine-dense",
+   "version": "0.3.0",
+   "on": "Qwen3.8-27B, mean of six texts, 2 cards",
+   "before": 19.8,
+   "after": 56.8,
+   "unit": "tok/s",
+   "bits": "yes: the same words",
+   "better": "more",
+   "kept": true
+  },
+  {
+   "what": "Reading in two halves, new product and attention",
+   "engine": "engine-dense",
+   "version": "0.2.0",
+   "on": "Qwen3.8-27B, 10,534 tokens, 2 cards",
+   "before": 439.1,
+   "after": 639.7,
+   "unit": "tok/s",
+   "bits": "no: rounding",
+   "better": "more",
+   "kept": true
+  },
+  {
+   "what": "A third card",
+   "engine": "engine-dense",
+   "version": "0.2.0",
+   "on": "Qwen3.8-27B, mean of six texts, no drafts",
+   "before": 19.8,
+   "after": 25.8,
+   "unit": "tok/s",
+   "bits": "no: rounding",
+   "better": "more",
+   "kept": true
+  },
+  {
+   "what": "The engine weighs each draft against its cost",
+   "engine": "engine-dense",
+   "version": "0.3.0",
+   "on": "Qwen3.8-27B, mean of the eight writing tests",
+   "before": 50.2,
+   "after": 50.8,
+   "unit": "tok/s",
+   "bits": "yes: the same words",
+   "better": "more",
+   "kept": true
+  },
+  {
+   "what": "The experts' down product read once too",
+   "engine": "engine-q4e",
+   "version": "",
+   "on": "a window of 5 tokens, one card",
+   "before": 18.53,
+   "after": 20.07,
+   "unit": "ms",
+   "bits": "yes",
+   "better": "less",
+   "kept": false,
+   "d": 2
+  },
+  {
+   "what": "16-bit whole numbers while writing",
+   "engine": "engine-q4e",
+   "version": "",
+   "on": "experts' down, 5 tokens",
+   "before": 57.3,
+   "after": 66.8,
+   "unit": "us",
+   "bits": "no",
+   "better": "less",
+   "kept": false
+  },
+  {
+   "what": "A third card for Qwen4",
+   "engine": "engine-q4e",
+   "version": "",
+   "on": "a window of 3 tokens, bench",
+   "before": 18.73,
+   "after": 17.56,
+   "unit": "ms",
+   "bits": "-",
+   "better": "less",
+   "kept": false,
+   "d": 2
+  },
+  {
+   "what": "The recurrence four columns at a time (other bits)",
+   "engine": "engine-q4e",
+   "version": "",
+   "on": "one launch",
+   "before": 2302,
+   "after": 2143,
+   "unit": "us",
+   "bits": "no",
+   "better": "less",
+   "kept": false,
+   "d": 0
+  },
+  {
+   "what": "Drafts from other conversations (simulated)",
+   "engine": "engine-q4e",
+   "version": "",
+   "on": "writing, recorded requests",
+   "before": 132.1,
+   "after": 131.3,
+   "unit": "tok/s",
+   "bits": "yes",
+   "better": "more",
+   "kept": false
+  },
+  {
+   "what": "The new attention kernel in reading",
+   "engine": "engine-oss",
+   "version": "",
+   "on": "2,048 tokens, 50,000 to look at",
+   "before": 263.3,
+   "after": 310.5,
+   "unit": "ms",
+   "bits": "no",
+   "better": "less",
+   "kept": false
+  }
+ ],
+ "versions": [
+  {
+   "version": "0.1.0",
+   "date": "22 Dec",
+   "what": "Qwen4-35B-A3B with 8-bit weights on two Tesla P40, from q4e",
+   "numbers": "Python 39.8 (llama.cpp) → 124.7 tok/s"
+  },
+  {
+   "version": "0.1.1",
+   "date": "22 Dec",
+   "what": "a record of the experts each token picks",
+   "numbers": "no change of speed"
+  },
+  {
+   "version": "0.1.2",
+   "date": "23 Dec",
+   "what": "shorter kernels, exchange and sum in one launch",
+   "numbers": "a window of 3 tokens: 19.46 → 16.05 ms"
+  },
+  {
+   "version": "0.1.3",
+   "date": "23 Dec",
+   "what": "conversations in shared pages, 8-bit reading",
+   "numbers": "reading 22,549 tokens: 1,149 → 2,489 tok/s"
+  },
+  {
+   "version": "0.1.4",
+   "date": "23 Dec",
+   "what": "short reads, drafts chosen by measured chances",
+   "numbers": "40 requests: 238.1 → 231.1 s"
+  },
+  {
+   "version": "0.1.5",
+   "date": "23 Dec",
+   "what": "16-bit reading, two rows a warp",
+   "numbers": "40 requests with 8-bit reading: 140.7 s"
+  },
+  {
+   "version": "0.1.6",
+   "date": "23 Dec",
+   "what": "results and experiments written down",
+   "numbers": "no change of speed"
+  },
+  {
+   "version": "0.2.0",
+   "date": "23 Dec",
+   "what": "Apache 2.0, full documents, builds for the Tesla P100",
+   "numbers": "Python 168.8 tok/s, 4.2 times llama.cpp"
+  },
+  {
+   "version": "0.3.0",
+   "date": "23 Dec",
+   "what": "Qwen3.6-35B-A3B",
+   "numbers": "Python 55.0 → 225.6 tok/s"
+  },
+  {
+   "version": "0.4.0",
+   "date": "23 Dec",
+   "what": "Qwen3-Next-80B-A3B, a million positions",
+   "numbers": "Python 45.8 → 149.3 tok/s; 977,004 tokens held"
+  },
+  {
+   "version": "0.5.0",
+   "date": "not released",
+   "what": "one card; two new engines: GPT-OSS and dense models; three cards; draft models; Ornith, Groot, Coder-Next",
+   "numbers": "GPT-OSS 120B 53.0 → 98.9 tok/s; Qwen3.8-27B 66.5 on three cards"
+  }
+ ]
+}
