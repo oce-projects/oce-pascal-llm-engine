@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.5.0 - not released yet
+## 0.5.0 - 2026-12-23
 
 One card, three cards, two new engines and five more models. Qwen4's numbers are those of before.
 
@@ -12,10 +12,10 @@ compared with the earlier ones on 23 December, at temperature 0:
 | `engine-q4e` | Qwen4-35B-A3B, two cards | yes, 4 answers of 4 |
 | `engine-dense` | Qwen3.8-27B, two cards | yes, 6 texts of 6, with and without drafts |
 | `engine-oss` | GPT-OSS 20B, one card | yes, 6 texts of 6, with and without drafts |
-| `engine-q4e` | Qwen3.6-35B-A3B, Groot-19B, Qwen3-Next-80B | **to do before the release**: they build, they were not started |
+| `engine-q4e` | Qwen3.6-35B-A3B, Groot-19B, Qwen3-Next-80B | **not checked yet**: they build, they were not started |
 
 Ornith and Qwen3.6 on one card use the program of Qwen3.6, Qwen3-Coder-Next that of Qwen3-Next: not started in this version either. GPT-OSS
-120B was measured with `engine-oss` 0.1.1; with 0.2.0 it was not started yet.
+120B was measured with `engine-oss` 0.1.1; with 0.2.0 it was not started yet. All of this is in the [to-do list](docs/ROADMAP.md#to-do-first-what-050-left-open).
 
 - **One card** (`Q4E_ONE_CARD=1`): both halves of `engine-q4e` in one graph. Qwen3.6-35B-A3B with experts of 3 and 4 bits writes Python at
   147.7 tokens/s (llama.cpp 57.6), with 131,072 positions. The next turn of a conversation is slower than llama.cpp's: 5.96 s against 4.36.

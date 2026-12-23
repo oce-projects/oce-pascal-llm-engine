@@ -4,9 +4,19 @@ What comes next, in order. Rule: a change goes in only with its speed measured a
 
 **Done so far:** eleven setups on this project's three engines, from one to three cards. All of them, with their numbers: [ALL_RESULTS](ALL_RESULTS.md).
 
-**First of all, to release 0.5.0:** it joins changes that were measured one by one. The joined version gives the same answers as before with
-Qwen4, Qwen3.8-27B and GPT-OSS 20B. **Still to compare: Qwen3.6-35B-A3B, Groot-19B and Qwen3-Next-80B**, about 8 minutes each on two cards. Then GPT-OSS
-120B with version 0.2.0 of its engine.
+## To do first: what 0.5.0 left open
+
+Version 0.5.0 joins changes that were measured one by one. Built together, it gives the same answers as before with Qwen4, Qwen3.8-27B and
+GPT-OSS 20B. These were **not started again** in the joined version:
+
+- [ ] **Qwen3.6-35B-A3B** on two cards: its answers against 0.4.0's. The same program runs it on one card, and Ornith 1.5 35B.
+- [ ] **Qwen3-Next-80B** on two cards: its answers against 0.4.0's. The same program runs Qwen3-Coder-Next.
+- [ ] **Groot-19B-A3B** on two cards: its answers against the build that was measured.
+- [ ] **GPT-OSS 120B** with `engine-oss` 0.2.0: speed and answers. Its numbers are of 0.1.1.
+- [ ] **GPT-OSS 20B** writes the Python test at 88.0 tokens/s with 0.2.0 and at 94.7 with 0.1.1: find out why.
+
+Until then, [version 0.4.0](https://github.com/oce-projects/oce-pascal-llm-engine/releases/tag/v0.4.0) is the one Qwen3.6 on two cards and Qwen3-Next were
+measured with.
 
 ## Models to optimize
 

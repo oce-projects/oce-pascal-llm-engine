@@ -6,6 +6,7 @@ authors:
   - family-names: Contato
     given-names: Oscar
 version: 0.5.0
+date-released: "2026-12-23"
 license: Apache-2.0
 repository-code: "https://github.com/oce-projects/oce-pascal-llm-engine"
 keywords: [cuda, pascal, tesla-p40, llm, inference, mixture-of-experts, speculative-decoding]

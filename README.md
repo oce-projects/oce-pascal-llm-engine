@@ -40,7 +40,7 @@ speculative drafts, these engines use them where the model has any.
 **A million tokens of context.** With Qwen4, two P40 held a conversation of 977,004 tokens and still wrote 127 tokens a second
 ([how](docs/RESULTS.md#qwen4-at-a-long-context)).
 
-**Status: experimental.** Version 0.5.0 is not released yet: three models still have to be compared with their earlier builds ([changelog](CHANGELOG.md)). Qwen4 is in daily use on the machine it was measured on, and its answers were checked with 270 questions. **The
+**Status: experimental.** In version 0.5.0 some models were not checked again after the last changes were joined: Qwen3.6, Groot, Qwen3-Next and those that share their programs ([to-do list](docs/ROADMAP.md#to-do-first-what-050-left-open)). Qwen4 is in daily use on the machine it was measured on, and its answers were checked with 270 questions. **The
 other models have their speed measured, not their quality.** Nothing has been tried on another machine.
 
 **Text only.** The engines read and write text. The part of some models that looks at images is not here.
