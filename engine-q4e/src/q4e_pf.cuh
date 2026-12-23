@@ -42,7 +42,7 @@ namespace q4e {
 namespace pf {
 
 constexpr int KS = 64;                  // columns a k-step: 8 uint4 of f16 a row of a tile
-constexpr int FFH = 256, NEXP_PF = 256;  // an expert's rows on a card, the experts
+constexpr int FFH = 256, NEXP_PF = NEXP;  // an expert's rows on a card, the experts
 
 __device__ __forceinline__ half2 u2h(uint32_t u) {
     half2 h;
@@ -887,7 +887,7 @@ struct MoeGU {
     __device__ void wdec32(const Tile&, const Raw& r, int k0, int h_, float (&o)[32]) const { kq_dec32<TY>(r, k0, h_, o); }
 #endif
     __device__ const uint4* xrow(const Tile& c, int tl) const {
-        return tl < c.nt ? (const uint4*) (x + (size_t) (mt.list[c.t0 + tl] >> 3) * N) : nullptr;
+        return tl < c.nt ? (const uint4*) (x + (size_t) (mt.list[c.t0 + tl] / TOPK) * N) : nullptr;
     }
     template <int TL, int RL>
     __device__ void epi(const Tile& c, int tl0, int lr0, const float (&s)[TL][RL]) const {
@@ -1434,7 +1434,7 @@ __global__ void k_pf_moe_sum(const Y* __restrict__ ye, const float* __restrict__
     const int t = blockIdx.y, r = blockIdx.x * 256 + threadIdx.x;
     float s = 0.f;
 #pragma unroll
-    for (int k = 0; k < 8; ++k) s += (float) ye[((size_t) t * 8 + k) * N + r];
+    for (int k = 0; k < TOPK; ++k) s += (float) ye[((size_t) t * TOPK + k) * N + r];
     part[(size_t) t * N + r] = s + ysh[(size_t) t * N + r];
 }
 // the shared expert's h = silu(gate) up, f16 (blocks T of 256; a [t][512]: gate | up)

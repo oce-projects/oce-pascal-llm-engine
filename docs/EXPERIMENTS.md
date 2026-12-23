@@ -24,6 +24,8 @@ What was tried between 0.1.0 and 0.3.0 (22 and 23 December 2026) on Tesla P40 ca
 | Two rows a warp in windows of 4 and 5 | a window of 5: 20.94 to 20.39 ms | yes | 0.1.5 |
 | 16-bit activations for writing windows | experts' down 57.3 to 66.8 us (5 tokens) | no | no, slower |
 | Attention over the whole context as a matrix product (Qwen3.6) | reading 129,667 tokens: 305.6 to 1,044.9 tokens/s | no, rounding | 0.3.0 |
+| Experts of 3 and 4 bits read in whole numbers (Qwen3-Next) | reading 19,619 tokens: 479.9 to 1,571.1 tokens/s | no, rounding | 0.4.0 |
+| A million positions on two cards (Qwen4) | 977,004 tokens held, 127.3 tokens/s written | - | 0.4.0, a setting |
 | **Three cards** | **about 1.07 times (window bench)** | - | **no** |
 
 ## Three cards
@@ -102,6 +104,25 @@ The weights stay Q8_0; the activations become whole numbers with a scale a block
 
 Two things cost the 16-bit version half of its gain at first: lanes that read the same bank of shared memory (9,141 to 6,875 us when the
 even groups are stored before the odd ones), and three blocks an SM, which spilled registers.
+
+## Experts of 3 and 4 bits read in whole numbers
+
+Reading in whole numbers wanted Q8_0 experts. The weights of IQ3_S and IQ4_XS are whole numbers of a byte too, once taken out of their
+tables, with a scale a block of 32. Q4_K adds an offset a block: it costs one more sum, of the block's activations. So the same product
+works for all of them: each weight is unpacked once, on its way to shared memory, and serves the 64 tokens of a tile.
+
+A layer's experts of Qwen3-Next-80B, half of each, 2,048 tokens, microseconds on one card (`mb_pf8q.cu`):
+
+| Product | f32 | Whole numbers, 8 bits | Times |
+|---|---:|---:|---:|
+| Gate and up, IQ3_S | 34,257 | 6,403 | 5.35 |
+| Down, Q4_K | 6,968 | 3,350 | 2.08 |
+
+The products are 1.0 % of their size away from the f32 ones, as with Q8_0: that is the rounding of the activations. The weights are not
+rounded. On the whole model: 19,619 tokens at 479.9 tokens/s before, 1,571.1 after.
+
+A mistake on the way: the code took a token's row as `slot >> 3`, right for models that pick 8 experts and wrong for this one, which picks
+10. The bench showed it at once (results 5.6 times their size away); the speed did not.
 
 ## Attention over the whole context
 

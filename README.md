@@ -3,13 +3,14 @@
 [![Buy me a coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-d9342b?logo=buymeacoffee&logoColor=white)](https://buymeacoffee.com/oscarcontatoengineering)
 [![Donate via PayPal](https://img.shields.io/badge/Donate%20via%20PayPal-0070ba?logo=paypal&logoColor=white)](https://www.paypal.biz/OSCARCONTATO94)
 
-![Version](https://img.shields.io/badge/version-0.3.0-blue)
+![Version](https://img.shields.io/badge/version-0.4.0-blue)
 ![CUDA](https://img.shields.io/badge/CUDA-12.x-76b900)
 ![License](https://img.shields.io/badge/license-Apache%202.0-green)
 
 An LLM engine for NVIDIA **Pascal** cards, made to give old Tesla P40 cards the speed that general engines leave on the table. It runs
 **Qwen4-35B-A3B with 8-bit weights on two P40**, writes code at about 170 tokens per second and reads long prompts at about 2,300, behind
-an OpenAI-compatible API. **Qwen3.6-35B-A3B** runs too, and writes code at about 225.
+an OpenAI-compatible API. **Qwen3.6-35B-A3B** runs too, and writes code at about 225. So does **Qwen3-Next-80B-A3B**, an 80-billion model on
+two cards, at about 150.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/speed-dark.svg">
@@ -27,6 +28,9 @@ an OpenAI-compatible API. **Qwen3.6-35B-A3B** runs too, and writes code at about
 One conversation, one run each, one machine. llama.cpp ran without speculative drafts, this engine uses them. The two long prompts are not
 the same text. Everything about how it was measured, and the quality of the answers, is in [docs/RESULTS.md](docs/RESULTS.md).
 
+**A million tokens of context.** With Qwen4, two P40 held a conversation of 977,004 tokens and still wrote 127 tokens a second
+([how](docs/RESULTS.md#qwen4-at-a-long-context)).
+
 **Status: experimental.** It is in daily use on the machine it was measured on, and has not been tried on another.
 
 **Text only.** The engine reads and writes text. Some of these models can also look at images (Qwen4 is one): that part is not in the
@@ -43,6 +47,7 @@ engine and has not been tested with it.
 | Qwen4-35B-A3B, UD-Q6_K_XL | experts | works, last measured with 0.1.0 | - | 135.5 |
 | Qwen4-35B-A3B, UD-Q4_K_XL | experts | works, last measured with 0.1.0 | - | 132.2 |
 | **Qwen3.6-35B-A3B**, Q8_0 | experts | works, speed measured, quality not yet | 55.0 | **225.6** |
+| **Qwen3-Next-80B-A3B**, 3 and 4 bits | experts | works, speed measured, quality not yet | 45.8 | **149.3** |
 | Qwen3.8-27B, Q8_0 | dense | studied, not supported yet | 7.3 | - |
 
 Tokens per second while writing. What each model needs, and how its "before" was measured: [docs/MODELS.md](docs/MODELS.md).

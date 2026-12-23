@@ -12,12 +12,16 @@ not loaded and has never been tested here. It may come later ([ROADMAP](ROADMAP.
 | Qwen4-35B-A3B, UD-Q6_K_XL | experts | works | - | 135.5 (0.1.0) | 260 |
 | Qwen4-35B-A3B, UD-Q4_K_XL | experts | works | - | 132.2 (0.1.0) | not run |
 | **Qwen3.6-35B-A3B**, Q8_0 | experts | works | 55.0 | **225.6** | not run |
+| **Qwen3-Next-80B-A3B**, 3 and 4 bits | experts | works | 45.8 | **149.3** | not run |
+| Mistral 5 Nano 95B-A7B, MXFP4 | experts | runs on another engine, [below](#mistral-5-nano-the-original-projects-engine) | 33.7 | 76.3 | not run |
 | Qwen3.8-27B, Q8_0 | dense | studied | 7.3 | - | - |
 
 How the "before" numbers were taken, all on Tesla P40 cards of the same machine:
 
 - Qwen4: llama.cpp, two cards, a Python module of 900 tokens.
 - Qwen3.6: llama.cpp, two cards, the original weights, the same Python module (23 December 2026).
+- Qwen3-Next-80B: llama.cpp, two cards, the same file and Python module (23 December 2026).
+- Mistral 5 Nano: llama.cpp on **three** cards, because the file does not fit on two (23 December 2026).
 - Qwen3.8-27B: Ollama, chat in real use, on a fine-tune of the model (29 November 2026).
 
 They say where each model starts. They were not taken with one method, so they do not rank the models.
@@ -28,7 +32,9 @@ They say where each model starts. They were not taken with one method, so they d
 |---|---|---:|---:|
 | Qwen4-35B-A3B, Q8_0 | [`configs/p40-2x-q8.json`](../configs/p40-2x-q8.json) | 204,800 | 21.1 and 23.2 GiB of 24 |
 | Qwen4-35B-A3B, UD-Q6_K_XL | [`configs/p40-2x-q6.json`](../configs/p40-2x-q6.json) | 204,800 | not noted |
+| Qwen4-35B-A3B, Q8_0, longest | [`configs/p40-2x-q8-1m.json`](../configs/p40-2x-q8-1m.json) | 1,048,576 | 21.5 and 23.6 GiB, and RAM |
 | Qwen3.6-35B-A3B, Q8_0 | [`configs/p40-2x-qwen36-q8.json`](../configs/p40-2x-qwen36-q8.json) | 204,800 | not noted |
+| Qwen3-Next-80B-A3B, 3 and 4 bits | [`configs/p40-2x-qwen3-next-iq3s.json`](../configs/p40-2x-qwen3-next-iq3s.json) | 65,536 | 21.5 and 23.7 GiB, 2.1 of them other programs' |
 
 The Q8_0 model file is 60.0 GB in two parts: 38.2 GB of weights for the cards and 21.8 GB of n-gram embeddings that stay in RAM.
 
@@ -67,6 +73,49 @@ What it took:
 
 Files: a GGUF with the draft layer inside, as Unsloth's. Ollama's file opens too; `tools/qwen36_gguf.py` turns it into one that llama.cpp also
 reads. **Original weights only** are tested here, no fine-tunes.
+
+### Qwen3-Next-80B-A3B: the second port
+
+The same width, recurrent layers and heads as Qwen3.6. It has 48 layers, 512 experts of which a token picks 10, and another vocabulary. Its
+draft layer comes in a file of its own. Also **a build of its own**:
+
+```bash
+Q4E_NVFLAGS=-DQ4E_QWEN3NEXT ARCH=sm_61 B=$PWD/engine-q4e/build-qwen3-next bash engine-q4e/build.sh
+```
+
+At 8 bits its experts take more than two cards have. They were cut from the Q8_0 file with llama.cpp and Unsloth's importance matrix:
+
+```bash
+llama-quantize --imatrix imatrix_unsloth.gguf_file --allow-requantize \
+  --tensor-type ffn_gate_exps=iq3_s --tensor-type ffn_up_exps=iq3_s --tensor-type ffn_down_exps=q4_k \
+  Qwen3-Next-80B-A3B-Instruct-Q8_0-00001-of-00002.gguf Qwen3-Next-80B-A3B-IQ3S.gguf Q8_0
+```
+
+- The result is 39.3 GB. `Q4E_EXTRA_GGUF` names the draft layer's file, with its experts at 4 bits too.
+- `tools/draft_vocab.py` makes the list of draft tokens for the new vocabulary from Qwen4's list.
+- **Tight.** 131,072 positions did not fit here, 65,536 do.
+- Qwen3-Coder-Next has the same shape. Not tested yet.
+
+### Mistral 5 Nano: the original project's engine
+
+[Scream-P100](https://github.com/Megla123/Scream-P100) has an engine for this model, `engine-m5n`, written for the Tesla P100. It is not part of this
+repository. Built for the P40 (`ARCH=sm_61`) it runs without changes. Two P40, 131,072 positions, 32-bit reading, tokens per second:
+
+| Work | llama.cpp, 3 cards | engine-m5n, 2 cards | Times |
+|---|---:|---:|---:|
+| Python, temperature 0 | 33.7 | **76.3** | 2.26 |
+| Python, temperature 1 | 33.7 | **77.6** | 2.30 |
+| Italian, temperature 0 | 33.8 | **77.8** | 2.30 |
+| Italian, temperature 1 | 33.6 | **76.3** | 2.27 |
+| JavaScript, temperature 0 | 33.8 | **77.6** | 2.30 |
+| JavaScript, temperature 1 | 33.7 | **77.3** | 2.29 |
+| Python with thinking | 33.6 | **77.6** | 2.31 |
+| A file written again with small changes | 32.1 | **105.8** | 3.30 |
+| Reading 17,280 tokens | 512.4 | **1,075.2** | 2.10 |
+
+- The file is 53.4 GB: about a fifth of the experts stays in RAM.
+- Its server does not follow a JSON schema: 0 answers of 12 were valid.
+- The model's licence is Mistral's own, not Apache: read it before using the model in a product.
 
 ### Qwen3.8-27B: a dense model
 

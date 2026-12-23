@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.4.0 - 2026-12-23
+
+A third model, and a million positions. Qwen4 and Qwen3.6 gave the same text as with 0.3.0 in every answer compared (temperature 0: 4 for
+Qwen4, 7 for Qwen3.6).
+
+- **Qwen3-Next-80B-A3B**, original weights, experts of 3 and 4 bits, two P40: writes Python at 149.3 tokens/s (llama.cpp 45.8), reads
+  19,619 tokens at 1,571.1 tokens/s (llama.cpp 1,245.0). A build of its own, `-DQ4E_QWEN3NEXT`. Its answers were not measured on the
+  270 questions yet.
+- **Reading in whole numbers for experts of 3 and 4 bits** (`Q4E_PF_INT=8` with IQ3_S, IQ4_XS and Q4_K): 479.9 to 1,571.1 tokens/s on
+  this model. Bench `mb_pf8q.cu`.
+- **Qwen4 with 1,048,576 positions on two cards**, measured to 977,004 tokens: `configs/p40-2x-q8-1m.json`.
+- `tools/draft_vocab.py`: the list of draft tokens for a model with another vocabulary.
+- Mistral 5 Nano measured on the original project's engine: [MODELS](docs/MODELS.md).
+
 ## 0.3.0 - 2026-12-23
 
 A second model. For Qwen4 nothing changes: the new build gives the same four answers as the one before (`tools/known_answers.py`).

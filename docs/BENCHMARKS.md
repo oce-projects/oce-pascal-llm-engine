@@ -38,6 +38,7 @@ Each bench names its build command in its first lines. Most compare the new kern
 | `mb_small.cu` | do the short kernels give the same bits as the long ones? |
 | `mb_warps.cu` | one or two rows a warp? |
 | `mb_pf8.cu`, `mb_pf16.cu` | how fast and how exact is reading in whole numbers? |
+| `mb_pf8q.cu` | the same for experts of 3 and 4 bits |
 | `mb_switch.cu` | what does a change of kernel cost? |
 | `mb_win3.cu` | how long does a window take on two and on three cards? |
 | `mb_dense.cu` | is the attention over the whole context right, and how fast? |

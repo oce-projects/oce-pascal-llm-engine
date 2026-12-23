@@ -81,6 +81,70 @@ __global__ void __launch_bounds__(256) k_pf_cxni(float* __restrict__ res, const 
     }
 }
 
+// ---------------------------------------------------------------- the experts' weights of 3 and 4 bits as whole numbers (23 Dec)
+// IQ3_S and IQ4_XS are whole numbers of a byte times a scale a block of 32, as Q8_0 is. Q4_K is d sc q - dmin m: q goes the same way, the
+// second part is the block's sum of activations times a second scale. No rounding of the weights
+// 16 values from column k (a multiple of 16) of the superblock at b
+template <int TY>
+__device__ __forceinline__ uint4 i8_16(const uint8_t* __restrict__ b, int k) {
+    const int j = k >> 6, i = (k >> 5) & 1, h = (k >> 4) & 1;
+    if constexpr (TY == T_Q4_K) {
+        uint4 v = __ldg((const uint4*) (b + 16 + 32 * j + 16 * h));
+        const int sh = 4 * i;
+        return make_uint4((v.x >> sh) & 0x0F0F0F0Fu, (v.y >> sh) & 0x0F0F0F0Fu, (v.z >> sh) & 0x0F0F0F0Fu, (v.w >> sh) & 0x0F0F0F0Fu);
+    } else if constexpr (TY == T_IQ4_XS) {
+        const uint2 a = __ldg((const uint2*) (b + 8 + 32 * j + 16 * i)), c = __ldg((const uint2*) (b + 16 + 32 * j + 16 * i));
+        uint32_t lo[4], hi[4];
+        iq4_lut8(a.x, lo[0], hi[0]), iq4_lut8(a.y, lo[1], hi[1]), iq4_lut8(c.x, lo[2], hi[2]), iq4_lut8(c.y, lo[3], hi[3]);
+        return h ? make_uint4(hi[0], hi[1], hi[2], hi[3]) : make_uint4(lo[0], lo[1], lo[2], lo[3]);
+    } else {
+        static_assert(TY == T_IQ3_S, "i8_16: a type of experts");
+        const uint32_t w = __ldg((const uint32_t*) (b + IQ3S_QS + 16 * j) + 2 * i + h);
+        const uint32_t sg = __ldg((const unsigned short*) (b + IQ3S_SG + 8 * j + 4 * i) + h);
+        const uint32_t qh = (uint32_t) __ldg(b + IQ3S_QH + 2 * j + i) >> (4 * h);   // bit n: the ninth bit of the grid's row n here
+        const uint32_t g0 = iq3_grid((w & 0xFFu) | ((qh << 8) & 256u)), g1 = iq3_grid(((w >> 8) & 0xFFu) | ((qh << 7) & 256u));
+        const uint32_t g2 = iq3_grid(((w >> 16) & 0xFFu) | ((qh << 6) & 256u)), g3 = iq3_grid((w >> 24) | ((qh << 5) & 256u));
+        return make_uint4(iq3_signed(g0, sg), iq3_signed(g1, sg >> 4), iq3_signed(g2, sg >> 8), iq3_signed(g3, sg >> 12));
+    }
+}
+// the 16 bytes that hold a superblock's scales, and the scales of its blocks jj .. jj + 3 (jj 0 or 4): value = a q + o
+template <int TY>
+__device__ __forceinline__ uint4 i8_head(const uint8_t* __restrict__ b) {
+    if constexpr (TY == T_Q4_K) return __ldg((const uint4*) b);
+    else if constexpr (TY == T_IQ4_XS) {
+        const uint2 c = __ldg((const uint2*) b);
+        return make_uint4(c.x, c.y, 0u, 0u);
+    } else return __ldg((const uint4*) (b + IQ3S_QH));
+}
+template <int TY>
+__device__ __forceinline__ void i8_scales(const uint4& r, int jj, float4& a, float4& o) {
+    __half_raw dr;
+    dr.x = (unsigned short) ((TY == T_IQ3_S ? r.w : r.x) & 0xFFFFu);
+    const float d = __half2float(__half(dr));
+    float v[4];
+    if constexpr (TY == T_Q4_K) {
+        __half_raw mr;
+        mr.x = (unsigned short) (r.x >> 16);
+        const float dm = __half2float(__half(mr));
+        float u[4];
+#pragma unroll
+        for (int i = 0; i < 4; ++i) {
+            int sc, m;
+            kq_scale_min(r, jj + i, sc, m);
+            v[i] = d * (float) sc, u[i] = -dm * (float) m;
+        }
+        o = make_float4(u[0], u[1], u[2], u[3]);
+    } else {
+#pragma unroll
+        for (int i = 0; i < 4; ++i) {
+            const int b = jj + i;
+            if constexpr (TY == T_IQ4_XS) v[i] = d * (float) ((int) (((r.y >> (4 * b)) & 0xFu) | (((r.x >> (16 + 2 * b)) & 3u) << 4)) - 32);
+            else v[i] = d * (float) (1 + 2 * (int) ((r.z >> (4 * b)) & 0xFu));
+        }
+    }
+    a = make_float4(v[0], v[1], v[2], v[3]);
+}
+
 // ---------------------------------------------------------------- the products
 // NT threads: RG row groups of RL rows (BM = RG RL weight rows) x NT / RG token groups of TL tokens. A step stages 128 columns as
 // bytes and their scales. A lane sums a block's 32 products exactly, 8 dp4a from the bits of 1.5 x 2^23: read as a float the sum
@@ -90,27 +154,34 @@ template <class P, int NT, int RG, int RL, int TL, int BPS>
 __global__ void __launch_bounds__(NT, BPS) k_gemm8(const P p) {
     constexpr int KB = 4, BM = RG * RL, BT = NT / RG * TL, WPT = BM * KB * 2 / NT, XPT = BT * KB * 2 / NT;
     static_assert(NT % RG == 0 && BM * KB * 2 % NT == 0 && BT * KB * 2 % NT == 0 && NT >= BM && NT >= BT && RG >= 8, "k_gemm8: tile shape");
+    constexpr int TY = P::TY;                                          // 0: the weights are bytes already
+    constexpr bool OFF = TY == T_Q4_K;                                 // a second scale, for the sums of the activations
     __shared__ uint4 sw[BM][2 * KB], sx[BT][2 * KB];
-    __shared__ float4 swd[BM], sxd[BT];
+    __shared__ float4 swd[BM], sxd[BT], swo[OFF ? BM : 1], sxo[OFF ? BT : 1];
     typename P::Tile c;
     if (!p.template setup<BM, BT>(c)) return;
     const int tid = threadIdx.x, ni = tid % RG, ti = tid / RG;
     const bool idle = ti * TL >= c.nt;   // no token in this group: whole warps leave the products out
     uint4 wv[WPT], xv[XPT];
     uint2 wd = make_uint2(0u, 0u);
+    uint4 wh = make_uint4(0u, 0u, 0u, 0u);
     float4 xs = make_float4(0.f, 0.f, 0.f, 0.f);
     auto fetch = [&](int k0) {
 #pragma unroll
         for (int j = 0; j < WPT; ++j) {
             const int u = tid + j * NT;
-            wv[j] = __ldg(p.template wq<RL>(c, u / (2 * KB), k0) + u % (2 * KB));
+            if constexpr (TY == 0) wv[j] = __ldg(p.template wq<RL>(c, u / (2 * KB), k0) + u % (2 * KB));
+            else wv[j] = i8_16<TY>(p.template row<RL>(c, u / (2 * KB), k0), (k0 & 255) + 16 * (u % (2 * KB)));
         }
 #pragma unroll
         for (int j = 0; j < XPT; ++j) {
             const int u = tid + j * NT, tl = u / (2 * KB);
             if (tl < c.nt) xv[j] = __ldg((const uint4*) (p.x.q + p.xrow(c, tl) * p.ldx() + p.x0(c) + k0) + u % (2 * KB));
         }
-        if (tid < BM) wd = __ldg(p.template wd<RL>(c, tid, k0));
+        if (tid < BM) {
+            if constexpr (TY == 0) wd = __ldg(p.template wd<RL>(c, tid, k0));
+            else wh = i8_head<TY>(p.template row<RL>(c, tid, k0));
+        }
         if (tid < BT && tid < c.nt) xs = __ldg((const float4*) (p.x.d + p.xrow(c, tid) * (p.ldx() / 32) + (p.x0(c) + k0) / 32));
     };
     float s[TL][RL];
@@ -128,10 +199,26 @@ __global__ void __launch_bounds__(NT, BPS) k_gemm8(const P p) {
 #pragma unroll
         for (int j = 0; j < XPT; ++j) sx[(tid + j * NT) / (2 * KB)][(tid + j * NT) % (2 * KB)] = xv[j];
         if (tid < BM) {
-            const float2 a = __half22float2(u2h(wd.x)), b = __half22float2(u2h(wd.y));
-            swd[tid] = make_float4(a.x, a.y, b.x, b.y);
+            if constexpr (TY == 0) {
+                const float2 a = __half22float2(u2h(wd.x)), b = __half22float2(u2h(wd.y));
+                swd[tid] = make_float4(a.x, a.y, b.x, b.y);
+            } else {
+                float4 a, o;
+                i8_scales<TY>(wh, (k0 >> 5) & 7, a, o);
+                swd[tid] = a;
+                if constexpr (OFF) swo[tid] = o;
+            }
         }
         if (tid < BT) sxd[tid] = xs;
+        if constexpr (OFF) {   // a block's sum: its two halves are a lane's and its neighbour's
+#pragma unroll
+            for (int j = 0; j < XPT; ++j) {
+                const int u = tid + j * NT, one = 0x01010101;
+                const int h = __dp4a((int) xv[j].w, one, __dp4a((int) xv[j].z, one, __dp4a((int) xv[j].y, one, __dp4a((int) xv[j].x, one, 0))));
+                const int q = h + __shfl_xor_sync(0xFFFFFFFFu, h, 1);
+                if (!(tid & 1)) ((float*) &sxo[u / (2 * KB)])[(u % (2 * KB)) >> 1] = (float) q;
+            }
+        }
         if (k0 + 32 * KB < p.K) fetch(k0 + 32 * KB);
         __syncthreads();
         if (idle) continue;
@@ -158,14 +245,22 @@ __global__ void __launch_bounds__(NT, BPS) k_gemm8(const P p) {
                         a[i][r] = __dp4a((int) w[r].w, (int) x[i].w, __dp4a((int) w[r].z, (int) x[i].z,
                                   __dp4a((int) w[r].y, (int) x[i].y, __dp4a((int) w[r].x, (int) x[i].x, a[i][r]))));
             }
-            float dw[RL];
+            float dw[RL], ow[RL];
 #pragma unroll
             for (int r = 0; r < RL; ++r) dw[r] = ((const float*) &swd[ni * RL + r])[b];
+            if constexpr (OFF)
+#pragma unroll
+                for (int r = 0; r < RL; ++r) ow[r] = ((const float*) &swo[ni * RL + r])[b];
 #pragma unroll
             for (int i = 0; i < TL; ++i) {
                 const float dx = ((const float*) &sxd[ti * TL + i])[b];
 #pragma unroll
                 for (int r = 0; r < RL; ++r) s[i][r] = fmaf((__int_as_float(a[i][r]) - 12582912.f) * dx, dw[r], s[i][r]);
+                if constexpr (OFF) {
+                    const float xo = ((const float*) &sxo[ti * TL + i])[b] * dx;
+#pragma unroll
+                    for (int r = 0; r < RL; ++r) s[i][r] = fmaf(xo, ow[r], s[i][r]);
+                }
             }
         }
     }
@@ -279,17 +374,33 @@ __global__ void __launch_bounds__(NT, BPS) k_gemm16(const P p) {
     }
     if (!idle || P::WHOLE) p.epi(c, ti * TL, ni * RL, s);
 }
+// the experts' products in tiles of 64 rows x mb slots (64, or 32: where an expert gets few tokens of a chunk)
+template <class P>
+void run_moe8(const P& p, int mb, dim3 g, cudaStream_t st) {
+    if (mb == 32) k_gemm8<P, 64, 16, 4, 8, 6><<<g, 64, 0, st>>>(p);
+    else k_gemm8<P, 128, 16, 4, 8, 3><<<g, 128, 0, st>>>(p);
+}
+// f(the type of 3- or 4-bit weights as a constant); false: a type that has no product here
+template <class F>
+bool kq8_dispatch(int ty, F&& f) {
+    if (ty == T_IQ3_S) f(std::integral_constant<int, T_IQ3_S>{});
+    else if (ty == T_IQ4_XS) f(std::integral_constant<int, T_IQ4_XS>{});
+    else if (ty == T_Q4_K) f(std::integral_constant<int, T_Q4_K>{});
+    else return false;
+    return true;
+}
 // p's product in tiles of 64 rows x 64 tokens: grid (rows / 64, tokens / 64, ...) of blocks
-template <template <class> class P, class I>
-void run_int(const P<I>& p, dim3 g, cudaStream_t st) {
-    if constexpr (sizeof(I) == 1) k_gemm8<P<I>, 128, 16, 4, 8, 3><<<g, 128, 0, st>>>(p);
-    else k_gemm16<P<I>, 128, 16, 4, 8, 2><<<g, 128, 0, st>>>(p);
+template <class P>
+void run_int(const P& p, dim3 g, cudaStream_t st) {
+    if constexpr (sizeof(*p.x.q) == 1) k_gemm8<P, 128, 16, 4, 8, 3><<<g, 128, 0, st>>>(p);
+    else k_gemm16<P, 128, 16, 4, 8, 2><<<g, 128, 0, st>>>(p);
 }
 
 // Dense8's product; X: this call's K splits rows in whole numbers
 template <class I>
 struct Dense8I {
     static constexpr bool WHOLE = false;
+    static constexpr int TY = 0;
     const int8_t* q;
     const __half* d;
     int M, K, ldw, splits;
@@ -335,6 +446,7 @@ struct Dense8I {
 template <class I>
 struct HcUpI {
     static constexpr bool WHOLE = false;
+    static constexpr int TY = 0;
     const int8_t* q;
     const __half* d;
     XI<I> x;
@@ -380,9 +492,11 @@ struct HcUpI {
         }
     }
 };
-// the experts' gate and up (a lane: RL / 2 rows of each) and down, Q8_0 in T_Q8_X's superblocks (8 scales, 256 values)
-template <class I>
+// the experts' gate and up (a lane: RL / 2 rows of each) and down. TW: T_Q8_X (superblocks of 8 scales and 256 values), or with 8-bit
+// activations T_IQ3_S, T_IQ4_XS, T_Q4_K
+template <class I, int TW = T_Q8_X>
 struct MoeGUI {
+    static constexpr int TY = TW == T_Q8_X ? 0 : TW;
     static constexpr bool WHOLE = true;   // epi has shuffles: the idle lanes come too
     const uint8_t *G, *U;
     size_t rb, eb;
@@ -403,11 +517,11 @@ struct MoeGUI {
     }
     __device__ int ldx() const { return N; }
     __device__ int x0(const Tile&) const { return 0; }
-    __device__ size_t xrow(const Tile& c, int tl) const { return mt.list[c.t0 + tl] >> 3; }
+    __device__ size_t xrow(const Tile& c, int tl) const { return mt.list[c.t0 + tl] / TOPK; }
     template <int RL>
     __device__ const uint8_t* row(const Tile& c, int lr, int k0) const {
         constexpr int H = RL / 2;
-        return (lr % RL >= H ? U : G) + (size_t) c.e * eb + (size_t) (c.r0 + lr / RL * H + lr % H) * rb + (size_t) (k0 >> 8) * Q8X_SB;
+        return (lr % RL >= H ? U : G) + (size_t) c.e * eb + (size_t) (c.r0 + lr / RL * H + lr % H) * rb + (size_t) (k0 >> 8) * KSB<TW>::B;
     }
     template <int RL>
     __device__ const uint4* wq(const Tile& c, int lr, int k0) const { return (const uint4*) (row<RL>(c, lr, k0) + Q8X_Q + (k0 & 255)); }
@@ -434,9 +548,10 @@ struct MoeGUI {
         }
     }
 };
-template <class I>
+template <class I, int TW = T_Q8_X>
 struct MoeDownI {
     static constexpr bool WHOLE = false;
+    static constexpr int TY = TW == T_Q8_X ? 0 : TW;
     const uint8_t* W;
     size_t rb, eb;
     MoeTiles mt;
@@ -458,6 +573,8 @@ struct MoeDownI {
     __device__ int ldx() const { return FFH; }
     __device__ int x0(const Tile&) const { return 0; }
     __device__ size_t xrow(const Tile& c, int tl) const { return mt.list[c.t0 + tl]; }
+    template <int RL>
+    __device__ const uint8_t* row(const Tile& c, int lr, int) const { return W + (size_t) c.e * eb + (size_t) (c.r0 + lr) * rb; }   // (FFH: one superblock)
     template <int RL>
     __device__ const uint4* wq(const Tile& c, int lr, int k0) const { return (const uint4*) (W + (size_t) c.e * eb + (size_t) (c.r0 + lr) * rb + Q8X_Q + k0); }
     template <int RL>

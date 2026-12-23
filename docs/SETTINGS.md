@@ -10,7 +10,7 @@ A configuration has `args`, given to the engine, and `env`, its environment. Qwe
 | `--native FILE` | first GGUF part | the model |
 | `--mtp nextn` | | drafts from the model's own draft layer |
 | `--draft-vocab FILE` | `engine/data/draft_vocab_sl.bin` | the tokens the draft layer may propose |
-| `--max-context N` | `204800` | positions kept on the cards |
+| `--max-context N` | `204800` | positions of a conversation; what does not fit on the cards goes to RAM (Qwen4 only) |
 | `--spec N` | `4` | drafts from the draft layer, at most |
 | `--lookup N` | `4` | drafts copied from the text, at most |
 | `--conversation-cache-mib N` | `8192` | memory a card for kept conversations |
@@ -23,7 +23,7 @@ Windows of more than 5 tokens cost more a token on the P40, so `--spec` and `--l
 
 | Variable | Value | Without it | What it does |
 |---|---|---|---|
-| `Q4E_PF_INT` | `8` | `0` | arithmetic: `0` floats, `16` or `8` bits. **Not the same bits** as `0` |
+| `Q4E_PF_INT` | `8` | `0` | arithmetic: `0` floats, `16` or `8` bits. **Not the same bits** as `0`. The experts have to be Q8_0; with `8` also IQ3_S, IQ4_XS or Q4_K |
 | `Q4E_PF_INT_FILE` | - | - | a file that holds `0`, `8` or `16`: changes the mode while the engine runs |
 | `Q4E_PF_SEEDS` | - | - | `SEED:BITS,...`: a mode for requests with that seed, to compare modes on one engine |
 | `Q4E_PF_CHUNK` | `6144` | by free memory | tokens read at once |
@@ -62,6 +62,14 @@ policies on real work.
 | `Q4E_CKP_EVERY` | `8192` | positions between two marks of the recurrent state |
 | `Q4E_PARK_MIN` | `256` | shorter conversations are not kept |
 | `Q4E_PARK_MIB` | from `--conversation-cache-mib` | the same memory, given directly; it wins over the argument |
+
+The room for the running conversation is what the weights leave. These say how much stays free for the rest:
+
+| Variable | Without it | What it does |
+|---|---|---|
+| `Q4E_KV_KEEP_MIB` | `1500` | when the whole conversation fits on the cards |
+| `Q4E_KV_KEEP_TIER_MIB` | `2000` | when a part of it lies in RAM. `1500` makes room for 1,048,576 positions with Qwen4 Q8_0 |
+| `Q4E_EXTRA_GGUF` | - | a file with the draft layer, for models that ship it apart |
 
 ## Loading and the link between the cards
 

@@ -5,8 +5,8 @@ Qwen4-35B-A3B, and [Qwen3.6-35B-A3B](#qwen36-35b-a3b) at the end. One conversati
 the way, and what did not work, is in [EXPERIMENTS.md](EXPERIMENTS.md). How to repeat it: [BENCHMARKS.md](BENCHMARKS.md). The same numbers
 for programs: [`data/results.json`](data/results.json).
 
-Version 0.2.0 has the engine of 0.1.5: only documents, tools and the licence changed. Version 0.3.0 adds Qwen3.6; for Qwen4 it is the same
-engine.
+Version 0.2.0 has the engine of 0.1.5: only documents, tools and the licence changed. Version 0.3.0 adds Qwen3.6, 0.4.0 adds
+Qwen3-Next-80B and a million positions; for Qwen4 the engine gives the same answers in all three.
 
 ## Where it started, where it is
 
@@ -118,6 +118,20 @@ with secret words hidden in it; at each step the model has to name them. One run
 
 At this size the conversation's memory lies in RAM, with a part of it on the cards. A step to 590,276 tokens was refused: it did not fit.
 
+**A million positions** fit on the same two cards, 22,061 and 24,215 MiB of 24,576: `--max-context 1048576` and
+`Q4E_KV_KEEP_TIER_MIB=1500` ([`configs/p40-2x-q8-1m.json`](../configs/p40-2x-q8-1m.json)). Two conversations, one run each:
+
+| Conversation | Tokens in it | New ones read | Reading (tok/s) | Writing (tok/s) | Secret words found |
+|---:|---:|---:|---:|---:|---:|
+| 1 | 233,635 | 233,635 | 2,222.2 | 147.1 | 1 of 1 |
+| 1 | 483,116 | 248,935 | 1,591.4 | 156.3 | 2 of 2 |
+| 2 | 467,636 | 467,636 | 1,874.3 | 135.4 | 1 of 1 |
+| 2 | 977,004 | 508,822 | 994.1 | 127.3 | 2 of 2 |
+
+- Reading the last 508,822 tokens took 511.9 s. The next question, with the conversation kept, was answered after 3.41 s.
+- The text comes from code and documents of the machine. Finding a word is an easy test: how well the model reasons over a million tokens was not measured.
+- The container had 100 GB of RAM. How much it needs at least was not measured.
+
 ## Qwen3.6-35B-A3B
 
 The original weights, Q8_0, two cards, room for 204,800 positions ([`configs/p40-2x-qwen36-q8.json`](../configs/p40-2x-qwen36-q8.json)).
@@ -149,3 +163,35 @@ llama.cpp ran the same file on the same cards, with flash attention and without 
 - llama.cpp counts some of the texts a little differently (18,919 tokens for the first one).
 - **The 270 questions were not run** on this model with this engine. Four checks with a known
   answer (a capital, a product, a word hidden in 1,372 and in 20,310 tokens) were right, as with llama.cpp.
+
+## Qwen3-Next-80B-A3B
+
+The original weights of Qwen3-Next-80B-A3B-Instruct on two cards. They do not fit at 8 bits, so the experts have 3 bits (IQ3_S, gate and up)
+and 4 bits (Q4_K, down); all the rest is Q8_0. Room for 65,536 positions
+([`configs/p40-2x-qwen3-next-iq3s.json`](../configs/p40-2x-qwen3-next-iq3s.json)). llama.cpp ran the same file on the same two cards, with
+flash attention and without drafts. One run each, tokens per second.
+
+"First port" reads prompts in 32-bit floats. "0.4.0" reads them in whole numbers
+([EXPERIMENTS](EXPERIMENTS.md#experts-of-3-and-4-bits-read-in-whole-numbers)).
+
+| Writing | llama.cpp | First port | 0.4.0 | Times llama.cpp |
+|---|---:|---:|---:|---:|
+| Python, temperature 0 | 45.8 | 150.9 | **149.3** | 3.26 |
+| Python, temperature 1 | 45.9 | 142.3 | **131.0** | 2.85 |
+| Italian, temperature 0 | 45.9 | 122.0 | **120.6** | 2.63 |
+| Italian, temperature 1 | 45.9 | 116.1 | **112.3** | 2.45 |
+| JavaScript, temperature 0 | 45.9 | 168.8 | **169.3** | 3.69 |
+| JavaScript, temperature 1 | 46.0 | 161.3 | **155.8** | 3.39 |
+| Python with thinking | 45.9 | 123.2 | **145.1** | 3.16 |
+| A file written again with small changes | 45.2 | 183.7 | **183.8** | 4.07 |
+
+| Reading | llama.cpp | First port | 0.4.0 | Times llama.cpp |
+|---|---:|---:|---:|---:|
+| 19,619 tokens | 1,245.0 | 479.9 | **1,571.1** | 1.26 |
+| 26,658 tokens | 1,063.1 | 464.6 | **1,430.5** | 1.35 |
+| 57,207 tokens | 825.2 | 423.1 | **1,104.6** | 1.34 |
+
+- 12 answers of 12 were valid against a JSON schema; 12 of 12 with llama.cpp.
+- The four checks with a known answer (a capital, a product, a word hidden in 1,313 and in 15,807 tokens) were right, as with llama.cpp.
+- **The 270 questions were not run** on this model. 3 bits an expert may cost quality: not measured.
+- The cards are full: 0.25 GB free on the tighter one, where other programs of this machine hold 2.2 GB.

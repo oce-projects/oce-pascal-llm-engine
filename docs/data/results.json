@@ -28,111 +28,62 @@
  },
  "window_ms_by_tokens": {
   "0.1.1 (bench)": [12.85, 16.31, 19.46, 23.15, 26.42],
-  "0.1.2 (bench)": [11.25, 13.54, 16.05, 19.11, 22.20],
+  "0.1.2 (bench)": [11.25, 13.54, 16.05, 19.11, 22.2],
   "0.1.4 (log)": [11.53, 13.73, 15.91, 18.22, 20.94],
-  "0.1.5 (log)": [11.51, 13.70, 15.89, 18.19, 20.39]
+  "0.1.5 (log)": [11.51, 13.7, 15.89, 18.19, 20.39]
  },
  "three_cards_window_ms": {
   "tokens": [1, 2, 3, 5],
-  "two cards": [12.43, 15.40, 18.73, 25.97],
-  "three cards, card to card": [10.87, 14.17, 17.56, 24.50],
-  "three cards, through host memory": [11.26, 14.48, 17.98, 24.80]
+  "two cards": [12.43, 15.4, 18.73, 25.97],
+  "three cards, card to card": [10.87, 14.17, 17.56, 24.5],
+  "three cards, through host memory": [11.26, 14.48, 17.98, 24.8]
  },
  "qwen3.6-35b-a3b_q8_0": {
-  "versions": [
-   "llama.cpp",
-   "first port",
-   "0.3.0"
-  ],
+  "versions": ["llama.cpp", "first port", "0.3.0"],
   "writing_tok_s": {
-   "Python, temperature 0": [
-    55.0,
-    224.5,
-    225.6
-   ],
-   "Python, temperature 1": [
-    56.2,
-    215.6,
-    215.8
-   ],
-   "Italian, temperature 0": [
-    55.1,
-    149.5,
-    150.4
-   ],
-   "Italian, temperature 1": [
-    56.3,
-    138.8,
-    137.9
-   ],
-   "JavaScript, temperature 0": [
-    55.0,
-    223.9,
-    225.9
-   ],
-   "JavaScript, temperature 1": [
-    56.4,
-    219.6,
-    215.5
-   ],
-   "Python with thinking": [
-    55.9,
-    161.4,
-    175.4
-   ],
-   "A file written again with small changes": [
-    54.2,
-    272.4,
-    279.6
-   ]
+   "Python, temperature 0": [55.0, 224.5, 225.6],
+   "Python, temperature 1": [56.2, 215.6, 215.8],
+   "Italian, temperature 0": [55.1, 149.5, 150.4],
+   "Italian, temperature 1": [56.3, 138.8, 137.9],
+   "JavaScript, temperature 0": [55.0, 223.9, 225.9],
+   "JavaScript, temperature 1": [56.4, 219.6, 215.5],
+   "Python with thinking": [55.9, 161.4, 175.4],
+   "A file written again with small changes": [54.2, 272.4, 279.6]
   },
   "reading_tok_s": {
-   "20328": [
-    1560.4,
-    1368.7,
-    2662.1
-   ],
-   "27680": [
-    1290.2,
-    1100.6,
-    2336.0
-   ],
-   "59611": [
-    994.9,
-    616.5,
-    1730.7
-   ],
-   "129667": [
-    603.9,
-    305.6,
-    1044.9
-   ]
+   "20328": [1560.4, 1368.7, 2662.1],
+   "27680": [1290.2, 1100.6, 2336.0],
+   "59611": [994.9, 616.5, 1730.7],
+   "129667": [603.9, 305.6, 1044.9]
   }
  },
  "qwen4_long_context_524288": [
-  {
-   "prompt": 42936,
-   "new": 42936,
-   "read_tok_s": 2510.7,
-   "write_tok_s": 161.0,
-   "words_found": 1,
-   "words_hidden": 1
+  {"prompt": 42936, "new": 42936, "read_tok_s": 2510.7, "write_tok_s": 161.0, "words_found": 1, "words_hidden": 1},
+  {"prompt": 228540, "new": 185058, "read_tok_s": 2178.4, "write_tok_s": 156.8, "words_found": 2, "words_hidden": 2},
+  {"prompt": 334437, "new": 105342, "read_tok_s": 1757.9, "write_tok_s": 151.8, "words_found": 3, "words_hidden": 3}
+ ],
+ "qwen3-next-80b-a3b_iq3_s_q4_k": {
+  "versions": ["llama.cpp", "first port", "0.4.0"],
+  "writing_tok_s": {
+   "Python, temperature 0": [45.8, 150.9, 149.3],
+   "Python, temperature 1": [45.9, 142.3, 131.0],
+   "Italian, temperature 0": [45.9, 122.0, 120.6],
+   "Italian, temperature 1": [45.9, 116.1, 112.3],
+   "JavaScript, temperature 0": [45.9, 168.8, 169.3],
+   "JavaScript, temperature 1": [46.0, 161.3, 155.8],
+   "Python with thinking": [45.9, 123.2, 145.1],
+   "A file written again with small changes": [45.2, 183.7, 183.8]
   },
-  {
-   "prompt": 228540,
-   "new": 185058,
-   "read_tok_s": 2178.4,
-   "write_tok_s": 156.8,
-   "words_found": 2,
-   "words_hidden": 2
-  },
-  {
-   "prompt": 334437,
-   "new": 105342,
-   "read_tok_s": 1757.9,
-   "write_tok_s": 151.8,
-   "words_found": 3,
-   "words_hidden": 3
+  "reading_tok_s": {
+   "19619": [1245.0, 479.9, 1571.1],
+   "26658": [1063.1, 464.6, 1430.5],
+   "57207": [825.2, 423.1, 1104.6]
   }
+ },
+ "qwen4_long_context_1048576": [
+  {"conversation": 1, "prompt": 233635, "new": 233635, "read_tok_s": 2222.2, "write_tok_s": 147.1, "words_found": 1, "words_hidden": 1},
+  {"conversation": 1, "prompt": 483116, "new": 248935, "read_tok_s": 1591.4, "write_tok_s": 156.3, "words_found": 2, "words_hidden": 2},
+  {"conversation": 2, "prompt": 467636, "new": 467636, "read_tok_s": 1874.3, "write_tok_s": 135.4, "words_found": 1, "words_hidden": 1},
+  {"conversation": 2, "prompt": 977004, "new": 508822, "read_tok_s": 994.1, "write_tok_s": 127.3, "words_found": 2, "words_hidden": 2}
  ]
 }
