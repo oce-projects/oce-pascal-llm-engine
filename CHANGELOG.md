@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.4 - 2026-12-23
+
+- A short prompt read after a long kept start uses the K/V rows in the cards' cache instead of bringing the whole conversation over the
+  bus again (`Q4E_PF_KID`: 1 always, 0 never; by itself when the read is shorter than an eighth of what is before it): 114 tokens after
+  a start of about 40,000 take 246 ms instead of 309.
+- Drafts of sampled replies are weighed by measured chances (4,889 drafts of recorded requests at temperature 0.6): when the sampler's
+  number does not fall on the draft layer's likeliest token, neither that token (28 % right) nor the drawn one (25 %) is worth a row.
+  `Q4E_GUESS_P="first/product"` (0.30/0.42): 130.4 against 125.7 tokens/s over the same recorded replies.
+- `Q4E_GUESSLOG=FILE`: numbers to choose drafts by (no tokens).
+- Chunks of 6144 tokens for prompt reading where the memory is there. Windows of more than 5 tokens cost more a token than windows of 5
+  on the P40: `--lookup 4` for long copies.
+
 ## 0.1.3 - 2026-12-23
 
 - Kept conversations in shared pages (`src/q4e_pages.hpp`, `bench/test_pages.cpp`), in place of the parked ones. Conversations that start

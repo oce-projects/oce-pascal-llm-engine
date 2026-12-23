@@ -246,11 +246,53 @@ public:
         std::sort(c.begin(), c.end(), better);
         cand_.assign(c.begin(), c.begin() + (long) std::min(c.size(), (size_t) TOPK_N));
         const int t = draw(ahead_[(size_t) j], &q);
-        // how sure: the draft layer's error moves the borders between tokens, so what counts is the distance from the nearest one. A
-        // first guess at the curve; the draft log has p and margin to fit it
-        q.conf = q.p + (1.f - q.p) * std::min(1.f, q.margin / 0.35f);
-        if (q.margin < 0.05f) q.conf *= 0.5f + 10.f * q.margin;
+        if (glog()) {   // the candidates of draft j as the sampler sees them, for told()
+            if ((int) told_.size() <= j) told_.resize((size_t) j + 1);
+            Told& g = told_[(size_t) j];
+            g.u = (float) ahead_[(size_t) j], g.mine = t, g.c.clear();
+            double sum = 0;
+            for (double x : p_) sum += x;
+            for (size_t i = 0; i < std::min<size_t>(p_.size(), 5); ++i) g.c.emplace_back((float) (p_[i] / sum), cand_[i].second);
+        }
+        // how often such a draft is right, measured (Q4E_GUESSLOG, 4,889 drafts of recorded requests at temperature 0.6, 23 Dec):
+        // when the number falls on the draft layer's likeliest token, by its probability; when it falls on another one neither that one
+        // (25 %) nor the likeliest (28 %) is worth a row
+        static const float at[][2] = {{0.f, 0.05f}, {0.3f, 0.20f}, {0.5f, 0.35f}, {0.7f, 0.46f}, {0.8f, 0.54f}, {0.9f, 0.60f}, {0.95f, 0.69f}, {0.98f, 0.75f}, {0.995f, 0.78f}, {0.999f, 0.88f}, {0.9999f, 0.97f}, {1.f, 0.97f}};
+        q.conf = 0.25f;
+        if (t == cand_[0].second)
+            for (int i = 1; i < (int) (sizeof at / sizeof *at); ++i)
+                if (q.p <= at[i][0]) {
+                    q.conf = at[i - 1][1] + (at[i][1] - at[i - 1][1]) * (q.p - at[i - 1][0]) / (at[i][0] - at[i - 1][0]);
+                    break;
+                }
         return t;
+    }
+    // Q4E_GUESSLOG=FILE, to choose how to draft for a sampled reply: a line a draft: its place, the random number, the place among the
+    // draft layer's candidates of the token it drafted and of the one the reply took (-1: not among the first five), the
+    // candidates' probabilities. Numbers only, no tokens
+    static FILE* glog() {
+        static FILE* const f = [] { const char* v = std::getenv("Q4E_GUESSLOG"); FILE* h = v && *v ? std::fopen(v, "a") : nullptr; if (h) std::setvbuf(h, nullptr, _IOLBF, 1 << 16); return h; }();
+        return f;
+    }
+    // then what a copy from the text before (lookup_drafts) would have drafted there: how long its match, 1: right, 1: the likeliest too
+    void told(const std::vector<int>& ctx, const std::vector<int>& d, int a, int nxt) {
+        if (!glog()) return;
+        std::vector<int> x;
+        for (int j = 0; j <= a && j < (int) told_.size(); ++j) {
+            const Told& g = told_[(size_t) j];
+            if (g.c.empty() || (j < (int) d.size() && d[(size_t) j] != g.mine)) break;   // (drafts from the prompt)
+            const int took = j < a ? d[(size_t) j] : nxt;
+            int m = -1, r = -1;
+            for (int i = 0; i < (int) g.c.size(); ++i) m = g.c[(size_t) i].second == g.mine ? i : m, r = g.c[(size_t) i].second == took ? i : r;
+            if (x.empty()) x = ctx;
+            int ml = 0;
+            const std::vector<int> l = lookup_drafts(x, 1, 1, 16, &ml);
+            x.push_back(took);
+            std::fprintf(glog(), "%d %.4f %d %d %d %d %d", j, g.u, m, r, l.empty() ? 0 : ml, !l.empty() && l[0] == took, !l.empty() && l[0] == g.c[0].second);
+            for (const auto& c : g.c) std::fprintf(glog(), " %.4f", c.first);
+            std::fputc('\n', glog());
+        }
+        for (Told& g : told_) g.c.clear();
     }
     int pick(const float* logits, const std::vector<int>& recent) {
         row_.assign(logits, logits + vocab_);
@@ -385,6 +427,12 @@ private:
 
     // its own copy: a batch slot's request ends with the line that admitted it, and a reference left the slot reading
     // freed memory (Klepet's 100k-token logit_bias is unmapped when freed: SIGSEGV with two Klepet chats at once, 8 Dec 2026)
+    struct Told {
+        float u = 0;
+        int mine = -1;
+        std::vector<std::pair<float, int>> c;
+    };
+    std::vector<Told> told_;
     const Sampling s_;
     const int vocab_;
     std::mt19937_64 rng_;
@@ -805,6 +853,7 @@ Finish generate(ServeEngine& e, int first, const GenRequest& r, const DraftHook&
                 nxt = t;
                 break;
             }
+            if (guesses) pk->told(ctx, d, a, nxt);
         }
         // an accepted draft that ends the reply: the engine keeps it and nothing after it
         int ends = -1;

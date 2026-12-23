@@ -1403,11 +1403,13 @@ struct Reader {
         if ((int) en.hist.size() != pos0) throw std::runtime_error("q4e-pf: the prompt does not start at the conversation's end");
         if (pos0 + n + 1 > MAXPOS) throw std::runtime_error("q4e-pf: past the KV's positions");
         ReadPower::Hold power_hold(n);   // Q4E_READ_POWER: the higher limit while a long read runs
-        // the read's attention over the identity's rows only with Q4E_PF_KID=1 (6 Dec: QSA's attention at 36k took 86.2 us a token
-        // that way against 75.2 over the staged segments); the windows read them either way
+        // the read's attention over the rows in the cards' cache (while it holds the whole conversation) or over segments staged from the
+        // host. The staged ones are faster a token (6 Dec: at 36k 75.2 against 86.2 us), but every chunk brings the whole conversation
+        // over the bus, ~2 us a position before it: a short read after a long start is faster over the card's rows (23 Dec: 114 tokens
+        // after 40k took 309 ms). Q4E_PF_KID=1 always, 0 never; without it a read shorter than an eighth of what is before it
         pf_i8_look();
-        static const bool kid_on = [] { const char* e = std::getenv("Q4E_PF_KID"); return e && std::string(e) == "1"; }();
-        kid = kid_on && en.kv_ident();
+        static const int kid_on = [] { const char* e = std::getenv("Q4E_PF_KID"); return e ? std::atoi(e) : -1; }();
+        kid = en.kv_ident() && (kid_on == 1 || (kid_on < 0 && n < pos0 / 8));
         struct Timed {   // Q4E_PF_TIMING=1: card 0's pieces of this read on stderr (a sync a chunk: a little slower)
             Reader& r;
             int n, pos0;
@@ -1466,8 +1468,9 @@ struct Reader {
 };
 
 // Q4E_PF=0: no chunks (the windows read every prompt); Q4E_PF_MIN: the fewest tokens before the last one that go in chunks;
-// Q4E_PF_CHUNK: a chunk's tokens; without it the largest of 4096 / 3072 / 2048 that leaves Q4E_PF_KEEP_MIB (400) free on both
-// cards (5 Dec, 36k read: 1,507 / 1,585 / 1,618 tok/s at 2048 / 3072 / 4096); slots: 2048, the memory goes to the slots
+// Q4E_PF_CHUNK: a chunk's tokens; without it the largest of 6144 / 4096 / 3072 / 2048 that leaves Q4E_PF_KEEP_MIB (400) free on both
+// cards (23 Dec, 17k read on two P40: 1,124 / 1,155 / 1,165 tok/s at 4096 / 6144 / 8192, with 8-bit activations 2,280 / 2,444 / 2,430;
+// 5 Dec, 36k read: 1,507 / 1,585 / 1,618 tok/s at 2048 / 3072 / 4096); slots: 2048, the memory goes to the slots
 inline Reader* make_reader(Engine& en, bool mtp, bool slots = false) {
     const char* v = std::getenv("Q4E_PF");
     if (v && std::string(v) == "0") return nullptr;
@@ -1498,7 +1501,7 @@ inline Reader* make_reader(Engine& en, bool mtp, bool slots = false) {
     int tm = cv ? std::min(8192, std::max(256, std::atoi(cv))) : 2048;
     if (!cv && !slots) {
         const size_t keep = (size_t) (std::getenv("Q4E_PF_KEEP_MIB") ? std::atoi(std::getenv("Q4E_PF_KEEP_MIB")) : 400) << 20;
-        for (int c : {4096, 3072})
+        for (int c : {6144, 4096, 3072})
             if (Bufs::card_bytes((c + 1) / 2 + 4, mtp) + keep < fr) { tm = c; break; }
     }
     const char* mv = std::getenv("Q4E_PF_MIN");

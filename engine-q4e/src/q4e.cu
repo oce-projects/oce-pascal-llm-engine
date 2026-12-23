@@ -5589,6 +5589,23 @@ class Served : public ServeEngine {
             d0 = md[0], p0 = en.mprob[0], mrow = 0;
         }
         ftok = -1;
+        // a sampled reply's drafts have measured chances of being right (Picker::guess): the first one's least, the least product of all.
+        // Q4E_GUESS_P="0.30/0.42,0.4/0.5": several taken in turn, one a request
+        static const std::vector<std::pair<float, float>> gp = [] {
+            std::vector<std::pair<float, float>> v;
+            const char* e = std::getenv("Q4E_GUESS_P");
+            for (const char* p = e ? e : "0.30/0.42"; *p;) {
+                float a = 0, b = 0;
+                int used = 0;
+                if (std::sscanf(p, "%f/%f%n", &a, &b, &used) != 2) break;
+                v.emplace_back(a, b), p += used;
+                if (*p == ',') ++p;
+            }
+            if (v.empty()) v.emplace_back(0.30f, 0.42f);
+            return v;
+        }();
+        const auto& gq = gp[(size_t) (en.picks.req % (int) gp.size())];
+        const float min_p = guess ? gq.first : this->min_p, chain_p = guess ? gq.second : this->chain_p;
         std::vector<std::pair<float, int>> cands;
         Sure sure;
         auto sampled = [&](int j, int row, int& t, float& p) {   // draft j with the sampler's own number, where the lists are there
