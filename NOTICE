@@ -10,7 +10,10 @@ This product includes software under the MIT License. Those parts stay under it;
   engine-dense/: third_party/scream-p100/LICENSE
 - ggml and llama.cpp: the IQ3_S grid and the IQ4 look-up table in engine-q4e/src/q4e_iq.cuh; engine-oss/, engine-dense/ and
   engine-common/src/dflash.cuh follow the maths of its model files: third_party/ggml/LICENSE
-- sFNX (Copyright (c) 2026 John Fink): engine/data/draft_vocab_sl.bin: third_party/sfnx/LICENSE
+- Keoian's fork of Scream-P100 (MIT, the same notice): the kernels k_d2_* in engine-q4e/src/q4e_d2.cu; and JahadTK's fork TK-P100 (MIT,
+  the same notice): ideas in engine-q4e/src/q4e_win.cuh and q4e.cu, named there: third_party/scream-p100/LICENSE
+- sFNX (Copyright (c) 2026 John Fink): engine/data/draft_vocab_sl.bin is its list of draft tokens, with words added by Megla123; the
+  reader of commands in engine-q4e/src/q4e_serve.cpp follows its own: third_party/sfnx/LICENSE
 - Project Neo (Copyright (c) 2026 JahadTK): the HTTP side of engine-oss/serve/oss_server.py follows its m5n_server.py, and the thread
   layout of k_pf_qsa2 in engine-q4e/ an idea of its: third_party/project-neo/LICENSE
 - DFlash (Copyright (c) 2026 Z Lab): the draft model that engine-common/src/dflash.cuh and tools/dflash_gguf.py handle:

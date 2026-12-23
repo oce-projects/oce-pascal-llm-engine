@@ -23,7 +23,7 @@ A Python module of 900 tokens, temperature 0.
 | Qwen3.6-35B-A3B, one card | 1 | 57.6 | **147.7** | **2.6 times** |
 | Mistral 5 Nano 95B-A7B | 3, then 2 | 33.7 | **76.3** | **2.3 times** |
 | GPT-OSS 120B | 3 | 53.0 | **98.9** | **1.9 times** |
-| GPT-OSS 20B, one card | 1 | 75.4 | **94.7** | **1.3 times** |
+| GPT-OSS 20B, one card | 1 | 75.4 | **88.0** | **1.2 times** |
 | Qwen3.8-27B | 2 | - | **57.4** | - |
 | Qwen3.8-27B, three cards | 3 | - | **66.5** | - |
 
@@ -42,7 +42,7 @@ A new prompt, none of it in the cache.
 | Qwen3.6-35B-A3B, one card | 881 | **1,343** | - | **862** |
 | Mistral 5 Nano 95B-A7B | 512 | **1,075** | 384 | **1,049** |
 | GPT-OSS 120B | 1,024 | **1,177** | 741 | **777** |
-| GPT-OSS 20B, one card | 925 | **1,263** | - | **733** |
+| GPT-OSS 20B, one card | 925 | **1,429** | - | **788** |
 | Qwen3.8-27B | - | **580** | - | **433** |
 | Qwen3.8-27B, three cards | - | **696** | - | **496** |
 
@@ -229,18 +229,18 @@ Measured with version 0.1.1 of the engine. 0.2.0, faster in long texts, was test
 
 MXFP4 experts, Q8_0 the rest, 12.1 GB. 32 experts, 4 a token. Engine: engine-oss. State: works, answers not checked with the 270 questions.
 
-Nothing to divide: the gain is in the kernels, and in the drafts. These rows were measured with version 0.1.1, without drafts. Version 0.2.0 with a DFlash draft model wrote 98 to 126 tokens a second in a test of its own ([all results](ALL_RESULTS.md#drafts)).
+Nothing to divide: the gain is in the kernels. Version 0.2.0, without drafts. Against 0.1.1, texts of a few hundred tokens go at about the same speed, and 24 real requests of an agent take 253 s in place of 392. With a DFlash draft model it wrote 98 to 126 tokens a second in a test of its own ([all results](ALL_RESULTS.md#drafts)).
 
 | | Before | After | Gain |
 |---|---:|---:|---:|
-| Python module | 75.4 | 94.7 | **1.3 times** |
-| JavaScript | 75.1 | 94.2 | **1.3 times** |
+| Python module | 75.4 | 88.0 | **1.2 times** |
+| JavaScript | 75.1 | 93.6 | **1.2 times** |
 | Italian text | 74.9 | 86.4 | **1.2 times** |
 | Python, thinking first | 74.2 | 82.3 | **1.1 times** |
-| Edit of a file | 72.7 | 114.5 | **1.6 times** |
-| Prompt of 20,000 tokens | 925.2 | 1,262.7 | **1.4 times** |
-| Prompt of 60,000 tokens | - | 733.4 | - |
-| Prompt of 130,000 tokens | - | 417.8 | - |
+| Edit of a file | 72.7 | 134.3 | **1.8 times** |
+| Prompt of 20,000 tokens | 925.2 | 1,428.8 | **1.5 times** |
+| Prompt of 60,000 tokens | - | 788.3 | - |
+| Prompt of 130,000 tokens | - | 434.1 | - |
 
 The word hidden in the long prompts did not come back within the test's few tokens (before and after): the model thinks before it answers.
 

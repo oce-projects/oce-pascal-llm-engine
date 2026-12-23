@@ -33,7 +33,7 @@ Almost everything here happened to us. If your problem is not on the list, [tell
 | two engines agree for 40 words, then part | two words were nearly equal. Look at their probabilities before you look for a bug |
 | nonsense from the first word | wrong tokenizer folder, or a shape that is not the build's |
 | GPT-OSS gives an empty text | it thinks first: raise `max_tokens`, or set `OSS_EFFORT=low` |
-| JSON that does not follow the schema | Mistral 5 Nano on `engine-m5n` ignores schemas. GPT-OSS 20B got 9 of 12 right, with llama.cpp too |
+| JSON that does not follow the schema | Mistral 5 Nano on `engine-m5n` ignores schemas. GPT-OSS 20B got 8 of 12 right, 9 with llama.cpp: it often runs out of tokens while thinking |
 | Groot mixes languages in Italian | it does so with llama.cpp as well: it is the model |
 
 ## It stops

@@ -14,7 +14,7 @@ December 2026.
 ## Code from others
 
 [NOTICE](../NOTICE) lists every part that comes from someone else: what it is, whose it is, and where the text of its licence is, in
-`third_party/`. All six are under the MIT licence. The texts are identical to the ones in their repositories.
+`third_party/`. All of them are under the MIT licence. The texts are identical to the ones in their repositories.
 
 All of them allow use, change and sale, and ask that their notice stays with the copies. MIT code can be part of a work under Apache 2.0.
 

@@ -228,6 +228,18 @@
    "kept": true
   },
   {
+   "what": "The same behind the server: 24 real requests of an agent",
+   "engine": "engine-oss",
+   "version": "0.2.0",
+   "on": "GPT-OSS 20B, prompts of 15,801 to 44,908 tokens",
+   "before": 392.0,
+   "after": 253.0,
+   "unit": "s",
+   "bits": "no: rounding",
+   "better": "less",
+   "kept": true
+  },
+  {
    "what": "Shorter expert products in reading",
    "engine": "engine-oss",
    "version": "0.2.0",

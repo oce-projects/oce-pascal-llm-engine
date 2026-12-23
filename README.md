@@ -7,7 +7,7 @@
 ![CUDA](https://img.shields.io/badge/CUDA-12.x-76b900)
 ![License](https://img.shields.io/badge/license-Apache%202.0-green)
 
-LLM engines for NVIDIA **Pascal** cards. They give old Tesla P40 cards the speed that general engines leave on the table: **1.3 to 4.2 times
+LLM engines for NVIDIA **Pascal** cards. They give old Tesla P40 cards the speed that general engines leave on the table: **1.2 to 4.2 times
 llama.cpp** while writing code, on the same cards. Eleven setups run, from one card to three, behind an OpenAI-compatible API.
 
 <picture>
@@ -27,7 +27,7 @@ llama.cpp** while writing code, on the same cards. Eleven setups run, from one c
 | **Qwen3.6-35B-A3B**, 3 and 4 bits | experts | **1** | 57.6 | **147.7** | 2.6 |
 | **Qwen3-Coder-Next**, 3 and 4 bits | experts | 2 | 43.8 | **143.6** | 3.3 |
 | **GPT-OSS 120B**, MXFP4 | experts | 3 | 53.0 | **98.9** | 1.9 |
-| **GPT-OSS 20B**, MXFP4 | experts | **1** | 75.4 | **94.7** | 1.3 |
+| **GPT-OSS 20B**, MXFP4 | experts | **1** | 75.4 | **88.0** | 1.2 |
 | **Qwen3.8-27B**, 8 bits | dense | 3 | - | **66.5** | - |
 | **Qwen3.8-27B**, 8 bits | dense | 2 | 9.0 to 9.4 in another test | **57.4** | - |
 
@@ -40,7 +40,7 @@ speculative drafts, these engines use them where the model has any.
 **A million tokens of context.** With Qwen4, two P40 held a conversation of 977,004 tokens and still wrote 127 tokens a second
 ([how](docs/RESULTS.md#qwen4-at-a-long-context)).
 
-**Status: experimental.** Version 0.5.0 is not released yet: see the [changelog](CHANGELOG.md). Qwen4 is in daily use on the machine it was measured on, and its answers were checked with 270 questions. **The
+**Status: experimental.** Version 0.5.0 is not released yet: three models still have to be compared with their earlier builds ([changelog](CHANGELOG.md)). Qwen4 is in daily use on the machine it was measured on, and its answers were checked with 270 questions. **The
 other models have their speed measured, not their quality.** Nothing has been tried on another machine.
 
 **Text only.** The engines read and write text. The part of some models that looks at images is not here.

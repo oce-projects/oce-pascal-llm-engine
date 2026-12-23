@@ -2,8 +2,8 @@
 
 <!-- written by tools/all_results.py from docs/data/*.json: change those, not this page -->
 
-Every model, every version, every test, side by side: 11 setups on this project's engines and 1 on the original project's, 31 runs of the
-speed test, 30 optimizations with their numbers. **In writing Python, 10 setups gained between 1.3 and 4.2 times over llama.cpp.**
+Every model, every version, every test, side by side: 11 setups on this project's engines and 1 on the original project's, 32 runs of the
+speed test, 31 optimizations with their numbers. **In writing Python, 10 setups gained between 1.2 and 4.2 times over llama.cpp.**
 
 Contents: [the big table](#the-big-table) · [gains, test by test](#gains-test-by-test) · [writing](#writing) · [reading](#reading) · [real work](#real-work) ·
 [one, two, three cards](#one-two-and-three-cards) · [drafts](#drafts) · [long conversations](#long-conversations) · [version by version](#version-by-version) ·
@@ -31,7 +31,7 @@ One line a setup, fastest first. *Python* and *Edit* are writing speeds, *20k* a
 | **Qwen3.6-35B-A3B, one card** | 1 | engine-q4e | 131,072 | 57.6 | **147.7** | **2.6** | 56.2 | 189.8 | 881 | 1,343 | - | 862 | 158.2 | 12 of 12 |
 | **Qwen3-Coder-Next** | 2 | engine-q4e | 65,536 | 43.8 | **143.6** | **3.3** | 44.7 | 182.8 | 1,210 | 1,493 | 807 | 1,068 | - | 12 of 12 |
 | **GPT-OSS 120B** | 3 | engine-oss | 131,072 | 53.0 | **98.9** | **1.9** | 50.2 | 125.8 | 1,024 | 1,177 | 741 | 777 | 331 | 12 of 12 |
-| **GPT-OSS 20B, one card** | 1 | engine-oss | 131,072 | 75.4 | **94.7** | **1.3** | 72.7 | 114.5 | 925 | 1,263 | - | 733 | 392 | 9 of 12 |
+| **GPT-OSS 20B, one card** | 1 | engine-oss | 131,072 | 75.4 | **88.0** | **1.2** | 72.7 | 134.3 | 925 | 1,429 | - | 788 | 253 | 8 of 12 |
 | **Mistral 5 Nano 95B-A7B** | 2 | engine-m5n of the original project | 131,072 | 33.7 | **76.3** | **2.3** | 32.1 | 105.8 | 512 | 1,075 | 384 | 1,049 | - | 0 of 12 |
 | **Qwen3.8-27B, three cards** | 3 | engine-dense | 262,144 | - | **66.5** | - | - | 96.2 | - | 696 | - | 496 | 278 | 12 of 12 |
 | **Qwen3.8-27B** | 2 | engine-dense | 131,072 | - | **57.4** | - | - | 79.5 | - | 580 | - | 433 | 323 | 11 of 12 |
@@ -58,7 +58,7 @@ One line a setup, fastest first. *Python* and *Edit* are writing speeds, *20k* a
 | Qwen3.6-35B-A3B, one card | 2.56 | 2.49 | 1.64 | 2.01 | 3.38 | 1.52 | - | - |
 | Mistral 5 Nano 95B-A7B | 2.26 | 2.30 | 2.30 | 2.31 | 3.30 | 2.10 | 2.73 | - |
 | GPT-OSS 120B | 1.87 | 2.07 | 1.96 | 1.85 | 2.51 | 1.15 | 1.05 | - |
-| GPT-OSS 20B, one card | 1.26 | 1.25 | 1.15 | 1.11 | 1.57 | 1.36 | - | - |
+| GPT-OSS 20B, one card | 1.17 | 1.25 | 1.15 | 1.11 | 1.85 | 1.54 | - | - |
 
 Qwen4's reading was measured before with a prompt of 104,611 tokens and after with one of 129,705.
 
@@ -66,7 +66,7 @@ What the grid says:
 
 - **Copying gains most.** An edit gains 4.7 times on average on `engine-q4e` with two cards, new Italian prose 2.8: the text to copy is a perfect draft.
 - **Writing gains more than reading**: 3.7 against 1.5 times at 20,000 tokens, same models. llama.cpp reads in large batches too; it writes one token at a time.
-- **Drafts make the difference.** The GPT-OSS rows, measured without a draft model, gain 1.6 times in Python; the models with a draft layer 3.7.
+- **Drafts make the difference.** The GPT-OSS rows, measured without a draft model, gain 1.5 times in Python; the models with a draft layer 3.7.
 
 ## Writing
 
@@ -81,7 +81,7 @@ All eight writing tests. Each cell: before → after. Temperature 0 unless the c
 | Qwen3.6-35B-A3B, one card | 57.6 → **147.7** | 57.5 → **140.9** | 57.3 → **142.8** | 57.7 → **144.1** | 57.1 → **93.8** | 57.4 → **87.9** | 57.3 → **115.0** | 56.2 → **189.8** |
 | Qwen3-Coder-Next | 43.8 → **143.6** | 43.4 → **120.0** | 45.5 → **138.9** | 46.0 → **135.4** | 45.6 → **115.0** | 45.5 → **102.7** | 45.5 → **132.2** | 44.7 → **182.8** |
 | GPT-OSS 120B | 53.0 → **98.9** | 51.1 → **93.8** | 50.6 → **104.6** | 50.8 → **102.5** | 50.5 → **99.0** | 50.7 → **96.1** | 50.6 → **93.4** | 50.2 → **125.8** |
-| GPT-OSS 20B, one card | 75.4 → **94.7** | 75.3 → **83.4** | 75.1 → **94.2** | 75.0 → **84.4** | 74.9 → **86.4** | 75.0 → **82.6** | 74.2 → **82.3** | 72.7 → **114.5** |
+| GPT-OSS 20B, one card | 75.4 → **88.0** | 75.3 → **83.1** | 75.1 → **93.6** | 75.0 → **85.0** | 74.9 → **86.4** | 75.0 → **82.8** | 74.2 → **82.3** | 72.7 → **134.3** |
 | Mistral 5 Nano 95B-A7B | 33.7 → **76.3** | 33.7 → **77.6** | 33.8 → **77.6** | 33.7 → **77.3** | 33.8 → **77.8** | 33.6 → **76.3** | 33.6 → **77.6** | 32.1 → **105.8** |
 | Qwen3.8-27B, three cards | - → **66.5** | - → **61.0** | - → **74.3** | - → **73.9** | - → **39.7** | - → **37.0** | - → **58.2** | - → **96.2** |
 | Qwen3.8-27B | - → **57.4** | - → **50.2** | - → **61.1** | - → **50.4** | - → **31.5** | - → **28.6** | - → **47.3** | - → **79.5** |
@@ -108,7 +108,7 @@ Seconds until the first token of the answer, before → after:
 | Qwen3.6-35B-A3B, one card | 23.1 → **15.1** | - → **69.1** | - → **247** | 4.36 → **5.96** |
 | Qwen3-Coder-Next | 16.2 → **13.1** | 70.9 → **53.5** | - → **-** | 4.19 → **2.45** |
 | GPT-OSS 120B | 16.8 → **14.6** | 72.2 → **68.8** | - → **246** | 5.46 → **2.97** |
-| GPT-OSS 20B, one card | 18.6 → **13.6** | - → **73.0** | - → **285** | 4.28 → **3.14** |
+| GPT-OSS 20B, one card | 18.6 → **12.0** | - → **67.9** | - → **275** | 4.28 → **2.86** |
 | Mistral 5 Nano 95B-A7B | 33.7 → **16.1** | 140.5 → **51.5** | - → **114.9** | - → **4.04** |
 | Qwen3.8-27B, three cards | - → **29.2** | - → **120.1** | - → **395** | - → **4.81** |
 | Qwen3.8-27B | - → **35.1** | - → **137.6** | - → **431** | - → **5.45** |
@@ -131,7 +131,7 @@ Most of each prompt is the one before, so the cache counts. The requests are pri
 | Ornith 1.5 35B | 192.7 → **80.4** | 1.66 → **0.74** | 49.8 → **204** | 28 of 31 → 31 of 32 |
 | Qwen3.6-35B-A3B, one card | - → **158.2** | - → **1.24** | - → **131.7** | - → 28 of 30 |
 | GPT-OSS 120B | 372 → **331** | 2.71 → **1.23** | 43.9 → **45.0** | 14 of 15 → 9 of 9 |
-| GPT-OSS 20B, one card | - → **392** | - → **1.22** | - → **39.5** | - → 7 of 7 |
+| GPT-OSS 20B, one card | - → **253** | - → **1.07** | - → **79.6** | - → 7 of 7 |
 | Qwen3.8-27B, three cards | - → **278** | - → **1.71** | - → **74.7** | - → 38 of 41 |
 | Qwen3.8-27B | - → **323** | - → **1.90** | - → **62.1** | - → 38 of 40 |
 | Qwen3-Coder-Next | 210 → - | 2.24 → - | 43.1 → - | 29 of 29 → - |
@@ -297,6 +297,7 @@ Each number is for **the part named**, not for the whole engine.
 | Exchange and sum in one launch | engine-q4e | 0.1.2 | 3 tokens, one card | 9.10 us | 4.38 us | **2.08** | yes |
 | The two together: writing deep in a text | engine-oss | 0.2.0 | GPT-OSS 20B after 52,000 tokens | 31.3 tok/s | 61.8 tok/s | **1.97** | no: rounding |
 | Prompts read in 16-bit whole numbers | engine-q4e | 0.1.5 | 22,549 tokens | 1,149 tok/s | 1,870 tok/s | **1.63** | no: quality checked |
+| The same behind the server: 24 real requests of an agent | engine-oss | 0.2.0 | GPT-OSS 20B, prompts of 15,801 to 44,908 tokens | 392 s | 253 s | **1.55** | no: rounding |
 | Sums exchanged in 16 bits while reading | engine-oss | 0.1.1 | GPT-OSS 120B, 4,163 tokens, 3 cards | 900 tok/s | 1,365 tok/s | **1.52** | no: rounding |
 | Reading in two halves, new product and attention | engine-dense | 0.2.0 | Qwen3.8-27B, 10,534 tokens, 2 cards | 439 tok/s | 640 tok/s | **1.46** | no: rounding |
 | Shorter expert products in reading | engine-oss | 0.2.0 | GPT-OSS 20B, 52,000 tokens, gate and up | 13.41 s | 10.06 s | **1.33** | no: rounding |
@@ -344,6 +345,9 @@ Qwen3.6-35B-A3B: 98 right of the first 101 questions; the other 169 were not ask
 | GPT-OSS 20B with drafts against without | 6 | 6 of 6, 200 words each | nowhere |
 | GPT-OSS 20B against llama.cpp | - | not compared word by word | - |
 | Qwen3.6-35B-A3B, 0.4.0 against 0.3.0 | 7 | 7 of 7 answers | nowhere |
+| Qwen4-35B-A3B, two cards, 0.5.0 against 0.4.0 | 4 | 4 of 4 answers | nowhere |
+| Qwen3.8-27B, two cards, built from 0.5.0 against the measured build | 6 | 6 of 6, with and without drafts | nowhere |
+| GPT-OSS 20B, one card, built from 0.5.0 against the measured build | 6 | 6 of 6, 200 words each, with and without drafts | nowhere |
 
 ## Memory
 
@@ -357,6 +361,7 @@ GiB used on each card once the model is loaded, other programs of the machine ta
 | Qwen3-Next-80B-A3B | 21.5 + 21.5 | 21.9 + 19.2 |
 | Qwen3.6-35B-A3B, one card | 22.9 | - |
 | Qwen3-Coder-Next | 21.5 + 21.5 | 20.9 + 18.2 |
+| GPT-OSS 20B, one card | 14.6 | - |
 | Mistral 5 Nano 95B-A7B | 23.0 + 20.9 | 18.8 + 20.3 + 14.4 |
 | Qwen3.8-27B, three cards | 19.1 + 13.9 + 13.9 | - |
 | Qwen3.8-27B | 18.9 + 18.9 | - |

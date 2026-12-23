@@ -4,8 +4,9 @@ What comes next, in order. Rule: a change goes in only with its speed measured a
 
 **Done so far:** eleven setups on this project's three engines, from one to three cards. All of them, with their numbers: [ALL_RESULTS](ALL_RESULTS.md).
 
-**First of all:** version 0.5.0 joins changes that were measured one by one. Joined, they build; their answers have to be compared with
-0.4.0's before the release.
+**First of all, to release 0.5.0:** it joins changes that were measured one by one. The joined version gives the same answers as before with
+Qwen4, Qwen3.8-27B and GPT-OSS 20B. **Still to compare: Qwen3.6-35B-A3B, Groot-19B and Qwen3-Next-80B**, about 8 minutes each on two cards. Then GPT-OSS
+120B with version 0.2.0 of its engine.
 
 ## Models to optimize
 

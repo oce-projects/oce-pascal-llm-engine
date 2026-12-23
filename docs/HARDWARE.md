@@ -18,7 +18,7 @@ Memory is what the engine took on each card, other programs taken off. It includ
 | You have | You can run | Writing (tok/s) | Memory (GiB) |
 |---|---|---:|---:|
 | one P40 | Qwen3.6-35B-A3B, 3 and 4 bits | 147.7 | 22.9 |
-| one P40 | GPT-OSS 20B | 94.7 | 13.6 GB in a test with 131,072 positions |
+| one P40 | GPT-OSS 20B | 88.0 | 14.6 |
 | two P40 | Qwen3.6-35B-A3B, 8 bits | 225 | 21.5 + 21.5 |
 | two P40 | Groot-19B-A3B, 8 bits | 196.4 | 13.2 + 13.2 |
 | two P40 | Ornith 1.5 35B, 8 bits | 195.2 | 21.5 + 21.5 |

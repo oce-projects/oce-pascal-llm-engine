@@ -18,7 +18,7 @@ not loaded and has never been tested here. It may come later ([ROADMAP](ROADMAP.
 | **Qwen3-Next-80B-A3B**, 3 and 4 bits | experts | `engine-q4e` | 45.8 | **149.3** | not run |
 | **Qwen3-Coder-Next**, 3 and 4 bits | experts | `engine-q4e` | 43.8 | **143.6** | not run |
 | **GPT-OSS 120B**, MXFP4, three cards | experts | `engine-oss` | 53.0 | **98.9** | not run |
-| **GPT-OSS 20B**, MXFP4, one card | experts | `engine-oss` | 75.4 | **94.7** | not run |
+| **GPT-OSS 20B**, MXFP4, one card | experts | `engine-oss` | 75.4 | **88.0** | not run |
 | **Qwen3.8-27B**, Q8_0, two cards | dense | `engine-dense` | - | **57.4** | not run |
 | Qwen3.8-27B, Q8_0, three cards | dense | `engine-dense` | - | **66.5** | not run |
 | Mistral 5 Nano 95B-A7B, MXFP4 | experts | another one, [below](#mistral-5-nano-the-original-projects-engine) | 33.7 | 76.3 | not run |
@@ -121,7 +121,8 @@ A family of its own: 4 experts a token, no recurrent layers, and attention that 
 - **Shared out**: the 8 groups of attention heads, the units inside every expert, the output words. Each card's share follows its free memory.
 - **131,072 positions beside the 120B** on three cards, because half of the layers keep their last 8,192 positions only.
 - **Drafts**: none in the file. A [DFlash](ENGINES.md#drafts-for-gpt-oss) model makes them, tested on the 20B.
-- The tables were measured with version 0.1.1. Version 0.2.0 is about twice as fast after 52,000 tokens, tested on the 20B.
+- The 20B on one card was measured with version 0.2.0 of the engine, the 120B with 0.1.1. On the 20B, 0.2.0 writes twice as fast after 52,000
+  tokens, and 24 real requests of an agent take 253 s in place of 392.
 
 ### Mistral 5 Nano: the original project's engine
 

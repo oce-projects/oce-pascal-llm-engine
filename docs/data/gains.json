@@ -354,7 +354,7 @@
    "cards": 1,
    "engine": "engine-oss",
    "state": "works, answers not checked with the 270 questions",
-   "divided": "Nothing to divide: the gain is in the kernels, and in the drafts. These rows were measured with version 0.1.1, without drafts. Version 0.2.0 with a DFlash draft model wrote 98 to 126 tokens a second in a test of its own ([all results](ALL_RESULTS.md#drafts)).",
+   "divided": "Nothing to divide: the gain is in the kernels. Version 0.2.0, without drafts. Against 0.1.1, texts of a few hundred tokens go at about the same speed, and 24 real requests of an agent take 253 s in place of 392. With a DFlash draft model it wrote 98 to 126 tokens a second in a test of its own ([all results](ALL_RESULTS.md#drafts)).",
    "before": {
     "python": 75.4,
     "javascript": 75.1,
@@ -365,20 +365,20 @@
     "word_not_back": true
    },
    "after": {
-    "python": 94.7,
-    "javascript": 94.2,
+    "python": 88.0,
+    "javascript": 93.6,
     "italian": 86.4,
     "thinking": 82.3,
-    "edit": 114.5,
-    "read_12k": 1262.7,
+    "edit": 134.3,
+    "read_12k": 1428.8,
     "word_not_back": true,
-    "read_40k": 733.4,
-    "read_90k": 417.8,
+    "read_40k": 788.3,
+    "read_90k": 434.1,
     "real": {
      "requests": 24,
-     "total_s": 392.0,
-     "first_token_s": 1.22,
-     "writing": 39.5,
+     "total_s": 253.0,
+     "first_token_s": 1.07,
+     "writing": 79.6,
      "calls": 7,
      "good_calls": 7
     }
@@ -386,7 +386,7 @@
    "short": "GPT-OSS 20B|1 card",
    "positions": "131,072",
    "run_before": "oss20_1-llama",
-   "run_after": "oss20_1-0.1.1"
+   "run_after": "oss20_1-0.2.0"
   },
   {
    "key": "nano",

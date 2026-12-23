@@ -945,6 +945,56 @@
    }
   },
   {
+   "id": "oss20_1-0.2.0",
+   "key": "oss20_1",
+   "engine": "engine-oss",
+   "version": "0.2.0",
+   "cards": 1,
+   "write": {
+    "python": 88.0,
+    "python_t1": 83.1,
+    "javascript": 93.6,
+    "javascript_t1": 85.0,
+    "italian": 86.4,
+    "italian_t1": 82.8,
+    "thinking": 82.3,
+    "edit": 134.3
+   },
+   "read": {
+    "read_12k": {
+     "prompt": 17162,
+     "tok_s": 1428.8,
+     "first_s": 12.01
+    },
+    "read_40k": {
+     "prompt": 53504,
+     "tok_s": 788.3,
+     "first_s": 67.87
+    },
+    "read_90k": {
+     "prompt": 119218,
+     "tok_s": 434.1,
+     "first_s": 274.62
+    }
+   },
+   "turn_first_s": 2.86,
+   "json_valid": [
+    8,
+    12
+   ],
+   "real": {
+    "requests": 24,
+    "total_s": 253.0,
+    "first_s": 1.07,
+    "write": 79.6,
+    "calls": 7,
+    "good_calls": 7
+   },
+   "memory_mib": [
+    14922
+   ]
+  },
+  {
    "id": "qwen38-0.2.0",
    "key": "qwen38",
    "engine": "engine-dense",
@@ -2071,6 +2121,24 @@
    "model": "Qwen3.6-35B-A3B, 0.4.0 against 0.3.0",
    "texts": 7,
    "same": "7 of 7 answers",
+   "differ": "nowhere"
+  },
+  {
+   "model": "Qwen4-35B-A3B, two cards, 0.5.0 against 0.4.0",
+   "texts": 4,
+   "same": "4 of 4 answers",
+   "differ": "nowhere"
+  },
+  {
+   "model": "Qwen3.8-27B, two cards, built from 0.5.0 against the measured build",
+   "texts": 6,
+   "same": "6 of 6, with and without drafts",
+   "differ": "nowhere"
+  },
+  {
+   "model": "GPT-OSS 20B, one card, built from 0.5.0 against the measured build",
+   "texts": 6,
+   "same": "6 of 6, 200 words each, with and without drafts",
    "differ": "nowhere"
   }
  ]
