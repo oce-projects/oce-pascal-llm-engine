@@ -2511,8 +2511,19 @@ struct Engine {
         constexpr int RPW = T == 5 ? 2 : 1;
         const size_t sm = (size_t) T * (2048 + 256) * 4;
         if (small("smdense") && scale == 1.f && !acc && !gs) {
-            static const int bs = occupancy(k_gq8_s<2048, T>, 256, sm);
-            k_gq8_s<2048, T><<<std::min((m.nrows + 7) / 8, nsm() * bs), 256, sm, s_side ? kc.st2 : kc.st>>>(m.q8, m.q8d, X, ldx, Y, ldy, m.nrows);
+            auto run = [&](auto rw) {
+                constexpr int RW = decltype(rw)::value;
+                static const int bs = occupancy(k_gq8_s<2048, T, RW>, 256, sm);
+                k_gq8_s<2048, T, RW><<<std::min((m.nrows + 8 * RW - 1) / (8 * RW), nsm() * bs), 256, sm, s_side ? kc.st2 : kc.st>>>(m.q8, m.q8d, X, ldx, Y,
+                                                                                                                           ldy, m.nrows);
+            };
+            // two rows a warp from 4 tokens on (bench/mb_warps.cu, 23 Dec: 5 tokens, 6176 rows: 66.9 -> 55.9 us); a matrix of 257 rows: one
+            if constexpr (T >= 4)
+                if (m.nrows % 2 == 0) {
+                    run(std::integral_constant<int, 2>{});
+                    return;
+                }
+            run(std::integral_constant<int, 1>{});
             return;
         }
         if constexpr (T >= 3) {   // Q4E_ON=gq8w (8 Dec, off by default): blocks of 16 warps (the same rows a warp, the same sums)
@@ -2898,9 +2909,10 @@ struct Engine {
                             k_hcA_s<T, 16><<<dim3((di.nrows + 15) / 16, HC), 512, sm, kc.st>>>(kc.w_res, norm, kc.w_sqp, EPS, di.q8, di.q8d, di.nrows, kc.w_lip);
                         else if constexpr (T == 2)
                             k_hcA_s<T, 32><<<dim3(nsm() > 36 ? 9 : 5, HC), 1024, sm, kc.st>>>(kc.w_res, norm, kc.w_sqp, EPS, di.q8, di.q8d, di.nrows, kc.w_lip);
+                        else if (T >= 4 && di.nrows % 2) throw std::runtime_error("q4e: an odd number of rows in a mixer");   // (LR + HC: even)
                         else
-                            k_hcA_s<T, 16><<<dim3(std::min((di.nrows + 15) / 16, nsm() / HC), HC), 512, sm, kc.st>>>(kc.w_res, norm, kc.w_sqp, EPS, di.q8, di.q8d,
-                                                                                                                  di.nrows, kc.w_lip);
+                            k_hcA_s<T, 16, T >= 4 ? 2 : 1><<<dim3(std::min((di.nrows + 15) / 16, nsm() / HC), HC), 512, sm, kc.st>>>(
+                                kc.w_res, norm, kc.w_sqp, EPS, di.q8, di.q8d, di.nrows, kc.w_lip);
                         k_hcB_s<T, 32><<<N / 32, 256, 0, kc.st>>>(kc.w_res, norm, kc.w_sqp, EPS, kc.w_lip, kc.w_li, up.q8, up.q8d, kc.w_mixed);
                     } else if (cb) {
                         static const int bpc = occupancy(k_hcA<RA, T, true>, 256, sm);
@@ -5568,7 +5580,7 @@ class Served : public ServeEngine {
     }
     void draft_policy(float first, float chain, int a) override { min_p = first, chain_p = chain, arm = a; }
     int requests() const override { return en.picks.req; }
-    void read_fast(bool on) override { pf::g_i8_req = on; }
+    void read_bits(int bits) override { pf::g_int_req = bits; }
     Guess guess;               // a sampled reply's way to choose the drafts (q4e_serve.hpp)
     std::vector<float> dqm;    // the last draft()'s guesses for the log: probability, margin, of each
     void draft_guess(Guess g) override { guess = std::move(g), en.mtop = (bool) guess; }

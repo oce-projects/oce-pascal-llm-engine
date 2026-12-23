@@ -25,8 +25,8 @@ template <class T> static T* up(const std::vector<T>& v) { T* p; CK(cudaMalloc(&
 // f and g write n floats at y (zeroed before each): the same bits, and their times
 template <class F, class G> static void same(const char* nm, int t, float* y, size_t n, F f, G g) {
     std::vector<float> a(n), b(n);
-    CK(cudaMemset(y, 0, n * 4)); f(); CK(cudaStreamSynchronize(st)); CK(cudaMemcpy(a.data(), y, n * 4, cudaMemcpyDeviceToHost));
-    CK(cudaMemset(y, 0, n * 4)); g(); CK(cudaStreamSynchronize(st)); CK(cudaMemcpy(b.data(), y, n * 4, cudaMemcpyDeviceToHost));
+    CK(cudaMemset(y, 0, n * 4)); CK(cudaDeviceSynchronize()); f(); CK(cudaStreamSynchronize(st)); CK(cudaMemcpy(a.data(), y, n * 4, cudaMemcpyDeviceToHost));
+    CK(cudaMemset(y, 0, n * 4)); CK(cudaDeviceSynchronize()); g(); CK(cudaStreamSynchronize(st)); CK(cudaMemcpy(b.data(), y, n * 4, cudaMemcpyDeviceToHost));
     size_t d = 0, z = 0; for (size_t i = 0; i < n; ++i) d += std::memcmp(&a[i], &b[i], 4) != 0, z += a[i] != 0.f && std::isfinite(a[i]);
     bad += d || !z;
     std::printf("%-4s T %d %-14s %8zu values (%zu not zero), %zu differ | %6.2f -> %6.2f us alone\n", d || !z ? "BAD" : "ok", t, nm, n, z, d, us(f), us(g));

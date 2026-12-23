@@ -100,8 +100,8 @@ public:
     };
     using Guess = std::function<int(const int* before, int j, std::vector<std::pair<float, int>>& c, Sure& q)>;
     virtual void draft_guess(Guess g) { (void) g; }
-    // the next prompt's read with 8-bit activations (faster, not the same bits) for this request alone
-    virtual void read_fast(bool on) { (void) on; }
+    // this request's prompt read with activations of 8 or 16 bits, or as f32 (0); -1: the server's own way
+    virtual void read_bits(int bits) { (void) bits; }
     // the draft layer (MTP), optional: up to k tokens after `last` (the token the next verify starts with); 0: none
     virtual int draft(int last, int k, int* out) {
         (void) last, (void) k, (void) out;

@@ -1429,11 +1429,12 @@ __global__ void __launch_bounds__(256) k_pf_moe_list(const int* __restrict__ sel
     }
 }
 // part[t][r] = (the 8 experts' rows in choice order) + the shared expert's row: blocks (N / 256, T)
-__global__ void k_pf_moe_sum(const float* __restrict__ ye, const float* __restrict__ ysh, float* __restrict__ part) {
+template <class Y>   // float, or __half (a read in whole numbers)
+__global__ void k_pf_moe_sum(const Y* __restrict__ ye, const float* __restrict__ ysh, float* __restrict__ part) {
     const int t = blockIdx.y, r = blockIdx.x * 256 + threadIdx.x;
     float s = 0.f;
 #pragma unroll
-    for (int k = 0; k < 8; ++k) s += ye[((size_t) t * 8 + k) * N + r];
+    for (int k = 0; k < 8; ++k) s += (float) ye[((size_t) t * 8 + k) * N + r];
     part[(size_t) t * N + r] = s + ysh[(size_t) t * N + r];
 }
 // the shared expert's h = silu(gate) up, f16 (blocks T of 256; a [t][512]: gate | up)

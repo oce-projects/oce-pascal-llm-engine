@@ -10,6 +10,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <deque>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <random>
@@ -1362,10 +1363,22 @@ int serve(ServeEngine& e, const ServeArgs& a, std::istream& in, std::FILE* out) 
             const int total = (int) r.ids.size();
             int read = 0;
             auto last_pp = Clock::now() - std::chrono::hours(1);
-            // Q4E_PF_I8_SEED=N: a request with that seed has its prompt read with 8-bit activations, the others not: a way to test the
-            // quality of that read beside real work
-            static const char* const i8s = std::getenv("Q4E_PF_I8_SEED");
-            e.read_fast(i8s && r.s.seed && *r.s.seed == std::strtoull(i8s, nullptr, 10));
+            // Q4E_PF_SEEDS=SEED:BITS,...: a request with that seed has its prompt read with activations of so many bits (8, 16; 0: f32),
+            // the others the server's own way: a way to compare them beside real work
+            static const auto seeds = [] {
+                std::map<unsigned long long, int> m;
+                const char* p = std::getenv("Q4E_PF_SEEDS");
+                std::stringstream ss(p ? p : "");
+                for (std::string w; std::getline(ss, w, ',');) {
+                    unsigned long long a = 0;
+                    int b = 0;
+                    if (std::sscanf(w.c_str(), "%llu:%d", &a, &b) != 2 || (b != 0 && b != 8 && b != 16)) throw std::runtime_error("Q4E_PF_SEEDS: SEED:BITS,...");
+                    m[a] = b;
+                }
+                return m;
+            }();
+            const auto own = r.s.seed ? seeds.find(*r.s.seed) : seeds.end();
+            e.read_bits(own == seeds.end() ? -1 : own->second);
             const int first = e.prefill(r.ids.data() + kept, total - kept, [&](int done) {
                 read = done;
                 if (done >= total - kept || ms_since(last_pp) >= PP_EVERY_MS) {

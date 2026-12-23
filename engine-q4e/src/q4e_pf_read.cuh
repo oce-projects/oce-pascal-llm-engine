@@ -193,40 +193,68 @@ void run_gemm(const P& p, dim3 g, cudaStream_t st) {
     else k_gemm<P, NT, RG, RL, TL, 0><<<g, NT, 0, st>>>(p);
 #endif
 }
-// Q4E_ON=pfi8: the products with 8-bit activations (q4e_pf8.cuh: sm_61 and later; not the f32 path's bits)
-// Q4E_PF_I8_FILE=PATH: the same while the file is there, looked at when a prompt's read starts: both ways compared on a running server
-inline bool g_i8_file = false, g_i8_req = false;   // g_i8_req: this request alone (ServeEngine::read_fast)
-inline void pf_i8_look() {
-    static const char* const p = std::getenv("Q4E_PF_I8_FILE");
+// The products' activations: f32 (0), or whole numbers of 16 or 8 bits (q4e_pf8.cuh: sm_61 and later; not the f32 path's bits).
+// Q4E_PF_INT=16 / 8: every read; Q4E_ON=pfi16 / pfi8: the same for a bench's set. Q4E_PF_INT_FILE=PATH: what the file says (0, 8 or 16) while it is there, looked at
+// when a prompt's read starts: both ways compared on a running server. g_int_req: this request alone (ServeEngine::read_bits)
+inline int g_int_file = -1;
+inline int g_int_req = -1;
+inline void pf_int_look() {
+    static const char* const p = std::getenv("Q4E_PF_INT_FILE");
     if (!p) return;
     FILE* f = std::fopen(p, "r");
-    g_i8_file = f != nullptr;
-    if (f) std::fclose(f);
+    g_int_file = -1;
+    int v = -1;
+    if (f) {
+        if (std::fscanf(f, "%d", &v) == 1 && (v == 0 || v == 8 || v == 16)) g_int_file = v;
+        std::fclose(f);
+    }
 }
-inline bool pf_i8() {
+inline int pf_int() {
 #if defined(Q4E_TITAN) && !Q4E_F32
-    return g_i8_file || g_i8_req || Engine::on("pfi8");
+    static const int def = [] {
+        const char* e = std::getenv("Q4E_PF_INT");
+        const int v = e ? std::atoi(e) : 0;
+        if (v != 0 && v != 8 && v != 16) throw std::runtime_error("q4e-pf: Q4E_PF_INT is 0, 8 or 16");
+        return v;
+    }();
+    if (g_int_req >= 0) return g_int_req;
+    if (g_int_file >= 0) return g_int_file;
+    if (Engine::on("pfi8")) return 8;
+    return Engine::on("pfi16") ? 16 : def;
 #else
-    return false;
+    return 0;
 #endif
 }
-#if !defined(Q4E_TITAN) || Q4E_F32
-struct X8 {
-    int8_t* q = nullptr;
+struct XBuf {   // room for whole numbers of either size, and their scales
+    void* q = nullptr;
     float* d = nullptr;
 };
+#if defined(Q4E_TITAN) && !Q4E_F32
+template <class I>
+XI<I> xi(const XBuf& b) {
+    return {(I*) b.q, b.d};
+}
+template <class F>
+void int_dispatch(F&& f) {   // f(a zero of the read's type)
+    if (pf_int() == 16) f((int16_t) 0);
+    else f((int8_t) 0);
+}
 #endif
-inline int mbt() { return pf_i8() ? 64 : g_mbt; }   // the experts' tiles: slots
+inline int mbt() { return pf_int() ? 64 : g_mbt; }   // the experts' tiles: slots
 // Y (+)= g scale W . X for Q8_0 rows 0..M-1 of m (rows ldw = m.ncols long), splits of K columns
-// x8 (with pf_i8): where X's rows go in 8 bits, or (X nullptr) where they are already
+// x8 (with pf_int): where X's rows go as whole numbers, or (X nullptr) where they are already
 inline void dense8(const Mat& m, int M, int K, int splits, const __half* X, int ldx, int T, float* Y, int ldy, size_t ysplit, float scale, int acc,
-                   const float* gs, int gstride, cudaStream_t st, int cfg = -1, int col0 = 0, X8 x8 = {}) {   // col0: K columns from there on
+                   const float* gs, int gstride, cudaStream_t st, int cfg = -1, int col0 = 0, XBuf x8 = {}) {   // col0: K columns from there on
     if (!m.q8) throw std::runtime_error("q4e-pf: a dense product needs Q8_0");
 #if defined(Q4E_TITAN) && !Q4E_F32
-    if (x8.q && pf_i8()) {
-        if (X) k_pf_x8<<<dim3(K * splits / 256, T), 256, 0, st>>>(X, ldx, K * splits, x8.q, x8.d);
-        const Dense8I p{m.q8 + col0, m.q8d + col0 / 32, M, K, m.ncols, splits, x8, T, Y, ldy, ysplit, scale, acc, gs, gstride};
-        k_gemm8<Dense8I, 128, 16, 4, 8, 3><<<dim3(cdiv(M, 64), cdiv(T, 64), splits), 128, 0, st>>>(p);
+    if (x8.q && pf_int()) {
+        int_dispatch([&](auto z) {
+            using I = decltype(z);
+            const XI<I> x = xi<I>(x8);
+            if (X) k_pf_xi<I><<<dim3(K * splits / 256, T), 256, 0, st>>>(X, ldx, K * splits, x.q, x.d);
+            const Dense8I<I> p{m.q8 + col0, m.q8d + col0 / 32, M, K, m.ncols, splits, x, T, Y, ldy, ysplit, scale, acc, gs, gstride};
+            run_int(p, dim3(cdiv(M, 64), cdiv(T, 64), splits), st);
+        });
         return;
     }
 #endif
@@ -296,8 +324,9 @@ struct Bufs {
     int* hi = nullptr;   // their page-locked staging: two sets of 8 (Reader's chunks alternate)
     float *emb, *pemb, *res, *sqp, *rs, *lip, *li, *mixed, *part, *recv, *full;
     __half *xn, *lo, *mixed_h;
-    X8 x8;   // a product's activations in 8 bits (pf_i8): scratch of the main stream, one a card
-    X8 xn8(int T) const { return {(int8_t*) xn, (float*) ((char*) xn + (size_t) T * D)}; }   // xn's in xn's own place
+    XBuf x8;   // a product's activations in whole numbers (pf_int): scratch of the main stream, one a card
+    float *xd = nullptr, *hd = nullptr;   // the scales of a mixer's input and of h
+    XBuf xn8() const { return {xn, xd}; }   // xn's whole numbers in xn's own place
     float *qkvz, *cy, *go_raw;
     float2* gb;
     __half* go;
@@ -315,6 +344,7 @@ struct Bufs {
     __half* mx = nullptr;
     float *mrs = nullptr, *mlip = nullptr, *mqkv = nullptr, *mik = nullptr;   // the MTP phase's own rs, lip, qkv, ik, xn, lo
     __half *mxn = nullptr, *mlo = nullptr;
+    float* mxd = nullptr;
     void alloc(int tm, cudaStream_t s, bool mtp) { alloc_card(this, 1, tm, s, mtp); }
     // a card's nh halves of up to tm tokens, all on its main stream s
     static void alloc_card(Bufs* b, int nh, int tm, cudaStream_t s, bool mtp) {
@@ -356,9 +386,9 @@ struct Bufs {
         const size_t T = tm;
         const int scs = b[0].scs;
         const int qb = (int) std::min<size_t>(T, std::max<size_t>(64, ((size_t) 72 << 20) / ((size_t) scs * 4) / 64 * 64));
-        X8 x8;
+        XBuf x8;
 #if defined(Q4E_TITAN) && !Q4E_F32
-        x8.q = cv.get<int8_t>(T * 2 * N), x8.d = cv.get<float>(T * 2 * N / 32);
+        x8.q = cv.get<int16_t>(T * 2 * N), x8.d = cv.get<float>(T * 2 * N / 32);
 #endif
         for (int h = 0; h < nh; ++h) {   // what lives across a layer's phases
             Bufs& x = b[h];
@@ -394,10 +424,11 @@ struct Bufs {
 #else
             x.ysh = c.get<float>(T * N); x.sel = c.get<int>(T * 8); x.list = c.get<int>(T * 8); x.tiles = c.get<int4>(T * 8 / 16 + NEXP);
 #endif
-            x.h = c.get<__half>(T * 8 * FFH); x.shh = c.get<__half>(T * FFH);
+            x.h = c.get<__half>(T * 8 * FFH); x.hd = c.get<float>(T * 8 * (FFH / 32)); x.shh = c.get<__half>(T * FFH);
         };
         auto phase_x = [&](Carve& c, Bufs& x) {
             x.xn = c.get<__half>(T * D); x.rs = c.get<float>(T * HC); x.lip = c.get<float>(4 * T * LR); x.lo = c.get<__half>(T * LR);
+            x.xd = c.get<float>(T * (D / 32));
         };
         auto phase_p = [&](Carve& c, Bufs& x) {   // (PLE ends before its half's mixer starts)
             x.pk = c.get<float>((size_t) PS * D); x.pkn = c.get<float>((size_t) PS * D); x.pqn = c.get<float>((size_t) PS * D);
@@ -407,7 +438,7 @@ struct Bufs {
             if (!mtp) return;
             x.memb = c.get<float>(T * N); x.mres = c.get<float>(T * D); x.msqp = c.get<float>(T * 32); x.mx = c.get<__half>(T * HC * 2 * N);
             x.mxn = c.get<__half>(T * D); x.mrs = c.get<float>(T * HC); x.mlip = c.get<float>(4 * T * LR); x.mlo = c.get<__half>(T * LR);
-            x.mqkv = c.get<float>(T * 4608); x.mik = c.get<float>(T * IDX_D);
+            x.mqkv = c.get<float>(T * 4608); x.mik = c.get<float>(T * IDX_D); x.mxd = c.get<float>(T * (D / 32));
         };
         Bufs d = b[0];   // the sizes first (no base), then the carving
         Carve g, a, sc, m, x, pl, t;
@@ -450,19 +481,27 @@ struct Chunk {
     // a hyper-connection mixer: res -> xn (f16), li (lo rows f16 + inject f32), mixed (f32 and f16)
     // (xn_done: take made xn and rs already, k_pf_cxn)
     static void hc(Bufs& b, const float* norm, const Mat& di, const Mat& up, int T, bool xn_done = false) {
-        const bool i8 = pf_i8();
+        const bool in = pf_int() != 0;
 #if defined(Q4E_TITAN) && !Q4E_F32
-        if (!xn_done && i8) k_pf_xn8<<<dim3(D / 256, T), 256, 0, b.st>>>(b.res, norm, b.sqp, b.xn8(T).q, b.xn8(T).d, b.rs, EPS);
+        if (!xn_done && in)
+            int_dispatch([&](auto z) {
+                const auto x = xi<decltype(z)>(b.xn8());
+                k_pf_xni<<<dim3(D / 256, T), 256, 0, b.st>>>(b.res, norm, b.sqp, x.q, x.d, b.rs, EPS);
+            });
 #endif
-        if (!xn_done && !i8) k_pf_xn<<<dim3(D / 256, T), 256, 0, b.st>>>(b.res, norm, b.sqp, b.xn, b.rs, EPS);
-        dense8(di, LR, N, HC, i8 ? nullptr : b.xn, D, T, b.lip, LR, (size_t) T * LR, 1.f / HC, 0, nullptr, 0, b.st, 2, 0, b.xn8(T));
+        if (!xn_done && !in) k_pf_xn<<<dim3(D / 256, T), 256, 0, b.st>>>(b.res, norm, b.sqp, b.xn, b.rs, EPS);
+        dense8(di, LR, N, HC, in ? nullptr : b.xn, D, T, b.lip, LR, (size_t) T * LR, 1.f / HC, 0, nullptr, 0, b.st, 2, 0, b.xn8());
         k_pf_inject<<<cdiv(T, 2), 256, 0, b.st>>>(di.q8, di.q8d, b.res, norm, b.rs, b.li, T);
         k_pf_lo<<<T, LR, 0, b.st>>>(b.lip, (size_t) T * LR, b.li, b.lo);
 #if defined(Q4E_TITAN) && !Q4E_F32
-        if (i8) {
-            k_pf_x8<<<dim3(LR / 256, T), 256, 0, b.st>>>(b.lo, LR, LR, b.x8.q, b.x8.d);
-            const HcUpI pi{up.q8, up.q8d, b.x8, T, LR, b.res, b.rs, norm, b.mixed, b.mixed_h};
-            k_gemm8<HcUpI, 128, 16, 4, 8, 3><<<dim3(D / 64, cdiv(T, 64)), 128, 0, b.st>>>(pi);
+        if (in) {
+            int_dispatch([&](auto z) {
+                using I = decltype(z);
+                const XI<I> x = xi<I>(b.x8);
+                k_pf_xi<I><<<dim3(LR / 256, T), 256, 0, b.st>>>(b.lo, LR, LR, x.q, x.d);
+                const HcUpI<I> pi{up.q8, up.q8d, x, T, LR, b.res, b.rs, norm, b.mixed, b.mixed_h};
+                run_int(pi, dim3(D / 64, cdiv(T, 64)), b.st);
+            });
             return;
         }
 #endif
@@ -684,11 +723,15 @@ struct Chunk {
         const MoeTiles mt{b.list, b.tiles, b.ntiles, tskip()};
         const int maxt = 8 * T / mbt() + NEXP;
 #if defined(Q4E_TITAN) && !Q4E_F32
-        if (pf_i8()) {   // (b.x8 holds the mixed rows after this: shared_gu)
-            if (L.gu_type != T_Q8_X || L.d_type != T_Q8_X) throw std::runtime_error("q4e-pf: Q4E_ON=pfi8 needs Q8_0 experts");
-            k_pf_x8<<<dim3(N / 256, T), 256, 0, b.st>>>(b.mixed_h, N, N, b.x8.q, b.x8.d);
-            const MoeGUI p{L.gate_e, L.up_e, L.gu_rb, L.gu_eb, mt, b.x8, N, b.h, g_hscale};
-            k_gemm8<MoeGUI, 128, 16, 4, 8, 3><<<dim3(maxt, FFH / 32), 128, 0, b.st>>>(p);
+        if (pf_int()) {
+            if (L.gu_type != T_Q8_X || L.d_type != T_Q8_X) throw std::runtime_error("q4e-pf: a read in whole numbers needs Q8_0 experts");
+            int_dispatch([&](auto z) {
+                using I = decltype(z);
+                const XI<I> x = xi<I>(b.x8);
+                k_pf_xi<I><<<dim3(N / 256, T), 256, 0, b.st>>>(b.mixed_h, N, N, x.q, x.d);
+                const MoeGUI<I> p{L.gate_e, L.up_e, L.gu_rb, L.gu_eb, mt, x, N, xi<I>({b.h, b.hd}), g_hscale};
+                run_int(p, dim3(maxt, FFH / 32), b.st);
+            });
             return;
         }
 #endif
@@ -717,10 +760,12 @@ struct Chunk {
         const MoeTiles mt{b.list, b.tiles, b.ntiles, tskip()};
         const int maxt = 8 * T / mbt() + NEXP;
 #if defined(Q4E_TITAN) && !Q4E_F32
-        if (pf_i8()) {
-            k_pf_x8<<<dim3(FFH / 256, 8 * T), 256, 0, b.st>>>(b.h, FFH, FFH, b.x8.q, b.x8.d);
-            const MoeDownI p{L.down_e, L.d_rb, L.d_eb, mt, b.x8, b.wsel, b.ye, 1.f / g_hscale, FFH};
-            k_gemm8<MoeDownI, 128, 16, 4, 8, 3><<<dim3(maxt, N / 64), 128, 0, b.st>>>(p);
+        if (pf_int()) {
+            int_dispatch([&](auto z) {
+                using I = decltype(z);
+                const MoeDownI<I> p{L.down_e, L.d_rb, L.d_eb, mt, xi<I>({b.h, b.hd}), b.wsel, (__half*) b.ye, 1.f / g_hscale, FFH};
+                run_int(p, dim3(maxt, N / 64), b.st);
+            });
             return;
         }
 #endif
@@ -750,16 +795,21 @@ struct Chunk {
         down(b, L, T);
     }
     static void shared(Bufs& b, const Layer& L, int T) {
-        dense8(L.sh_gu, 2 * FFH, N, 1, b.mixed_h, N, T, b.shgu, 2 * FFH, 0, 1.f, 0, nullptr, 0, b.st, -1, 0, b.x8);
+        dense8(L.sh_gu, 2 * FFH, N, 1, pf_int() ? nullptr : b.mixed_h, N, T, b.shgu,   // (gu left the mixed rows in x8)
+               2 * FFH, 0, 1.f, 0, nullptr, 0, b.st, -1, 0, b.x8);
         k_pf_swiglu<<<T, FFH, 0, b.st>>>(b.shgu, b.shh);
         dense8(L.sh_down, N, FFH, 1, b.shh, FFH, T, b.ysh, N, 0, 1.f, 0, b.rlog + NEXP, NEXP + 1, b.st, -1, 0, b.x8);
+    }
+    static void sum(Bufs& b, int T) {   // the 8 experts and the shared one: the MoE's partial sum
+        if (pf_int()) k_pf_moe_sum<<<dim3(N / 256, T), 256, 0, b.st>>>((const __half*) b.ye, b.ysh, b.part);
+        else k_pf_moe_sum<<<dim3(N / 256, T), 256, 0, b.st>>>(b.ye, b.ysh, b.part);
     }
     static void moe(Bufs& b, const Layer& L, int T) {
         route(b, L, T);
         group(b, T);
         experts(b, L, T);
         shared(b, L, T);
-        k_pf_moe_sum<<<dim3(N / 256, T), 256, 0, b.st>>>(b.ye, b.ysh, b.part);
+        sum(b, T);
     }
     // the MTP layer's cache at positions pos0 + 1 .. pos0 + T from the pairs (memb[t]: the token at pos0 + 1 + t, res[t]: the
     // main model's last residual at pos0 + t): its input projection, its attention mixer, wqkv's k and v rows (this card's KV
@@ -783,7 +833,7 @@ struct Chunk {
         k_w_part<<<dim3(D / 256, T), 256, 0, b.st>>>(b.mres, b.msqp, b.dT);
         Bufs m = b;   // (its own scratch beside its residual: the pool's mixer and attention parts lie under it)
         m.res = b.mres, m.sqp = b.msqp;
-        m.xn = b.mxn, m.rs = b.mrs, m.lip = b.mlip, m.lo = b.mlo, m.qkv = b.mqkv, m.ik = b.mik;
+        m.xn = b.mxn, m.xd = b.mxd, m.rs = b.mrs, m.lip = b.mlip, m.lo = b.mlo, m.qkv = b.mqkv, m.ik = b.mik;
         hc(m, L.hca_norm, L.hca_di, L.hca_up, T);
         Mat kv = L.wqkv;   // rows 4096..4607: k | v
         kv.q8 += (size_t) 4096 * N;
@@ -909,9 +959,9 @@ struct Reader {
         for (auto& m : marks) CK(cudaEventDestroy(m.second));
         marks.clear();
     }
-    // the f16 of a half's partial sums, [0] this card's, [1] the other's (8-bit reads; Q4E_OFF=pfh: f32 as without them)
+    // the f16 of a half's partial sums, [0] this card's, [1] the other's (reads in whole numbers; Q4E_OFF=pfh: f32 as without them)
     __half* tx[2][2][2] = {};
-    static bool halves() { return pf_i8() && !Engine::off("pfh"); }
+    static bool halves() { return pf_int() && !Engine::off("pfh"); }
     void send_h(int h, int T, bool own) {   // send / send_own (own: each card its own rows)
         for (int c = 0; c < 2; ++c) {
             CK(cudaSetDevice(en.k[c].dev));
@@ -962,8 +1012,11 @@ struct Reader {
             CK(cudaStreamWaitEvent(en.k[c].st, X[1 - c][h], 0));
             Bufs& bb = b[c][h];
 #if defined(Q4E_TITAN) && !Q4E_F32
-            if (mixer && cxn_on() && pf_i8())
-                k_pf_cxn8<<<dim3(HC, T), 256, 0, en.k[c].st>>>(bb.res, bb.full, bb.li, bb.sqp, en.k[c].L[il].*mixer, bb.xn8(T).q, bb.xn8(T).d, bb.rs, EPS);
+            if (mixer && cxn_on() && pf_int())
+                int_dispatch([&](auto z) {
+                    const auto x = xi<decltype(z)>(bb.xn8());
+                    k_pf_cxni<<<dim3(HC, T), 256, 0, en.k[c].st>>>(bb.res, bb.full, bb.li, bb.sqp, en.k[c].L[il].*mixer, x.q, x.d, bb.rs, EPS);
+                });
             else
 #endif
             if (mixer && cxn_on())
@@ -1028,7 +1081,7 @@ struct Reader {
     static Bufs rows(const Bufs& b, int r0) {
         Bufs v = b;
         v.res += (size_t) r0 * D, v.sqp += (size_t) r0 * 32, v.rs += (size_t) r0 * HC, v.li += (size_t) r0 * (LR + HC);
-        v.xn += (size_t) r0 * D, v.lo += (size_t) r0 * LR, v.mixed += (size_t) r0 * N, v.mixed_h += (size_t) r0 * N;
+        v.xn += (size_t) r0 * D, v.xd += (size_t) r0 * (D / 32), v.lo += (size_t) r0 * LR, v.mixed += (size_t) r0 * N, v.mixed_h += (size_t) r0 * N;
         v.full += (size_t) r0 * N;
         return v;
     }
@@ -1059,8 +1112,11 @@ struct Reader {
             const Bufs v = rows(b[c][h], own0(c, T));
             const int n = ownn(c, T);
 #if defined(Q4E_TITAN) && !Q4E_F32
-            if (mixer && cxn_on() && pf_i8())
-                k_pf_cxn8<<<dim3(HC, n), 256, 0, en.k[c].st>>>(v.res, v.full, v.li, v.sqp, en.k[c].L[il].*mixer, v.xn8(n).q, v.xn8(n).d, v.rs, EPS);
+            if (mixer && cxn_on() && pf_int())
+                int_dispatch([&](auto z) {
+                    const auto x = xi<decltype(z)>(v.xn8());
+                    k_pf_cxni<<<dim3(HC, n), 256, 0, en.k[c].st>>>(v.res, v.full, v.li, v.sqp, en.k[c].L[il].*mixer, x.q, x.d, v.rs, EPS);
+                });
             else
 #endif
             if (mixer && cxn_on())
@@ -1339,7 +1395,7 @@ struct Reader {
                         Chunk::experts(bb, L, hlen[h]);
                         if (c == 0) mark("experts");
                         Chunk::shared(bb, L, hlen[h]);
-                        k_pf_moe_sum<<<dim3(N / 256, hlen[h]), 256, 0, bb.st>>>(bb.ye, bb.ysh, bb.part);
+                        Chunk::sum(bb, hlen[h]);
                         if (c == 0) mark("shared + sum");
                     }
                     send_own(h, hlen[h]);
@@ -1365,7 +1421,7 @@ struct Reader {
                     Chunk::experts(bb, L, hlen[h]);
                     if (c == 0) mark("experts");
                     Chunk::shared(bb, L, hlen[h]);
-                    k_pf_moe_sum<<<dim3(N / 256, hlen[h]), 256, 0, bb.st>>>(bb.ye, bb.ysh, bb.part);
+                    Chunk::sum(bb, hlen[h]);
                     if (c == 0) mark("shared + sum");
                 }
                 send(h, hlen[h]);
@@ -1407,7 +1463,7 @@ struct Reader {
         // host. The staged ones are faster a token (6 Dec: at 36k 75.2 against 86.2 us), but every chunk brings the whole conversation
         // over the bus, ~2 us a position before it: a short read after a long start is faster over the card's rows (23 Dec: 114 tokens
         // after 40k took 309 ms). Q4E_PF_KID=1 always, 0 never; without it a read shorter than an eighth of what is before it
-        pf_i8_look();
+        pf_int_look();
         static const int kid_on = [] { const char* e = std::getenv("Q4E_PF_KID"); return e ? std::atoi(e) : -1; }();
         kid = en.kv_ident() && (kid_on == 1 || (kid_on < 0 && n < pos0 / 8));
         struct Timed {   // Q4E_PF_TIMING=1: card 0's pieces of this read on stderr (a sync a chunk: a little slower)

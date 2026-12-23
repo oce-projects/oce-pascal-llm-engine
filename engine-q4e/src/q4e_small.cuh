@@ -173,41 +173,51 @@ __global__ void __launch_bounds__(CPB * 8) k_hcB_s(const float* __restrict__ res
     for (int t = 0; t < TT; ++t) mixed[t * N + i] = m[t] * (1.f / HC);
 }
 
-// a row's 512-column chunks in a loop, for k_gq8_s and k_hcA_s: x staged with 4 pad floats after every 32, a[t] the row's sums
-template <int NC, int TT>
-__device__ __forceinline__ void rows_dot(const int8_t* qr, const __half* dr, const float* xs, int lane, float* a) {
-    constexpr int KP = NC * 576;
-    int4 nx = __ldg((const int4*) (qr + 16 * lane));   // one chunk ahead (all of the row's in flight: slower, bench/mb_tune.cu)
-    float nsc = __half2float(dr[lane >> 1]);
+// RW rows' 512-column chunks in a loop, for k_gq8_s and k_hcA_s: x staged with 4 pad floats after every 32, a[i][t] row i's sums. An input is
+// read from shared memory once for the RW rows: with 5 tokens those reads are what a product waits for (bench/mb_warps.cu)
+template <int NC, int TT, int RW, int KK = NC * 512>
+__device__ __forceinline__ void rows_dot(const int8_t* qr, const __half* dr, const float* xs, int lane, float (&a)[RW][TT]) {
+    constexpr int KP = NC * 576;   // KK: a row's length in memory
+    int4 nx[RW];
+    float ns[RW];
 #pragma unroll
-    for (int t = 0; t < TT; ++t) a[t] = 0.f;
+    for (int i = 0; i < RW; ++i) {
+        nx[i] = __ldg((const int4*) (qr + i * KK + 16 * lane)), ns[i] = __half2float(dr[i * (KK >> 5) + (lane >> 1)]);
+#pragma unroll
+        for (int t = 0; t < TT; ++t) a[i][t] = 0.f;
+    }
 #pragma unroll 1
     for (int j = 0; j < NC; ++j) {
-        float wf[16];
-        s8x16(nx, wf);
-        const float sc = nsc;
-        if (j < NC - 1) {
-            nx = __ldg((const int4*) (qr + 512 * (j + 1) + 16 * lane));
-            nsc = __half2float(dr[16 * (j + 1) + (lane >> 1)]);
+        float wf[RW][16], sc[RW];
+#pragma unroll
+        for (int i = 0; i < RW; ++i) {
+            s8x16(nx[i], wf[i]), sc[i] = ns[i];
+            if (j < NC - 1) nx[i] = __ldg((const int4*) (qr + i * KK + 512 * (j + 1) + 16 * lane)), ns[i] = __half2float(dr[i * (KK >> 5) + 16 * (j + 1) + (lane >> 1)]);
         }
         const float* xb = xs + 576 * j + 16 * lane + 4 * (lane >> 1);
 #pragma unroll
         for (int t = 0; t < TT; ++t) {
-            float s = 0.f;
+            float s[RW];
+#pragma unroll
+            for (int i = 0; i < RW; ++i) s[i] = 0.f;
 #pragma unroll
             for (int v = 0; v < 16; v += 4) {
                 const float4 x = *(const float4*) (xb + t * KP + v);
-                s += wf[v] * x.x;
-                s += wf[v + 1] * x.y;
-                s += wf[v + 2] * x.z;
-                s += wf[v + 3] * x.w;
+#pragma unroll
+                for (int i = 0; i < RW; ++i) {
+                    s[i] += wf[i][v] * x.x;
+                    s[i] += wf[i][v + 1] * x.y;
+                    s[i] += wf[i][v + 2] * x.z;
+                    s[i] += wf[i][v + 3] * x.w;
+                }
             }
-            a[t] += sc * s;
+#pragma unroll
+            for (int i = 0; i < RW; ++i) a[i][t] += sc[i] * s[i];
         }
     }
 }
-// k_gq8 without the options no window product of TT tokens uses (one row a warp, no gate, y written)
-template <int KK, int TT>
+// k_gq8 without the options no window product of TT tokens uses (no gate, y written): RW rows a warp
+template <int KK, int TT, int RW = 1>
 __global__ void __launch_bounds__(256) k_gq8_s(const int8_t* __restrict__ q, const __half* __restrict__ d, const float* __restrict__ X, int ldx,
                                                float* __restrict__ Y, int ldy, int M) {
     constexpr int KP = KK + KK / 8;
@@ -220,18 +230,20 @@ __global__ void __launch_bounds__(256) k_gq8_s(const int8_t* __restrict__ q, con
     __syncthreads();
     const int lane = threadIdx.x & 31;
 #pragma unroll 1
-    for (int r = blockIdx.x * 8 + (threadIdx.x >> 5); r < M; r += gridDim.x * 8) {
-        float a[TT];
-        rows_dot<KK / 512, TT>(q + (size_t) r * KK, d + (size_t) r * (KK >> 5), xs, lane, a);
+    for (int r = (blockIdx.x * 8 + (threadIdx.x >> 5)) * RW; r < M; r += gridDim.x * 8 * RW) {   // (M: a multiple of RW)
+        float a[RW][TT];
+        rows_dot<KK / 512, TT, RW>(q + (size_t) r * KK, d + (size_t) r * (KK >> 5), xs, lane, a);
 #pragma unroll
-        for (int t = 0; t < TT; ++t) {
-            const float s = warp_sum(a[t]);
-            if (lane == 0) Y[(size_t) t * ldy + r] = 0.f + 1.f * s;
-        }
+        for (int i = 0; i < RW; ++i)
+#pragma unroll
+            for (int t = 0; t < TT; ++t) {
+                const float s = warp_sum(a[i][t]);
+                if (lane == 0) Y[(size_t) t * ldy + r + i] = 0.f + 1.f * s;
+            }
     }
 }
-// k_hcA<1, TT, false, WPB>
-template <int TT, int WPB>
+// k_hcA<1, TT, false, WPB>, RW rows a warp
+template <int TT, int WPB, int RW = 1>
 __global__ void __launch_bounds__(WPB * 32) k_hcA_s(const float* __restrict__ res, const float* __restrict__ w, const float* __restrict__ sqp, float eps,
                                                     const int8_t* __restrict__ q, const __half* __restrict__ d, int M, float* __restrict__ lip) {
     constexpr int KP = N + N / 8, NT = WPB * 32, NE = TT * N / 4;
@@ -254,17 +266,18 @@ __global__ void __launch_bounds__(WPB * 32) k_hcA_s(const float* __restrict__ re
     __syncthreads();
     const int lane = threadIdx.x & 31;
 #pragma unroll 1
-    for (int r = blockIdx.x * WPB + (threadIdx.x >> 5); r < M; r += gridDim.x * WPB) {
-        float a[TT];
-        rows_dot<N / 512, TT>(q + (size_t) s * N + (size_t) r * D, d + (size_t) s * (N >> 5) + (size_t) r * (D >> 5), xs, lane, a);
+    for (int r = (blockIdx.x * WPB + (threadIdx.x >> 5)) * RW; r < M; r += gridDim.x * WPB * RW) {
+        float a[RW][TT];
+        rows_dot<N / 512, TT, RW, D>(q + (size_t) s * N + (size_t) r * D, d + (size_t) s * (N >> 5) + (size_t) r * (D >> 5), xs, lane, a);
 #pragma unroll
-        for (int t = 0; t < TT; ++t) {
-            const float v = warp_sum(a[t]);
-            if (lane == 0) lip[((size_t) s * TMAX + t) * (LR + HC) + r] = 0.f + 1.f * (1.f / HC) * v;
-        }
+        for (int i = 0; i < RW; ++i)
+#pragma unroll
+            for (int t = 0; t < TT; ++t) {
+                const float v = warp_sum(a[i][t]);
+                if (lane == 0) lip[((size_t) s * TMAX + t) * (LR + HC) + r + i] = 0.f + 1.f * (1.f / HC) * v;
+            }
     }
 }
-
 // k_router<TT, 8, B16>: the row's chunks and the picks' eighths in loops
 template <int TT, bool B16 = false>
 __global__ void __launch_bounds__(256) k_router_s(const float* __restrict__ W, const float* __restrict__ X, int ldx, float* Y, int ldy, int M, unsigned* cnt,

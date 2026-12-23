@@ -137,8 +137,9 @@ template <int KK, int T> static void dense(Card& k, size_t& at, int rows, const 
     const size_t sm = (size_t) T * (KK + KK / 8) * 4;
     int b = 1; CK(cudaOccupancyMaxActiveBlocksPerMultiprocessor(&b, k_gq8<RPW, KK, T>, 256, sm));
     if (g_small & S_DENSE) {
-        CK(cudaOccupancyMaxActiveBlocksPerMultiprocessor(&b, k_gq8_s<KK, T>, 256, sm));
-        k_gq8_s<KK, T><<<std::min((rows + 7) / 8, k.nsm * std::max(b, 1)), 256, sm, k.st>>>(k.q + at, k.d + at / 32, X, ldx, Y, ldy, rows);
+        constexpr int RW = T >= 4 ? 2 : 1;   // rows a warp, as the engine
+        CK(cudaOccupancyMaxActiveBlocksPerMultiprocessor(&b, k_gq8_s<KK, T, RW>, 256, sm));
+        k_gq8_s<KK, T, RW><<<std::min((rows + 8 * RW - 1) / (8 * RW), k.nsm * std::max(b, 1)), 256, sm, k.st>>>(k.q + at, k.d + at / 32, X, ldx, Y, ldy, rows);
     } else
     k_gq8<RPW, KK, T><<<std::min((rows + 8 * RPW - 1) / (8 * RPW), k.nsm * std::max(b, 1)), 256, sm, k.st>>>(k.q + at, k.d + at / 32, X, ldx, Y, ldy, rows, 1.f, 0, nullptr, 0);
     at += (size_t) rows * KK;
@@ -149,7 +150,7 @@ template <int T> static void mixer(Card& k, size_t& at) {
         if (g_small & S_GRID) {   // the grids for 30 SMs (bench/mb_tune.cu)
             if constexpr (T == 1) k_hcA_s<T, 16><<<dim3(17, HC), 512, sm, k.st>>>(k.res, k.one, k.sqp, EPSN, k.q + at, k.d + at / 32, M, k.lip);
             else if constexpr (T == 2) k_hcA_s<T, 32><<<dim3(5, HC), 1024, sm, k.st>>>(k.res, k.one, k.sqp, EPSN, k.q + at, k.d + at / 32, M, k.lip);
-            else k_hcA_s<T, 16><<<dim3(7, HC), 512, sm, k.st>>>(k.res, k.one, k.sqp, EPSN, k.q + at, k.d + at / 32, M, k.lip);
+            else k_hcA_s<T, 16, T >= 4 ? 2 : 1><<<dim3(7, HC), 512, sm, k.st>>>(k.res, k.one, k.sqp, EPSN, k.q + at, k.d + at / 32, M, k.lip);
         } else if constexpr (T == 1) k_hcA_s<T, 8><<<dim3((M + 7) / 8, HC), 256, sm, k.st>>>(k.res, k.one, k.sqp, EPSN, k.q + at, k.d + at / 32, M, k.lip);
         else k_hcA_s<T, 32><<<dim3(14, HC), 1024, sm, k.st>>>(k.res, k.one, k.sqp, EPSN, k.q + at, k.d + at / 32, M, k.lip);
     } else if constexpr (T == 1) k_hcA<1, T, false, 8><<<dim3((M + 7) / 8, HC), 256, sm, k.st>>>(k.res, k.one, k.sqp, EPSN, k.q + at, k.d + at / 32, M, k.lip);
@@ -220,7 +221,7 @@ template <int T> static void window(Card& k, int what) {
     if (what & HEADP) { size_t h0 = 0; dense<2048, T>(k, h0, k.headrows, k.mixed, N, k.logits, k.headrows); k_w_argmax<<<T, 1024, 0, k.st>>>(k.logits, k.headrows, k.headrows, 0, k.am, k.pT); }
     if (at > QPOOL) { std::fprintf(stderr, "dense pool too small: %zu\n", at); std::exit(1); }
 }
-template <int KK, int T> static void allow() { if constexpr (T <= 3) CK(cudaFuncSetAttribute(k_router_sh<T, 8>, cudaFuncAttributeMaxDynamicSharedMemorySize, T * 2304 * 4)); CK(cudaFuncSetAttribute(k_gq8_s<KK, T>, cudaFuncAttributeMaxDynamicSharedMemorySize, T * (KK + KK / 8) * 4)); CK(cudaFuncSetAttribute(k_gq8<T == 5 ? 2 : 1, KK, T>, cudaFuncAttributeMaxDynamicSharedMemorySize, T * (KK + KK / 8) * 4)); }
+template <int KK, int T> static void allow() { if constexpr (T <= 3) CK(cudaFuncSetAttribute(k_router_sh<T, 8>, cudaFuncAttributeMaxDynamicSharedMemorySize, T * 2304 * 4)); CK(cudaFuncSetAttribute(k_gq8_s<KK, T, T >= 4 ? 2 : 1>, cudaFuncAttributeMaxDynamicSharedMemorySize, T * (KK + KK / 8) * 4)); CK(cudaFuncSetAttribute(k_gq8<T == 5 ? 2 : 1, KK, T>, cudaFuncAttributeMaxDynamicSharedMemorySize, T * (KK + KK / 8) * 4)); }
 
 static void setup(Card& k) {
     CK(cudaSetDevice(k.dev)); CK(cudaStreamCreateWithFlags(&k.st, cudaStreamNonBlocking));

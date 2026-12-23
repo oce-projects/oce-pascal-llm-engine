@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.1.5 - 2026-12-23
+
+- Prompt reading with 16-bit activations (`src/q4e_pf8.cuh`, `dp2a`, sm_61 and later), off by default: the weights stay Q8_0, the
+  activations are whole numbers with a scale a block of 32 values, a block's products are summed exactly. The sums are 1e-4 of their
+  size away from the f32 path's (8 bits: 1e-2), so not the same bits. On two Tesla P40, 9 recorded prompts, 3,456 scored tokens:
+
+  | Reading | tokens/s | mean -log p | likeliest token right |
+  |---|---|---|---|
+  | f32 | 1,162 | 2.60198 | 66.58 % |
+  | 16 bits | 1,786 | 2.60093 | 66.49 % |
+  | 8 bits | 2,236 | 2.61022 | 66.49 % |
+
+  A new prompt of 22,549 tokens through the server: 1,149 / 1,870 / 2,489 tokens/s. 270 questions with checked answers, right ones: f32 262, 16 bits 260, 8 bits 260 at temperature 0; f32 261, 8 bits 262 at 0.6.
+- One switch for the three ways: `Q4E_PF_INT=0|8|16` (every read), `Q4E_PF_INT_FILE=FILE` (what the file says while it is there: no
+  restart), `Q4E_PF_SEEDS=SEED:BITS,...` (requests with that seed alone), `Q4E_ON=pfi8|pfi16` (a bench's set). Gone:
+  `Q4E_PF_I8_FILE`, `Q4E_PF_I8_SEED`.
+- In both whole-number modes the experts' outputs wait for their sum as f16: 342 against 567 us for 2,048 tokens of a layer.
+- The 8-bit products write the hidden values as whole numbers directly, without a conversion of their own.
+- Benches: `mb_pf8` for both sizes, `mb_pf16` (a dense product three ways against exact sums), `mb_route` (router, choice, grouping, sums).
+- Windows of 4 and 5 tokens: the dense products and the mixers' first one take two rows a warp and read every staged input once for both
+  (`k_gq8_s`, `k_hcA_s`: `RW`). With 5 tokens those shared-memory reads were what a product waited for: 6176 rows 66.9 to 55.9 us. The
+  same sums, the same bits (`bench/mb_warps.cu`: 46 comparisons, each repeated 2,000 times). A window of 5 in the engine: 20.94 to
+  20.39 ms; 40 recorded requests give the same 40 answers, 139.5 against 137.3 tokens/s.
+- `bench/mb_small.cu` waits for the clearing of the results before a kernel runs: it could clear them afterwards and report a difference.
+- Tried and left out: 16-bit activations for the writing windows (a gain with 5 tokens alone, no more than the change above gives with the
+  same bits; the experts' second product 57.3 to 66.8 us); two rows a warp for the experts and the mixers' second product; 16 warps a block.
+
 ## 0.1.4 - 2026-12-23
 
 - A short prompt read after a long kept start uses the K/V rows in the cards' cache instead of bringing the whole conversation over the
