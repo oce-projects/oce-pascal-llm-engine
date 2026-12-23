@@ -232,6 +232,25 @@ const GTensor* GgufMin::find(const std::string& name) const {
     auto it = tensors_.find(name);
     return it == tensors_.end() ? nullptr : &it->second;
 }
+void GgufMin::alias(const std::string& name, const std::string& of) {
+    auto it = tensors_.find(of);
+    if (it == tensors_.end() || tensors_.count(name)) return;
+    GTensor x = it->second;
+    x.name = name;
+    tensors_[name] = x;
+}
+void GgufMin::put(const std::string& name, const std::vector<float>& v) {
+    std::vector<float>& o = own_[name];
+    o = v;
+    GTensor x;
+    x.name = name;
+    x.type = 0;   // F32
+    x.n_dims = 1;
+    x.ne[0] = (int64_t) o.size();
+    x.data = (const uint8_t*) o.data();
+    x.nbytes = o.size() * 4;
+    tensors_[name] = x;
+}
 void GgufMin::will_need(const std::string& prefix) const {
     const uintptr_t pg = (uintptr_t) sysconf(_SC_PAGESIZE);
     for (auto it = tensors_.lower_bound(prefix); it != tensors_.end() && it->first.compare(0, prefix.size(), prefix) == 0; ++it) {

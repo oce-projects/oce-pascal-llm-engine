@@ -35,6 +35,8 @@ public:
     GgufMin& operator=(const GgufMin&) = delete;
     const GTensor& t(const std::string& name) const;   // throws when missing
     const GTensor* find(const std::string& name) const;
+    void alias(const std::string& name, const std::string& of);   // tensor `of`, when the file has it, under `name` too (never over one the file has)
+    void put(const std::string& name, const std::vector<float>& v);   // a tensor of our own values (F32, one row)
     void will_need(const std::string& prefix) const;         // the tensors whose names start so: asked from the disk ahead of their use
     int64_t i(const std::string& key) const;
     double f(const std::string& key) const;
@@ -45,6 +47,7 @@ public:
     bool has(const std::string& key) const;
     const std::vector<std::string>& sa(const std::string& key) const;   // string arrays (the tokenizer's tokens)
 private:
+    std::map<std::string, std::vector<float>> own_;   // put()'s values
     struct Map { void* base = nullptr; size_t size = 0; int fd = -1; };
     std::vector<Map> maps_;
     std::map<std::string, GTensor> tensors_;

@@ -520,7 +520,7 @@ __global__ void k_gdn_core(float* __restrict__ S, const float* __restrict__ q, c
     }
     const float ov = sq * 0.08838834764831845f;
     const float ss = block_sum(ov * ov);
-    o[h * 128 + j] = ov * rsqrtf(ss / 128.f + eps) * nw[j] * sigm(z[h * 128 + j]);
+    o[h * 128 + j] = ov * rsqrtf(ss / 128.f + eps) * nw[j] * gdn_gate(z[h * 128 + j]);
 }
 
 // attention: blocks 0..7 norm + rope the query heads (stride 512 in [q|gate]), block 8 the key (and stores K, V at pos)

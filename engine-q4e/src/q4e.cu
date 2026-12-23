@@ -1002,25 +1002,44 @@ void load_layer(Card& k, const GgufMin& g, Layer& L, int il, const std::vector<i
     L.attn = (il + 1) % 4 == 0 || il == NL;   // the MTP layer (blk.40) is attention
     L.hca_norm = upload_f(f32_of(g.t(blk(il, "hc_attn_norm.weight"))));
     L.hcf_norm = upload_f(f32_of(g.t(blk(il, "hc_ffn_norm.weight"))));
-    L.hca_di = mat_all(g.t(blk(il, "hc_attn_down_inject.weight")));
-    L.hca_up = mat_all(g.t(blk(il, "hc_attn_up.weight")));
-    L.hcf_di = mat_all(g.t(blk(il, "hc_ffn_down_inject.weight")));
-    L.hcf_up = mat_all(g.t(blk(il, "hc_ffn_up.weight")));
+    if (!PLAIN) {
+        L.hca_di = mat_all(g.t(blk(il, "hc_attn_down_inject.weight")));
+        L.hca_up = mat_all(g.t(blk(il, "hc_attn_up.weight")));
+        L.hcf_di = mat_all(g.t(blk(il, "hc_ffn_down_inject.weight")));
+        L.hcf_up = mat_all(g.t(blk(il, "hc_ffn_up.weight")));
+    }
     if (!L.attn) {
-        const GTensor& w = g.t(blk(il, "attn_qkv_gate.weight"));   // rows: q 2048 | k 2048 | v 4096 | z 4096
+        // rows: q 2048 | k 2048 | v 4096 | z 4096, in one matrix, or (Qwen3.6's files) z in its own
+        const GTensor* joined = g.find(blk(il, "attn_qkv_gate.weight"));
+        const GTensor& w = joined ? *joined : g.t(blk(il, "attn_qkv.weight"));
         std::vector<std::pair<int, int>> r;
         for (int h : kh) r.push_back({h * HS, HS});
         for (int h : kh) r.push_back({NKH * HS + h * HS, HS});
         for (int h : vh) r.push_back({2 * NKH * HS + h * HS, HS});
-        for (int h : vh) r.push_back({2 * NKH * HS + NVH * HS + h * HS, HS});
-        const GTensor& ba = g.t(blk(il, "ssm_beta_alpha.weight"));   // rows: beta 32 | alpha 32
+        if (joined)
+            for (int h : vh) r.push_back({2 * NKH * HS + NVH * HS + h * HS, HS});
+        const GTensor* ba1 = g.find(blk(il, "ssm_beta_alpha.weight"));   // rows: beta 32 | alpha 32 (or two matrices)
+        const GTensor& ba = ba1 ? *ba1 : g.t(blk(il, "ssm_beta.weight"));
         std::vector<std::pair<int, int>> rb;
         for (int h : vh) rb.push_back({h, 1});
-        for (int h : vh) rb.push_back({NVH + h, 1});
+        if (ba1)
+            for (int h : vh) rb.push_back({NVH + h, 1});
         std::vector<uint8_t> both = take_rows(w, r), bab = take_rows(ba, rb);
         {   // ggml-org's qkv_gate (Q4_K/Q6_K) and beta|alpha (BF16), each from its own type to Q8_0
             both = any_to_q8((int) w.type, both, N);
             bab = any_to_q8((int) ba.type, bab, N);
+            if (!joined) {
+                const GTensor& wz = g.t(blk(il, "attn_gate.weight"));
+                std::vector<std::pair<int, int>> rz;
+                for (int h : vh) rz.push_back({h * HS, HS});
+                const std::vector<uint8_t> z = any_to_q8((int) wz.type, take_rows(wz, rz), N);
+                both.insert(both.end(), z.begin(), z.end());
+            }
+            if (!ba1) {
+                const GTensor& wa = g.t(blk(il, "ssm_alpha.weight"));
+                const std::vector<uint8_t> al = any_to_q8((int) wa.type, take_rows(wa, rb), N);
+                bab.insert(bab.end(), al.begin(), al.end());
+            }
             both.insert(both.end(), bab.begin(), bab.end());
             GTensor wq8 = w;
             wq8.type = G_Q8_0;
@@ -1129,7 +1148,13 @@ void load_layer(Card& k, const GgufMin& g, Layer& L, int il, const std::vector<i
         // the router's 256 rows and the shared expert's gate as row 256 (both F32)
         const GTensor& r = g.t(blk(il, "ffn_gate_inp.weight"));
         const GTensor& sgi = g.t(blk(il, "ffn_gate_inp_shexp.weight"));
-        std::vector<uint8_t> rr = take_rows(r, {{0, NEXP}}), sr = take_rows(sgi, {{0, 1}});
+        std::vector<uint8_t> rr = take_rows(r, {{0, NEXP}}), sr;
+        if (sgi.type == r.type) sr = take_rows(sgi, {{0, 1}});
+        else {   // (Ollama's Qwen3.6: the shared expert's gate in F16 beside an F32 router)
+            if (r.type != G_F32) throw std::runtime_error("q4e: " + r.name + " is not F32");
+            const std::vector<float> f = f32_of(sgi);
+            sr.assign((const uint8_t*) f.data(), (const uint8_t*) (f.data() + N));
+        }
         rr.insert(rr.end(), sr.begin(), sr.end());
         L.router = mat(r, rr, N);
         // Q4E_ON=rbf (8 Dec, off by default): k_router / k_router_sh read the rows' high halves when all the low halves are 0 (the
@@ -1302,7 +1327,7 @@ void load_card(Card& k, const GgufMin& g) {
     // the MTP layer: its dense K-quant matrices as Q8_0 (they make drafts only: the window checks every one)
     g_dense_q8 = true;
 #ifdef Q4E_TITAN
-    const bool titan_mtp = !std::getenv("Q4E_NO_MTP_LAYER");   // Q4E_NO_MTP_LAYER=1: without the MTP layer (memory)
+    const bool titan_mtp = !std::getenv("Q4E_NO_MTP_LAYER") && g.find(blk(NL, "attn_q.weight"));   // Q4E_NO_MTP_LAYER=1: without the MTP layer (memory)
     if (titan_mtp) load_layer(k, g, k.mtp, NL, vh, kh);
     if (titan_mtp) {
 #else
@@ -1312,16 +1337,20 @@ void load_card(Card& k, const GgufMin& g) {
         auto f = [&](const char* nm) { return blk(NL, nm); };
         const GTensor& eh = g.t(f("nextn.eh_proj.weight"));   // [4096 in] -> 2048
         k.eh = mat_all(eh);
-        k.hh_down = mat_all(g.t(f("nextn.hc_head_down.weight")));
-        k.hh_up = mat_all(g.t(f("nextn.hc_head_up.weight")));
+        if (!PLAIN) {
+            k.hh_down = mat_all(g.t(f("nextn.hc_head_down.weight")));
+            k.hh_up = mat_all(g.t(f("nextn.hc_head_up.weight")));
+        }
         k.enorm = upload_f(f32_of(g.t(f("nextn.enorm.weight"))));
         k.hnorm = upload_f(f32_of(g.t(f("nextn.hnorm.weight"))));
         k.hh_norm = upload_f(f32_of(g.t(f("nextn.hc_head_norm.weight"))));
     }
     g_dense_q8 = false;
     k.head_norm = upload_f(f32_of(g.t("output_hc_norm.weight")));
-    k.head_down = mat_all(g.t("output_hc_down.weight"));
-    k.head_up = mat_all(g.t("output_hc_up.weight"));
+    if (!PLAIN) {
+        k.head_down = mat_all(g.t("output_hc_down.weight"));
+        k.head_up = mat_all(g.t("output_hc_up.weight"));
+    }
     const GTensor& o = g.t("output.weight");
     k.out = mat(o, take_rows(o, {{c * VOCAB / 2, VOCAB / 2}}), N);
 #ifdef Q4E_TITAN
@@ -1821,24 +1850,67 @@ struct Engine {
         return dst;
     }
 
+    // Qwen3.6's names (llama.cpp's and Ollama's files) as the loader asks for them
+    void plain_names() {
+        for (int il = 0; il < NL; ++il) {
+            g.alias(blk(il, "hc_attn_norm.weight"), blk(il, "attn_norm.weight"));
+            g.alias(blk(il, "hc_ffn_norm.weight"), blk(il, "post_attention_norm.weight"));
+            g.alias(blk(il, "ssm_dt.bias"), blk(il, "ssm_dt"));
+        }
+        g.alias("output_hc_norm.weight", "output_norm.weight");
+        for (const char* x : {"attn_q", "attn_k", "attn_v", "attn_output", "attn_q_norm", "attn_k_norm", "attn_norm", "post_attention_norm", "ffn_gate_inp",
+                              "ffn_gate_inp_shexp", "ffn_gate_shexp", "ffn_up_shexp", "ffn_down_shexp", "ffn_gate_exps", "ffn_up_exps", "ffn_down_exps"})
+            g.alias(blk(NL, x) + ".weight", std::string("mtp.layers.0.") + x + ".weight");
+        g.alias(blk(NL, "nextn.eh_proj.weight"), "mtp.fc.weight");
+        // the checkpoint stores its RMS norms minus 1. Converters add the 1, but Ollama's leaves these three as they are (23 Dec: read
+        // against the original safetensors: the draft layer's other norms, and the model's, have it)
+        for (const auto& x : {std::pair<const char*, const char*>{"nextn.enorm.weight", "mtp.pre_fc_norm_embedding.weight"},
+                              std::pair<const char*, const char*>{"nextn.hnorm.weight", "mtp.pre_fc_norm_hidden.weight"},
+                              std::pair<const char*, const char*>{"nextn.shared_head_norm.weight", "mtp.norm.weight"}}) {
+            const GTensor* t = g.find(x.second);
+            if (!t || g.find(blk(NL, x.first))) continue;
+            std::vector<float> v = f32_of(*t);
+            for (float& w : v) w += 1.f;
+            g.put(blk(NL, x.first), v);
+        }
+        g.alias(blk(NL, "hc_attn_norm.weight"), blk(NL, "attn_norm.weight"));
+        g.alias(blk(NL, "hc_ffn_norm.weight"), blk(NL, "post_attention_norm.weight"));
+        g.alias(blk(NL, "nextn.hc_head_norm.weight"), blk(NL, "nextn.shared_head_norm.weight"));
+        g.alias(blk(NL, "nextn.hc_head_norm.weight"), "output_norm.weight");   // (a file without a norm of the draft head's own)
+    }
     explicit Engine(const std::string& path) : g(path) {
+        const std::string arch = g.s("general.architecture"), want = PLAIN ? "qwen35moe" : "qwen4exp";
+        if (arch != want) throw std::runtime_error("q4e: this build runs " + want + " files, not " + arch);
+        if (PLAIN) {
+            const std::pair<const char*, int> sizes[] = {{"block_count", NL}, {"embedding_length", N}, {"expert_count", NEXP}, {"expert_used_count", TOPK},
+                                                         {"expert_feed_forward_length", FF}, {"ssm.time_step_rank", NVH}, {"ssm.group_count", NKH}};
+            for (const auto& x : sizes) {
+                const std::string key = arch + "." + x.first;
+                const int64_t have = g.i(key);   // (llama.cpp's files count the draft layer among the blocks)
+                if (have != x.second && !(std::string(x.first) == "block_count" && have == NL + 1))
+                    throw std::runtime_error("q4e: " + key + " is " + std::to_string(have) + ", this build is for " + std::to_string(x.second));
+            }
+            plain_names();
+        }
         tok_embd = &g.t("token_embd.weight");
-        ple_tab = &g.t("per_layer_token_embd.weight");
+        ple_tab = PLAIN ? nullptr : &g.t("per_layer_token_embd.weight");
         tok_data = tok_embd->data;
-        ple_data = ple_tab->data;
+        ple_data = PLAIN ? nullptr : ple_tab->data;
         if (const char* tr = std::getenv("Q4E_TABLES_RAM"); !tr || std::string(tr) != "0") {   // Q4E_TABLES_RAM=0: read the mapping
             const auto t0 = std::chrono::steady_clock::now();
             tok_data = own_copy(tok_embd, tok_own);
-            ple_data = own_copy(ple_tab, ple_own, tables_pin());
-            std::fprintf(stderr, "q4e: token and PLE tables in own memory%s (%.1f GB) in %.1f s\n",
-                         tables_pin() ? ", PLE's page-locked" : "",
-                         (tok_embd->nbytes + ple_tab->nbytes) / 1e9,
+            if (ple_tab) ple_data = own_copy(ple_tab, ple_own, tables_pin());
+            std::fprintf(stderr, "q4e: token%s in own memory%s (%.1f GB) in %.1f s\n", ple_tab ? " and PLE tables" : " table",
+                         ple_tab && tables_pin() ? ", PLE's page-locked" : "",
+                         (tok_embd->nbytes + (ple_tab ? ple_tab->nbytes : 0)) / 1e9,
                          std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count());
         }
-        ple_mult = g.ua("qwen4exp.ple.layer_multipliers");
-        ple_off = g.ua("qwen4exp.ple.head_offsets");
-        ple_voc = g.ua("qwen4exp.ple.head_vocab_sizes");
-        ple_eos = (int) g.i("qwen4exp.ple.eos_token_id");
+        if (!PLAIN) {
+            ple_mult = g.ua("qwen4exp.ple.layer_multipliers");
+            ple_off = g.ua("qwen4exp.ple.head_offsets");
+            ple_voc = g.ua("qwen4exp.ple.head_vocab_sizes");
+            ple_eos = (int) g.i("qwen4exp.ple.eos_token_id");
+        }
         if (g.has("qwen4exp.ple.image_token_id")) ple_image = (int) g.i("qwen4exp.ple.image_token_id");
         const char* xm = std::getenv("Q4E_XCHG");
         // card to card by default (5 Dec: 8-byte words, the same bits, T 1 8.85 against 9.08 ms, T 3 13.51 / 13.96); Q4E_XCHG=host:
@@ -2340,6 +2412,10 @@ struct Engine {
 
     // a hyper-connection mixer: res -> xn, mixed (and the inject logits in li[LR..LR+HC) when di has them)
     static void hc_mix(const Card& kc, const float* norm, const Mat& di, const Mat& up) {
+        if (PLAIN) {   // the residual's norm alone
+            k_rms<<<1, 256, 0, kc.st>>>(kc.res, norm, kc.mixed, N, N, EPS);
+            return;
+        }
         if (di.q8 && up.q8) {   // two kernels (q4e_fast.cuh)
             k_hc_xn<<<D / 256, 256, 0, kc.st>>>(kc.res, norm, kc.sqp, kc.xn, kc.rs, EPS);
             k_hc1g<<<(di.nrows + 1) / 2, 256, 0, kc.st>>>(kc.xn, di.q8, di.q8d, kc.li, di.nrows);
@@ -2786,6 +2862,10 @@ struct Engine {
                                                                    kc.w_lip + (size_t) t0 * (LR + HC));
     }
     static void w_hc_mix(const Card& kc, const float* norm, const Mat& di, const Mat& up) {
+        if (PLAIN) {   // the residual's norm alone (w_sqp: its squares' sums)
+            k_w_norm<<<dim3(N / 256, tg()), 256, 0, kc.st>>>(kc.w_res, norm, kc.w_sqp, kc.w_mixed, nullptr, EPS, kc.d_T);
+            return;
+        }
         const bool cb = s_cb;
         s_cb = false;
         if (s_T > TG && s_T <= TS && !cb && !off("hcz") && s_T >= envn("Q4E_HCZ_MIN", 6)) {   // 6 Dec: a window of NG equal groups (GqZ):
@@ -2996,6 +3076,8 @@ struct Engine {
         }
         if (p == NPART - 1) {
             if (!skip("hc")) w_hc_mix(kc, kc.head_norm, kc.head_down, kc.head_up);
+            // Qwen3.6's draft layer reads the last norm's output, not the residual: its rows take the residual's place
+            if (PLAIN) CK(cudaMemcpyAsync(kc.w_res, kc.w_mixed, (size_t) tg() * N * 4, cudaMemcpyDeviceToDevice, kc.st));
             mark(kc, "w_hc_mix");
             const int M = VOCAB / 2;
             if (skip("head")) return;
@@ -4273,8 +4355,9 @@ struct Engine {
         k_w_part<<<dim3(D / 256, tg()), 256, 0, kc.st>>>(kc.w_res, kc.w_sqp, kc.d_T);
         enqueue_wpart(kc, 1, &kc.mtp);
         enqueue_wpart(kc, 2, &kc.mtp);
-        CK(cudaMemcpyAsync(kc.m_out, kc.w_res, (size_t) tg() * D * 4, cudaMemcpyDeviceToDevice, kc.st));
+        if (!PLAIN) CK(cudaMemcpyAsync(kc.m_out, kc.w_res, (size_t) tg() * D * 4, cudaMemcpyDeviceToDevice, kc.st));
         w_hc_mix(kc, kc.hh_norm, kc.hh_down, kc.hh_up);
+        if (PLAIN) CK(cudaMemcpyAsync(kc.m_out, kc.w_mixed, (size_t) tg() * N * 4, cudaMemcpyDeviceToDevice, kc.st));   // (the next draft reads the normed rows)
         if (kc.dout.q8)   // a Q8_0 head (UD-Q5_K_XL): the draft rows the same way
             bq8(kc, kc.dout, kc.w_mixed, N, kc.m_logits, kc.nd);
         else if (s_T >= 3)
@@ -4432,6 +4515,7 @@ struct Engine {
 
     void ple_rows(int tok, float* e) { ple_rows(tok, e, hist); }
     void ple_rows(int tok, float* e, const std::vector<int>& h) {
+        if (PLAIN) return;
         // the token and its two predecessors; an EOS (or the sequence start) cuts the window; an image cell is the image token
         auto pt = [&](int t) { return t >= IMAGE_TOK ? ple_image : t; };
         int ctx[3];
@@ -5768,7 +5852,8 @@ int serve_main(int argc, char** argv) {
         mem += b;
     };
     memstep("weights and K/V");
-    const bool mtp = a.spec > 0;
+    const bool mtp = a.spec > 0 && en.k[0].mtp.attn;
+    if (a.spec > 0 && !mtp) std::fprintf(stderr, "q4e serve: the file has no draft layer: drafts from the prompt only (--lookup)\n");
     if (mtp) en.load_drafter(a.draft_vocab.empty() ? default_draft_vocab() : a.draft_vocab);
     if (mtp) memstep("drafter");
     if (const char* d = std::getenv("Q4E_DFLASH2"); mtp && d && *d) {

@@ -1272,7 +1272,7 @@ __global__ void __launch_bounds__(128) k_pf_gdn_norm(const float* __restrict__ o
     const int h = blockIdx.x, t = blockIdx.y, j = threadIdx.x;
     const float ov = o[(size_t) t * 2048 + h * 128 + j];
     const float ss = block_sum(ov * ov);
-    out[(size_t) t * 2048 + h * 128 + j] = __float2half_rn(ov * rsqrtf(ss / 128.f + eps) * nw[j] * sigm(qkvz[(size_t) t * ld + 4096 + h * 128 + j]));
+    out[(size_t) t * 2048 + h * 128 + j] = __float2half_rn(ov * rsqrtf(ss / 128.f + eps) * nw[j] * gdn_gate(qkvz[(size_t) t * ld + 4096 + h * 128 + j]));
 }
 
 // ---------------------------------------------------------------- attention over the cache and the chunk

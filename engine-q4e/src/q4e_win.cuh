@@ -902,6 +902,19 @@ __global__ void k_w_xn(const float* __restrict__ res, const float* __restrict__ 
     const int i = blockIdx.x * 256 + threadIdx.x;
     xn[t * D + i] = res[t * D + i] * rsq * w[i];
 }
+// a one-stream model's sublayer input (PLAIN): y[t] = x[t] rsqrt(mean(x[t]^2) + eps) w, the squares' sums from sqp; y may be x. yh: the
+// same as f16 (the prompt reader's products), or nullptr. Blocks (N / 256, T)
+__global__ void k_w_norm(const float* x, const float* __restrict__ w, const float* __restrict__ sqp, float* y, __half* __restrict__ yh, float eps,
+                         const int* __restrict__ pT) {
+    const int t = blockIdx.y;
+    if (t >= pT[0]) return;
+    const int i = blockIdx.x * 256 + threadIdx.x;
+    float a = 0.f;
+    for (int b = 0; b < 8; ++b) a += sqp[t * 32 + b];
+    const float v = x[(size_t) t * N + i] * rsqrtf(a / N + eps) * w[i];
+    y[(size_t) t * N + i] = v;
+    if (yh) yh[(size_t) t * N + i] = __float2half_rn(v);
+}
 // the 4 streams' partial sums of li (k_bq8's column split) added in order: li[t][r] = p0 + p1 + p2 + p3
 __global__ void k_w_lisum(const float* __restrict__ p, float* __restrict__ li, int nrows, const int* __restrict__ pT) {
     const int n = pT[0] * (LR + HC);
@@ -1762,7 +1775,7 @@ __global__ void __launch_bounds__(128) k_w_gdn_core(const float* __restrict__ Si
         }
         const float ov = sq * 0.08838834764831845f;
         const float ss = block_sum(ov * ov);
-        o[t * 2048 + h * 128 + j] = ov * rsqrtf(ss / 128.f + eps) * nw[j] * sigm(qkvz[(size_t) t * ldq + 4096 + h * 128 + j]);
+        o[t * 2048 + h * 128 + j] = ov * rsqrtf(ss / 128.f + eps) * nw[j] * gdn_gate(qkvz[(size_t) t * ldq + 4096 + h * 128 + j]);
         if (sn && t < T - 1) {   // the state after token t (a layer's state: nvh x 128 x 128)
             float* sp = snap + (size_t) t * nvh * 128 * 128 + (size_t) h * 128 * 128 + j;
 #pragma unroll
@@ -1914,7 +1927,7 @@ __global__ void __launch_bounds__(128) k_w_gdn(const float* __restrict__ qkvz, i
         }
         const float ov = sqq * 0.08838834764831845f;
         const float ss = block_sum(ov * ov);
-        o[t * 2048 + h * 128 + j] = ov * rsqrtf(ss / 128.f + eps) * nwj * sigm(PRE && PU > 3 ? pin[PRE ? t : 0][PU > 3 ? 3 : 0][j] : qkvz[(size_t) t * ldq + 4096 + h * 128 + j]);
+        o[t * 2048 + h * 128 + j] = ov * rsqrtf(ss / 128.f + eps) * nwj * gdn_gate(PRE && PU > 3 ? pin[PRE ? t : 0][PU > 3 ? 3 : 0][j] : qkvz[(size_t) t * ldq + 4096 + h * 128 + j]);
         if (sn && t < nr - 1) {
             float* sp = snap + (size_t) t * nvh * 128 * 128 + (size_t) h * 128 * 128 + j;
 #pragma unroll

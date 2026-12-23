@@ -8,13 +8,13 @@ and what a new one takes. A model counts as **optimized** only when its speed an
 | **Qwen4-35B-A3B**, Q8_0 | experts | **optimized** | 39.8 | **168.8** | 260 and 262 |
 | Qwen4-35B-A3B, UD-Q6_K_XL | experts | works | - | 135.5 (0.1.0) | 260 |
 | Qwen4-35B-A3B, UD-Q4_K_XL | experts | works | - | 132.2 (0.1.0) | not run |
-| Qwen3.6-35B-A3B, Q8_0 | experts | studied | 48.3 | - | - |
+| Qwen3.6-35B-A3B, Q8_0 | experts | port under test | 34.2 | - | - |
 | Qwen3.8-27B, Q8_0 | dense | studied | 7.3 | - | - |
 
 How the "before" numbers were taken, all on Tesla P40 cards of the same machine:
 
 - Qwen4: llama.cpp, two cards, a Python module of 900 tokens.
-- Qwen3.6: llama.cpp, three cards, short answers with tools, on a fine-tune of the model (4 December 2026).
+- Qwen3.6: Ollama, two cards, the original weights, a prompt of 8,000 tokens (12 December 2026).
 - Qwen3.8-27B: Ollama, chat in real use, on a fine-tune of the model (29 November 2026).
 
 They say where each model starts. They were not taken with one method, so they do not rank the models.

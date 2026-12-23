@@ -21,7 +21,17 @@ enum : int { T_Q8_X = 108 };
 __host__ __device__ constexpr bool nomins(int t) { return q6t(t) || t == T_Q8_X; }
 
 // the residual: HC = 4 streams of N
+#ifdef Q4E_QWEN36
+// Qwen3.5 / 3.6-35B-A3B (GGUF architecture qwen35moe): one residual stream, no hyper-connection mixers (a layer's input is the
+// residual's RMS norm), no PLE, no indexer (every attention layer sees the whole context). The rest is Qwen4's: the same recurrent
+// layers, attention, experts, shared expert and vocabulary. li, the mixers' inject logits, stays 0: 2 sigmoid(0) = 1 exactly, so the
+// kernels that exchange and combine serve both models
+constexpr bool PLAIN = true;
+constexpr int N = 2048, HC = 1, D = N * HC, LR = 256;
+#else
+constexpr bool PLAIN = false;
 constexpr int N = 2048, HC = 4, D = N * HC, LR = 256;
+#endif
 
 __device__ __forceinline__ float h2f(const uint8_t* p) {
     __half h;
@@ -353,6 +363,8 @@ __global__ void k_argmax(const float* __restrict__ l, int n, int base, float* __
 // ------------------------------------------------------------------ small math
 __device__ __forceinline__ float silu(float v) { return v / (1.f + __expf(-v)); }
 __device__ __forceinline__ float sigm(float v) { return 1.f / (1.f + __expf(-v)); }
+// the recurrent layers' output gate, the one number of that layer Qwen4 makes in another way: its sigmoid, Qwen3.5 / 3.6's SiLU
+__device__ __forceinline__ float gdn_gate(float v) { return PLAIN ? v * sigm(v) : sigm(v); }
 
 // block-wide sum of 256 threads (or fewer: blockDim.x a multiple of 32)
 __device__ __forceinline__ float block_sum(float v) {
@@ -464,7 +476,7 @@ __global__ void k_gdn_out(float* __restrict__ o, const float* __restrict__ w, co
     float* h = o + blockIdx.x * 128;
     const float v = h[threadIdx.x];
     const float s = block_sum(v * v);
-    h[threadIdx.x] = v * rsqrtf(s / 128.f + eps) * w[threadIdx.x] * sigm(z[blockIdx.x * 128 + threadIdx.x]);
+    h[threadIdx.x] = v * rsqrtf(s / 128.f + eps) * w[threadIdx.x] * gdn_gate(z[blockIdx.x * 128 + threadIdx.x]);
 }
 
 // ------------------------------------------------------------------ full attention (this card's 8 query heads, its KV head)
