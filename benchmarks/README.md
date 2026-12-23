@@ -1,0 +1,38 @@
+# Benchmarks from the community
+
+The engine was measured on one machine, with Tesla P40 cards. **We are looking for people with other Pascal cards who want to try it and
+share their numbers**: Tesla P100, Quadro P6000 / P5000, Titan Xp / X, GTX 1080 Ti. A failure is a useful report too.
+
+<!-- table: tools/community_table.py -->
+
+| Who | Cards | Model | Writing Python, tok/s | Reading a long prompt, tok/s | Report |
+|---|---|---|---:|---:|---|
+
+<!-- end of table -->
+
+## Send yours
+
+1. Start the engine ([docs/SETUP.md](../docs/SETUP.md)).
+2. Run the measurement. It takes 5 to 15 minutes:
+
+   ```bash
+   python3 tools/share_benchmark.py http://127.0.0.1:8080 --name "Your name" --model "Qwen4-35B-A3B Q8_0" --config my-config.json
+   ```
+
+3. Read the file it writes in `benchmarks/community/`.
+4. Open a pull request with it, or attach it to an issue.
+
+The tool sends nothing by itself. The file holds the cards, the settings without folders, the speeds, and the name you choose. It never
+holds the text of a prompt or an answer.
+
+## Share which experts were used (optional)
+
+Off unless you ask for it. Start the engine with `Q4E_SELDUMP=picks.bin`, use it, then add `--experts picks.bin`. The report gets one total
+for each expert of each layer.
+
+**What it is good for.** On two equal cards nothing changes: half of every expert is on each card, so the work is even whatever is picked.
+The totals matter in two other cases: three or more cards, where whole experts could be placed, and models that do not fit, where the
+experts used most should stay on the cards.
+
+**What it reveals.** No text and no order. The totals still hint at the kind of use, such as code or a language. Record a session you are
+happy to share.

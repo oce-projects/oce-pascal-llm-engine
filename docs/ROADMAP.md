@@ -9,6 +9,10 @@ Rule: a change goes in only with its speed measured and its answers checked agai
 |---|---|---|
 | Other models | the list below, one at a time | Qwen3.6-35B-A3B is being ported |
 | Tesla P100 | the other large Pascal card | builds, kernels right on a P40; needs the card |
+| Numbers from other machines | the engine was measured on one | [testers wanted](../benchmarks/README.md) |
+| One million positions | a third card, or RAM, for the conversation's memory | to be tested with Qwen4 |
+| Images | Qwen4 and Qwen3.6 can look at them; the engine only does text | not started, not tested |
+| Tesla V100 32 GB | about 2.6 times the memory bandwidth of a P40 | idea; needs the cards, and kernels of its own |
 | PCIe x16 | the two cards sit on x8 here | not tested |
 | One card | needs a smaller quantisation, or experts in RAM | idea |
 | An installer | to do what [SETUP.md](SETUP.md) says | idea |

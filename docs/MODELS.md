@@ -3,6 +3,9 @@
 The engine is not general: its kernels are written for the exact shape of a model. This page says which models are done, which were studied,
 and what a new one takes. A model counts as **optimized** only when its speed and its answers were both measured.
 
+**Text only.** The engine reads and writes text. The vision part that some of these models have (Qwen4, Qwen3.6) is not in the engine: it is
+not loaded and has never been tested here. It may come later ([ROADMAP](ROADMAP.md)).
+
 | Model | Kind | State | Before (tok/s) | With this engine (tok/s) | Right answers of 270 |
 |---|---|---|---:|---:|---:|
 | **Qwen4-35B-A3B**, Q8_0 | experts | **optimized** | 39.8 | **168.8** | 260 and 262 |

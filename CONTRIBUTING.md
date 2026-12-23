@@ -2,8 +2,10 @@
 
 Reports from other machines are the most useful thing right now: the engine was measured on one.
 
-**A report** should have the cards, their PCIe width, the driver, the version, the configuration, and the output of
-`tools/bench_speed.py`. Please do not paste private prompts.
+**We are looking for testers with other Pascal cards**: Tesla P100, Quadro P6000 and P5000, Titan X and Xp, GTX 1080 Ti.
+
+**A report** is one file: `tools/share_benchmark.py` measures the engine and writes it, with the cards, the settings and the speeds and
+without any text. How to make it and send it: [benchmarks/README.md](benchmarks/README.md). Please do not paste private prompts.
 
 **A change** should have:
 

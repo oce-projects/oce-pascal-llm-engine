@@ -29,6 +29,12 @@ the same text. Everything about how it was measured, and the quality of the answ
 
 **Status: experimental.** It is in daily use on the machine it was measured on, and has not been tried on another.
 
+**Text only.** The engine reads and writes text. Some of these models can also look at images (Qwen4 is one): that part is not in the
+engine and has not been tested with it.
+
+**Testers wanted.** Do you have a Tesla P100, a Quadro P6000 or P5000, a Titan X or Xp, a GTX 1080 Ti, or more P40? Try the engine and
+[send your numbers](benchmarks/README.md), the bad ones too. One command measures and writes the report; nothing is sent by itself.
+
 ## Models
 
 | Model | Kind | State | Before | With this engine |
@@ -95,6 +101,7 @@ More in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/PASCAL_NOTES.md](
 | [RESULTS](docs/RESULTS.md) | speed, quality and window times, version by version |
 | [EXPERIMENTS](docs/EXPERIMENTS.md) | everything that was tried, the failures too |
 | [BENCHMARKS](docs/BENCHMARKS.md) | how to repeat each measurement |
+| [Community benchmarks](benchmarks/README.md) | numbers from other machines, and how to send yours |
 | [ARCHITECTURE](docs/ARCHITECTURE.md) | how the engine works |
 | [PASCAL_NOTES](docs/PASCAL_NOTES.md) | what we learnt about programming these cards |
 | [OPERATIONS](docs/OPERATIONS.md) | changing engine without surprises, logs, going back |

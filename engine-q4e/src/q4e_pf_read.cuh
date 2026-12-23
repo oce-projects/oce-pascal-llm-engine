@@ -16,6 +16,7 @@
 #include <functional>
 #include <mutex>
 
+#include "q4e_dense.cuh"
 #include "q4e_pf.cuh"
 #include "q4e_pf8.cuh"
 
@@ -563,7 +564,10 @@ struct Chunk {
         const bool qsa = L.idx_k.d != nullptr;
         if (qsa) idx_keys(b, L, T, b.dpos);
         const int td = qsa ? Bufs::dense_tokens(T, pos0) : T;
-        if (td > 0) k_pf_attn<<<cdiv(td, 4), 256, 0, b.st>>>(b.qkv, L.Kc, L.Vc, pos0, td, 1.f / 16.f, b.att, g_kid ? KvTier{} : L.kt);
+        // no sparse index (Qwen3.6): every token over the whole context, as a matrix product (q4e_dense.cuh); Q4E_DENSE=0: as it was
+        static const bool dnew = [] { const char* e = std::getenv("Q4E_DENSE"); return PLAIN && !(e && std::string(e) == "0"); }();
+        if (td > 0 && dnew && (g_kid || !L.kt.bt)) dn::k_dn_attn<><<<cdiv(td, 8), 256, 0, b.st>>>(b.qkv, L.Kc, L.Vc, pos0, td, 1.f / 16.f, b.att);
+        else if (td > 0) k_pf_attn<<<cdiv(td, 4), 256, 0, b.st>>>(b.qkv, L.Kc, L.Vc, pos0, td, 1.f / 16.f, b.att, g_kid ? KvTier{} : L.kt);
         amark(b, "attn: qkv, keys");
         if (td < T && select) {
             const int Tq = T - td, r0 = pos0 + td;
