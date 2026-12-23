@@ -950,7 +950,7 @@ struct Reader {
             // without peer access (cards that cannot reach each other) cudaMemcpyPeerAsync goes through host memory: slower, the same bits.
             // Only where the engine's exchange runs card to card: Q4E_XCHG=host, or a failed p2p_probe (cards that report peer
             // access but deliver zeros), leaves it off so these copies take the host path too.
-            if (en.p2p) {
+            if (en.p2p && !one_card()) {
                 const cudaError_t pe = cudaDeviceEnablePeerAccess(en.k[1 - c].dev, 0);
                 if (pe != cudaSuccess && pe != cudaErrorPeerAccessAlreadyEnabled && pe != cudaErrorPeerAccessUnsupported)
                     throw std::runtime_error("q4e-pf: peer access");
@@ -1576,7 +1576,7 @@ inline Reader* make_reader(Engine& en, bool mtp, bool slots = false) {
     for (auto& kc : en.k) {
         CK(cudaSetDevice(kc.dev));
         CK(cudaMemGetInfo(&f0, &t0));
-        fr = std::min(fr, f0);
+        fr = std::min(fr, mem_share(f0));
     }
     const char* cv = std::getenv("Q4E_PF_CHUNK");
     // 256 .. 8192: a chunk under 128 tokens goes as one piece, larger than a half's buffers of a chunk under 245; k_kv_claim's lists
