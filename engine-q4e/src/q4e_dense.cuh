@@ -58,7 +58,7 @@ __device__ __forceinline__ void mac8(const float* __restrict__ a, const float* _
 
 // Tokens pos0 .. pos0 + T - 1 (their K, V rows are in the cache), 8 a block, each over the keys up to its own. out: f16 [t][2048], times
 // sigmoid(gate), as k_pf_attn (the sums in another order: not the same last bits).
-template <int UN = 4>
+template <int UN = 8>
 __global__ void __launch_bounds__(256, 1) k_dn_attn(const float* __restrict__ qkv, const __half* __restrict__ K, const __half* __restrict__ V, int pos0,
                                                     int T, float scale, __half* __restrict__ out) {
     __shared__ __align__(16) float ab[32 * 68];    // q [dimension][row], then the softmax's terms [key][row]
@@ -378,6 +378,20 @@ __global__ void __launch_bounds__(32 * NT * WPT, BPS) k_dn_win(const float* __re
             if (l == h) mh = m[h];
         pp[l * 258] = mh, pp[l * 258 + 1] = s;
     }
+}
+
+// Positions from which a window takes k_dn_win: below, k_w_attn3's tiles of 32 keys spread better over the blocks (measured: even at
+// 2,000 to 3,000 positions, whatever the tokens)
+constexpr int DEEP = 2560;
+
+// the shapes measured fastest at 10,000 to 40,000 positions (bench/mb_dense.cu, 23 Dec 2026; us at 40,000, k_w_attn3 in brackets):
+// 1 token 144 (289), 2: 162 (542), 3: 189 (799), 4: 227 (1053), 5: 337 (1308)
+inline void win(int T, cudaStream_t st, const float* qkv, const __half* K, const __half* V, const int* pos, float scale, float* part) {
+    if (T == 1) k_dn_win<1, 4, 2><<<ATT_G, 128, 0, st>>>(qkv, K, V, pos, scale, part);
+    else if (T == 2) k_dn_win<2, 2, 2><<<ATT_G, 128, 0, st>>>(qkv, K, V, pos, scale, part);
+    else if (T == 3) k_dn_win<3, 2, 2><<<ATT_G, 192, 0, st>>>(qkv, K, V, pos, scale, part);
+    else if (T == 4) k_dn_win<4, 1, 2><<<ATT_G, 128, 0, st>>>(qkv, K, V, pos, scale, part);
+    else k_dn_win<5, 2, 1><<<ATT_G, 320, 0, st>>>(qkv, K, V, pos, scale, part);
 }
 
 }  // namespace dn

@@ -68,6 +68,7 @@
 #include "q4e_fast.cuh"
 #include "q4e_kern.cuh"
 #include "q4e_win.cuh"
+#include "q4e_dense.cuh"
 #include "q4e_small.cuh"
 #include "q4e_top.cuh"
 #include "q4e_pages.hpp"
@@ -2033,6 +2034,9 @@ struct Engine {
         kv_cache = kv_tier ? (int) cap : MAXPOS;
         // the threshold with the real prompt chunk (Q4E_PF_CHUNK, 256..8192; 4096 by default as before; 12 Dec: in every build, as the
         // titan build had it, so UD-Q5_K_XL's small cache with chunks of 1024 is allowed)
+        if (PLAIN && kv_tier)   // no sparse index: every token reads every row, and the rows in host memory come over PCIe
+            std::fprintf(stderr, "q4e: K/V: %ld of %d positions fit on the cards. This model reads all of them for every token: it will be slow. Lower "
+                         "--max-context, or Q4E_KV_KEEP_MIB (%zu)\n", cap, MAXPOS, keep >> 20);
         const int pfc = std::getenv("Q4E_PF_CHUNK") ? std::min(8192, std::max(256, std::atoi(std::getenv("Q4E_PF_CHUNK")))) : 4096;
         if (kv_tier && cap < 4 * (KV_MISS + pfc))
             throw std::runtime_error("q4e: room on the cards for " + std::to_string(cap) + " positions of K/V only (--max-context " +
@@ -2533,6 +2537,8 @@ struct Engine {
     static inline bool s_side = false;   // gq8 launches on the card's second stream
     static inline bool s_side3 = false;  // bf32 launches on the card's third stream (Q4E_ON=idxpar)
     static inline int s_T = 0;   // capturing the graph of windows of exactly s_T tokens (1..TS); 0: the graph of any T <= TMAX
+    // the windows that take the second set of graphs: those that reach QSA's selection, or (no sparse index) deep enough for dn::win
+    static constexpr int WIN_LONG = PLAIN ? dn::DEEP : QSA_LONG;
     static inline bool s_long = false;   // capturing the graphs of windows that reach QSA_LONG (the indexer's q and selection in)
     static inline int s_multi = 0;       // capturing a window of several conversations (its layout in the card's d_mt; 0: one)
     static inline bool s_mpos = false;   // ... the MTP layer's (d_mtm)
@@ -3339,6 +3345,12 @@ struct Engine {
                                       mt, msp);
                     k_w_attn3c<true><<<dim3(8, s_T), 256, 0, kc.st>>>(kc.w_apart, ATT_G, kc.d_pos, pl, pln, kc.w_qkv, kc.w_att, kc.d_T, mt);
                     if (!kv_first()) fill();
+                } else if (PLAIN && s_long && s_T >= 1 && s_T <= 5 && !L.kt.bt && !skip("attn") && !off("dnwin")) {
+                    // no sparse index, a deep context: the window's tokens read the rows once together (q4e_dense.cuh)
+                    dn::win(s_T, kc.st, kc.w_qkv, L.Kc, L.Vc, kc.d_pos, 1.f / 16.f, kc.w_apart);
+                    fmark(kc, "a:attn");
+                    k_w_attn3c<<<dim3(8, s_T), 256, 0, kc.st>>>(kc.w_apart, ATT_G, kc.d_pos, nullptr, nullptr, kc.w_qkv, kc.w_att, kc.d_T);
+                    fmark(kc, "a:c");
                 } else if (!skip("attn") && !off("attn3")) {   // k_w_attn3: the 8 heads together, tiles of 32 positions over the blocks
                     // two tiers: the selected blocks read from host memory into the cache (the next windows mostly pick the same); with
                     // Q4E_KV_FIRST (default; 5 Dec) before this window's attention, which then reads them from the card once
@@ -4240,7 +4252,7 @@ struct Engine {
             CK(cudaMemcpyAsync(kc.d_snap, kc.h_snap, 4, cudaMemcpyHostToDevice, kc.st));
         }
         const auto wt1 = std::chrono::steady_clock::now();
-        const bool lg = pos0 + T - 1 >= QSA_LONG;   // a token of the window attends to QSA's selection
+        const bool lg = pos0 + T - 1 >= WIN_LONG;   // a token of the window attends to QSA's selection
         bool launched = false;   // sm_35 port: the base graph's generic (s_T=0) kernels fault on Kepler, so a TITAN
         for (auto& kc : k)   // the graphs back to back, after both cards' copies
             if (kc.wexec) {
@@ -4269,7 +4281,7 @@ struct Engine {
         mtop_t = 0;
         if (fold) {   // the rows' tokens, their embeddings, the h rows, the MTP layer's position, its graph: no host step between
             if (!fold_ok || T > TS || !k[0].wexec || !k[0].mexec_t[T]) throw std::runtime_error("q4e: no fold here");
-            const bool lg1 = pos0 + T >= QSA_LONG;   // the MTP rows' last position pos0 + T
+            const bool lg1 = pos0 + T >= WIN_LONG;   // the MTP rows' last position pos0 + T
             for (auto& kc : k) {
                 CK(cudaSetDevice(kc.dev));
                 k_fold_tok<<<1, 32, 0, kc.st>>>(kc.w_am, kc.f_peer, kc.f_own, kc.f_cnt, kc.c, T, kc.f_tok);
@@ -4465,7 +4477,7 @@ struct Engine {
             CK(cudaMemcpyAsync(kc.d_pos, kc.h_pos, 4, cudaMemcpyHostToDevice, kc.st));
             CK(cudaMemcpyAsync(kc.d_T, kc.h_wT, 4, cudaMemcpyHostToDevice, kc.st));
             CK(cudaMemcpyAsync(kc.d_snap, kc.h_snap, 4, cudaMemcpyHostToDevice, kc.st));
-            const bool lg = pos0 + T - 1 >= QSA_LONG;
+            const bool lg = pos0 + T - 1 >= WIN_LONG;
 #ifdef Q4E_TITAN
             CK(cudaGraphLaunch(lg ? (T <= titan_graph_t() ? kc.mexecL_t[T] : kc.mexecL) : (T <= titan_graph_t() ? kc.mexec_t[T] : kc.mexec), kc.st));
 #else
