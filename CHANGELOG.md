@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.2.0 - 2026-12-23
+
+The first release after 0.1.0. The engine is the one of 0.1.5, compared with 0.1.0 it writes 1.2 to 1.35 times as fast and reads long
+prompts 2.1 times as fast.
+
+- **Licence: Apache 2.0** for this project. The parts under the MIT licence keep it; `NOTICE` lists them, their texts are in `third_party/`.
+- New documents: models, settings, architecture, notes on Pascal cards, how to repeat the measurements, daily running, short answers,
+  contributing. README, setup and roadmap written again, with charts.
+- `docs/data/results.json` and `tools/charts.py`: the results for programs, and the charts drawn from them.
+- `tools/known_answers.py`: does an engine still give the same answers?
+- Tesla P100: this version builds for `sm_60`. The writing kernels built that way were run on a P40 (`bench/mb_small.cu`): all the same bits.
+  Never run on a P100.
+- Gone: the base engine's long document, its profiles and its bench, replaced by the ones above; `tools/expert_routes/switch_when_idle.sh`.
+
 ## 0.1.6 - 2026-12-23
 
 No change to the engine.

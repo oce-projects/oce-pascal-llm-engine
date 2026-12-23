@@ -1,0 +1,41 @@
+{
+ "machine": "2 x Tesla P40 24 GB, PCIe 3.0 x8, Xeon E5-2699 v4, 128 GB RAM, driver 580, CUDA 12.6",
+ "model": "Qwen4-35B-A3B, Q8_0",
+ "speed_tok_s": {
+  "versions": ["llama.cpp", "0.1.0", "0.2.0"],
+  "Python": [39.8, 124.7, 168.8],
+  "JavaScript": [35.3, 142.1, 187.6],
+  "Italian": [38.3, 88.9, 105.9],
+  "Python, thinking": [33.4, 99.5, 123.8],
+  "Reading": [503, 1112, 2345]
+ },
+ "speed_notes": "Temperature 0, thinking row at temperature 1. Reading: 104,611 tokens in the first two versions, 129,705 in the third. 0.2.0 has the engine of 0.1.5, 8-bit reading.",
+ "forty_requests": [
+  {"version": "0.1.3, first form", "total_s": 245.8, "reading_s": 179.0, "writing_tok_s": 126.1},
+  {"version": "0.1.3", "total_s": 238.1, "reading_s": 179.1, "writing_tok_s": 125.9},
+  {"version": "0.1.4, first form", "total_s": 232.3, "reading_s": 177.6, "writing_tok_s": 134.9},
+  {"version": "0.1.4", "total_s": 231.1, "reading_s": 176.6, "writing_tok_s": 137.3},
+  {"version": "0.1.5, f32 reading", "total_s": 231.7, "reading_s": 176.7, "writing_tok_s": 139.5},
+  {"version": "0.1.5, 16-bit reading", "total_s": 185.2, "reading_s": 117.7, "writing_tok_s": 136.9},
+  {"version": "0.1.5, 8-bit reading", "total_s": 140.7, "reading_s": 83.8, "writing_tok_s": 141.2}
+ ],
+ "quality_270_questions": {
+  "llama.cpp Q8_0": {"t0": 264, "t0.6": null},
+  "UD-Q6_K_XL": {"t0": 260, "t0.6": null},
+  "Q8_0, f32 reading": {"t0": 262, "t0.6": 261},
+  "Q8_0, 16-bit reading": {"t0": 260, "t0.6": 265},
+  "Q8_0, 8-bit reading": {"t0": 260, "t0.6": 262}
+ },
+ "window_ms_by_tokens": {
+  "0.1.1 (bench)": [12.85, 16.31, 19.46, 23.15, 26.42],
+  "0.1.2 (bench)": [11.25, 13.54, 16.05, 19.11, 22.20],
+  "0.1.4 (log)": [11.53, 13.73, 15.91, 18.22, 20.94],
+  "0.1.5 (log)": [11.51, 13.70, 15.89, 18.19, 20.39]
+ },
+ "three_cards_window_ms": {
+  "tokens": [1, 2, 3, 5],
+  "two cards": [12.43, 15.40, 18.73, 25.97],
+  "three cards, card to card": [10.87, 14.17, 17.56, 24.50],
+  "three cards, through host memory": [11.26, 14.48, 17.98, 24.80]
+ }
+}

@@ -1,0 +1,53 @@
+# How to repeat the measurements
+
+| To measure | Tool | Needs |
+|---|---|---|
+| speeds seen by a client | `tools/bench_speed.py` | a running server |
+| real work, in its order | `tools/replay/replay_requests.py` | a server just started, your own recorded requests |
+| the time of a window by its size | `tools/window_times.py` | the file of `Q4E_DRAFTLOG` |
+| what keeping conversations saves | `tools/replay/cache_sim.py`, `request_study.py` | recorded requests, no card |
+| how experts could be placed | `tools/expert_routes/routes_place.py` | the file of `Q4E_SELDUMP`, no card |
+| the same answers as before | `tools/known_answers.py` | a running server |
+| a single kernel | `engine-q4e/bench/mb_*.cu` | a free card |
+
+## Speeds
+
+```bash
+python3 tools/bench_speed.py http://HOST:PORT out.json
+```
+
+The same requests work with any OpenAI-compatible server, llama.cpp included. The long prompts are made of this repository's sources. They
+change with the version, so compare two engines from the same checkout.
+
+## Real work
+
+```bash
+python3 tools/replay/replay_requests.py requests.ndjson.gz engine.log http://HOST:PORT --first 200 --count 40 --limit 800
+```
+
+`requests.ndjson.gz` has one JSON a line: `{"event": "request", "body": {...}}`, with the body of a chat request. Ours are private and are not
+in this repository. Start the engine anew before each run, because kept conversations change the result.
+
+## A kernel
+
+Each bench names its build command in its first lines. Most compare the new kernel with the one it replaces, value by value:
+
+| Bench | Question |
+|---|---|
+| `mb_q8x.cu` | are the 8-bit experts right against double precision? |
+| `mb_small.cu` | do the short kernels give the same bits as the long ones? |
+| `mb_warps.cu` | one or two rows a warp? |
+| `mb_pf8.cu`, `mb_pf16.cu` | how fast and how exact is reading in whole numbers? |
+| `mb_switch.cu` | what does a change of kernel cost? |
+| `mb_win3.cu` | how long does a window take on two and on three cards? |
+| `test_pages.cpp` | does the store of conversations hold up? (no card) |
+
+## Rules we follow
+
+1. **One change at a time**, on the same requests, on an engine just started.
+2. **The bits first.** If the answers must be the same, a hash says so. If they may differ, 270 questions with known answers decide.
+3. **Clean waits.** Wait for the card between clearing a result and writing it (see [PASCAL_NOTES](PASCAL_NOTES.md#waiting-for-the-card)).
+4. **Say how many runs.** One run is one run. Differences of a few answers or of 1 % are noise.
+5. **Failures are written down** in [EXPERIMENTS.md](EXPERIMENTS.md), with their numbers.
+
+The charts are drawn from `docs/data/results.json` by `tools/charts.py`.

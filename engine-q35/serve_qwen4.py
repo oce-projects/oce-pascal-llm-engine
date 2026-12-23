@@ -2,7 +2,7 @@
 """serve_qwen4.py STRATA_DIR: Strata v0.2.9 taught Qwen4-35B-A3B: its chat template in the server (serve/frontend.py,
 serve/server.py) and its pre-tokenizer in the picture encoder (tools/vision/gguf_meta.h).
 
-The server's changes are behind the config's "family": "qwen4" (profile/qwen4-35b-q4_k_xl-768k.template.json sets it); a
+The server's changes are behind the config's "family": "qwen4" (the files of configs/ set it); a
 config without it runs as before, so one Strata checkout serves Flash-Next and Qwen4 alike. Seven changes:
   - the reasoning-effort words: Qwen4's template takes off / low / high (its default) / xhigh. A client's "medium" reads as high,
     "high" as high, "max" as xhigh, "none" turns thinking off (the template's empty <think></think>).
@@ -22,7 +22,7 @@ config without it runs as before, so one Strata checkout serves Flash-Next and Q
   - the parser's Qwen4 rules (frontend._QWEN4_PARSER, set by the same "family"), seen with Qwen4 through OpenCode: a declared
     tool written in another case is that tool (OpenCode's `bash` written `Bash`); a `</think>` right after closing inline
     code ends the thinking (Strata #8084); a reply that ends on "\n</" does not show it. Tests: engine-q35/serve_tests/.
-Idempotent: a file that has the change already is left alone. Run by setup.sh --model qwen4_35b.
+Idempotent: a file that has the change already is left alone. docs/SETUP.md says when to run it.
 """
 import re
 import sys

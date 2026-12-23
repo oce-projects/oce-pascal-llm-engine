@@ -1,0 +1,67 @@
+# Notes on programming Pascal cards
+
+What the work on this engine taught us about the Tesla P40 (GP102, `sm_61`). Each number was measured on that card unless the line says
+otherwise.
+
+## What the card has, and has not
+
+| | Tesla P40 | What it means |
+|---|---|---|
+| 32-bit floats | fast | the working format |
+| 16-bit float arithmetic | 1/64 of the 32-bit speed (GP104, same family) | a format to store in, never to compute in |
+| `dp4a`, `dp2a` | present | four products of bytes, or two of 16-bit numbers, in one instruction |
+| Memory | 24 GB at 347 GB/s, from its clock | the limit of every large product |
+| Clock at work | 1,529-1,531 MHz | already at its highest |
+| Power at work | 127 W writing, 161 W reading | the power limit does not hold it back |
+
+The Tesla P100 (`sm_60`) is the other way round: fast 16-bit floats, no `dp4a`.
+
+## Code has a size
+
+About 32 KB of code stay close to a processor. A writing window ran about 111 KB of kernels, one after the other, and read them again from
+memory each time. What a kernel loses when eight of them take turns:
+
+| Code of the kernel | Extra time |
+|---:|---:|
+| 1.6 KB | 0.01 us |
+| 2.9 KB | 1.27 us |
+| 5.6 KB | 3.32 us |
+| 10.9 KB | 6.85 us |
+
+With kernels of 10 to 100 us, launched hundreds of times a window, this is a lot. Long unrolls win in a bench that runs one kernel, and lose
+in the engine. **Time a kernel among its neighbours.**
+
+## Shared memory has lanes
+
+A block has 48 KB of shared memory, read in banks. Two threads of a warp that want the same bank wait for each other.
+
+- Storing the even groups before the odd ones took a 16-bit product from 9,141 to 6,875 us.
+- With 5 tokens, a product waited for its staged inputs more than for the weights. Two rows a warp read each input once: 66.9 to 55.9 us.
+- With 1 to 3 tokens the same trick gains nothing: there the weights are the limit.
+
+## More blocks, fewer registers
+
+Three blocks on a processor instead of two hide more waiting. They also leave fewer registers to each thread, and values spill to memory.
+The compiler does not warn: look at the spill count, then time it.
+
+## The link between two cards
+
+- Card-to-card writes work over PCIe between two P40.
+- Many small values: 4-byte slots with a sentinel instead of separate flags halve the bytes. One launch that writes, waits and adds takes
+  4.38 us, against 9.10 us for three steps.
+- For long reads the cards exchange 16-bit sums, which halves the bytes again. This changes the bits.
+
+## Waiting for the card
+
+`cudaMemset` runs in the default stream. A kernel in a non-blocking stream does not wait for it. A bench cleared its results after the kernel
+had written them, and reported a difference that was not there. Call `cudaDeviceSynchronize` between the two.
+
+## Same bits
+
+Sums of floats depend on their order. To change a kernel and keep every bit:
+
+1. keep the order of the sums, whatever the loops look like;
+2. compare all the output, not a sample;
+3. repeat, thousands of times: a race shows up once in a while.
+
+In whole numbers the order does not matter, and the sum of a block is exact. The rounding happens once, when the values become whole numbers.

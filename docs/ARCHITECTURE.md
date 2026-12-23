@@ -1,0 +1,96 @@
+# How the engine works
+
+About 22,000 lines of C++ and CUDA, without libraries. One process drives two cards and serves one conversation at a time (several at once are
+possible, see the end).
+
+```mermaid
+flowchart TB
+  A[Client] -->|OpenAI or Anthropic API| S[Strata server, Python]
+  S -->|lines on a pipe| E[q4e engine]
+  E --> C0[Card 0: half of every layer]
+  E --> C1[Card 1: half of every layer]
+  C0 <-->|sums, card to card| C1
+  E --> H[RAM: n-gram embeddings]
+```
+
+## The model
+
+Qwen4-35B-A3B has 40 layers. Three of four mix the tokens with a recurrence (gated delta net), one of four with attention. After it, each
+layer sends every token to 8 of 256 experts. Four parallel lanes, the hyper-connections, carry the values from layer to layer through two
+small mixers.
+
+## Both cards on every layer
+
+General engines give each card some of the layers, so one card waits while the other works. Here each card holds half of each part:
+
+| Part | On each card |
+|---|---|
+| Recurrence | half of the value heads, half of the key heads |
+| Attention | half of the query heads, one of the two key-value heads |
+| Experts | half of the rows of **every** expert |
+| Output | half of the vocabulary |
+| Mixers, router, n-gram part | the whole, on both |
+
+The mixer's output and the experts' output are then two partial sums. The cards exchange them directly over PCIe, twice a layer, and both add
+them in the same order. The two cards hold the same bits after every layer.
+
+Splitting every expert was compared with placing whole experts on cards, on recorded real work: nothing simpler is better
+([EXPERIMENTS](EXPERIMENTS.md#three-cards)).
+
+## Writing: windows
+
+A window computes the next token and checks up to 4 drafts at once.
+
+1. The draft layer of the model, or a look-up in the text so far, proposes tokens.
+2. The window runs them through the 40 layers together. The weights are read from memory once for all of them: this is the gain.
+3. Drafts are kept up to the first wrong one. The text is the same as without drafts.
+4. The draft layer runs right behind the window, on the cards, so the next drafts are ready.
+
+Each window size has its own kernels, prepared as a CUDA graph. A draft is proposed only when its measured chance pays for its row.
+
+## Reading: chunks
+
+A prompt goes through in chunks of 6,144 tokens, each in two halves: while one half waits for the exchange, the other works. Three kinds of
+arithmetic for the big products, with the same Q8_0 weights:
+
+| `Q4E_PF_INT` | Activations | Speed, 22,549 tokens | Same answers as f32 |
+|---|---|---:|---|
+| `0` | 32-bit floats | 1,149 tok/s | - |
+| `16` | 16-bit whole numbers | 1,870 tok/s | no, very close |
+| `8` | 8-bit whole numbers | 2,489 tok/s | no, close |
+
+## Memory of conversations
+
+The recurrent layers cannot go back: their state after 10,000 tokens does not contain the state after 9,000. So the engine keeps:
+
+- **Pages** of 512 positions of keys and values. Prompts with the same start share them.
+- **Marks**: copies of the recurrent state (33 MB a card) every 8,192 positions, before a prompt's last token, and where an earlier prompt
+  left the conversation.
+
+A new prompt starts from the last mark before the point where it differs. With 8 GB a card, forty recorded requests of a coding agent read
+about 194,000 tokens of 1,565,290.
+
+## Same bits, and when not
+
+Every change of speed is judged by one question: does it give the same bits? Same-bit changes need only a speed test. The others, such as
+reading in whole numbers, need a quality test and a decision. [RESULTS](RESULTS.md) says which is which.
+
+## Source files
+
+| File in `engine-q4e/src/` | What it holds |
+|---|---|
+| `q4e.cu` | loading, memory, window graphs, the round of drafts |
+| `q4e_win.cuh`, `q4e_small.cuh` | kernels of the writing windows; the short ones are in the second |
+| `q4e_pf.cuh`, `q4e_pf_read.cuh` | kernels and steps of prompt reading |
+| `q4e_pf8.cuh` | reading with 8-bit and 16-bit whole numbers |
+| `q4e_pages.hpp` | the kept conversations; no CUDA inside, tested without a card |
+| `q4e_serve.cpp` | the conversation with the server, sampling, draft policies |
+| `q4e_top.cuh` | the 64 best tokens, found on the card |
+| `gguf_min.cpp` | the reader of GGUF files |
+
+`engine-q35/serve_qwen4.py` teaches Strata's server the chat template and the tool calls of the model.
+
+## Several conversations
+
+`--batch 4` lets up to four conversations share a window. It comes from the base engine, was not measured here with 8-bit weights, and the
+short kernels were written for one conversation. The configurations use `--batch 1`.

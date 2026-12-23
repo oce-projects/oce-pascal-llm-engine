@@ -1,0 +1,2 @@
+https://github.com/Megla123/Scream-P100, commit b202038 (22 December 2026), MIT. Imported unchanged as the first commit of this repository;
+every change since is in the git history.

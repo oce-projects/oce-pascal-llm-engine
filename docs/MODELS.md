@@ -1,0 +1,80 @@
+# Models
+
+The engine is not general: its kernels are written for the exact shape of a model. This page says which models are done, which were studied,
+and what a new one takes. A model counts as **optimized** only when its speed and its answers were both measured.
+
+| Model | Kind | State | Before (tok/s) | With this engine (tok/s) | Right answers of 270 |
+|---|---|---|---:|---:|---:|
+| **Qwen4-35B-A3B**, Q8_0 | experts | **optimized** | 39.8 | **168.8** | 260 and 262 |
+| Qwen4-35B-A3B, UD-Q6_K_XL | experts | works | - | 135.5 (0.1.0) | 260 |
+| Qwen4-35B-A3B, UD-Q4_K_XL | experts | works | - | 132.2 (0.1.0) | not run |
+| Qwen3.6-35B-A3B, Q8_0 | experts | studied | 48.3 | - | - |
+| Qwen3.8-27B, Q8_0 | dense | studied | 7.3 | - | - |
+
+How the "before" numbers were taken, all on Tesla P40 cards of the same machine:
+
+- Qwen4: llama.cpp, two cards, a Python module of 900 tokens.
+- Qwen3.6: llama.cpp, three cards, short answers with tools, on a fine-tune of the model (4 December 2026).
+- Qwen3.8-27B: Ollama, chat in real use, on a fine-tune of the model (29 November 2026).
+
+They say where each model starts. They were not taken with one method, so they do not rank the models.
+
+## Best configuration
+
+| Model | File | Context | Memory used on the two cards |
+|---|---|---:|---:|
+| Qwen4-35B-A3B, Q8_0 | [`configs/p40-2x-q8.json`](../configs/p40-2x-q8.json) | 204,800 | 21.1 and 23.2 GiB of 24 |
+| Qwen4-35B-A3B, UD-Q6_K_XL | [`configs/p40-2x-q6.json`](../configs/p40-2x-q6.json) | 204,800 | not noted |
+
+The Q8_0 model file is 60.0 GB in two parts: 38.2 GB of weights for the cards and 21.8 GB of n-gram embeddings that stay in RAM.
+
+## How far the studied models are
+
+From the headers of the GGUF files:
+
+| | Qwen4-35B-A3B | Qwen3.6-35B-A3B | Qwen3.8-27B |
+|---|---:|---:|---:|
+| Width | 2,048 | 2,048 | 5,120 |
+| Layers | 40 | 40 | 64 |
+| Recurrent / attention layers | 30 / 10 | 30 / 10 | 48 / 16 |
+| Attention heads, key-value heads | 16, 2 | 16, 2 | 24, 4 |
+| Experts, picked by a token | 256, 8 | 256, 8 | none |
+| Rows of an expert, or of the dense part | 512 | 512 | 17,408 |
+| Hyper-connections | 4 lanes | none | none |
+| Sparse attention with an indexer | yes | no | no |
+| N-gram embeddings | yes | no | no |
+| Draft layer in the file | yes | yes | not in the file studied |
+
+### Qwen3.6-35B-A3B: the closest
+
+Same width, same experts, same recurrent layers, same heads. The kernels for experts, recurrence, dense products and the output head fit as
+they are. To write:
+
+1. The loader: other tensor names, and two pairs of matrices that Qwen4 stores joined.
+2. A layer without hyper-connections: a plain sum with its two norms, in place of the mixers.
+3. Attention over the whole context: Qwen4 looks at 2,048 chosen positions at most, Qwen3.6 at all of them. This is the real work, and it
+   makes long contexts slower to write.
+4. The draft layer, which has the same parts under other names.
+
+A window should cost less than Qwen4's, since the mixers go away. **Not tested.**
+
+### Qwen3.8-27B: a dense model
+
+Every token reads all the weights: 27.2 GB, against a few GB for a model with experts. The memory of the cards sets a ceiling that no kernel
+can pass. With 347 GB/s a card:
+
+| | Ceiling without drafts |
+|---|---:|
+| One card after the other, as general engines split it | 12.8 tok/s |
+| Both cards at the same time, as this engine works | 25.5 tok/s |
+
+Those are calculations, not measurements. Drafts can go past the ceiling, because one window reads the weights once for several tokens. The
+width is another one, so the kernels have to be written for it. **Not tested.**
+
+## Adding a model
+
+1. Compare its header with the table above. Same width and same experts: a port. Another width: new kernels.
+2. Measure it first with llama.cpp on the same cards, with `tools/bench_speed.py`. Without a "before" there is no result.
+3. Check every new kernel against a reference in double precision, as `engine-q4e/bench/mb_q8x.cu` does.
+4. Compare the first tokens and a set of questions with known answers against llama.cpp.
+5. Only then tune it, and add a line to the tables of this page.

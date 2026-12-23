@@ -1,63 +1,105 @@
+# oce-pascal-llm-engine
+
 [![Buy me a coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-d9342b?logo=buymeacoffee&logoColor=white)](https://buymeacoffee.com/oscarcontatoengineering)
 [![Donate via PayPal](https://img.shields.io/badge/Donate%20via%20PayPal-0070ba?logo=paypal&logoColor=white)](https://www.paypal.biz/OSCARCONTATO94)
 
-# oce-pascal-llm-engine
-
-![Version](https://img.shields.io/badge/version-0.1.6-blue)
+![Version](https://img.shields.io/badge/version-0.2.0-blue)
 ![CUDA](https://img.shields.io/badge/CUDA-12.x-76b900)
-![License](https://img.shields.io/badge/license-MIT-green)
+![License](https://img.shields.io/badge/license-Apache%202.0-green)
 
-An LLM engine for NVIDIA **Pascal** cards with 24 GB (Tesla P40, `sm_61`). It runs **Qwen4-35B-A3B** and aims at three things: 8-bit
-weights, one card, and three cards.
+An LLM engine for NVIDIA **Pascal** cards, made to give old Tesla P40 cards the speed that general engines leave on the table. It runs
+**Qwen4-35B-A3B with 8-bit weights on two P40**, writes code at about 170 tokens per second and reads long prompts at about 2,300, behind
+an OpenAI-compatible API.
 
-It starts from **q4e**, written by Megla123 in [Scream-P100](https://github.com/Megla123/Scream-P100), and goes its own way from there.
-If this engine is useful to you, that author's work is the reason: see [NOTICE.md](NOTICE.md) and their
-[Ko-fi](https://ko-fi.com/megla123).
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/speed-dark.svg">
+  <img alt="Tokens per second on two Tesla P40: llama.cpp, version 0.1.0 and version 0.2.0" src="docs/images/speed-light.svg">
+</picture>
 
-**Status: experimental, version 0.1.6.** Measured on one machine.
-
-| | State |
-|---|---|
-| Two cards, 4-bit and 6-bit experts | works (from q4e) |
-| Two cards, **8-bit experts (Q8_0)** | works, added here |
-| One card | planned |
-| Three cards | measured on a bench only: about 1.07 times as fast, so not built |
-
-## Numbers
-
-Two Tesla P40 24 GB, one conversation, one run each, speeds seen by the client. Tokens per second:
-
-| | llama.cpp, Q8_0 | 0.1.0, Q8_0 | now, Q8_0 |
+| Two Tesla P40, Q8_0, tokens per second | llama.cpp | This engine | Times |
 |---|---:|---:|---:|
-| Python module, temperature 0 | 39.8 | 124.7 | **168.8** |
-| Italian prose, temperature 0 | 38.3 | 88.9 | **105.9** |
-| Python with thinking, temperature 1 | 33.4 | 99.5 | **123.8** |
-| A file written again with small changes | 35.6 | 238.1 | **216.1** |
-| Reading a prompt of over 100,000 tokens | 503 | 1,112 | **2,345** |
+| Writing Python | 39.8 | **168.8** | 4.2 |
+| Writing JavaScript | 35.3 | **187.6** | 5.3 |
+| Writing Italian prose | 38.3 | **105.9** | 2.8 |
+| Python with thinking | 33.4 | **123.8** | 3.7 |
+| Reading a prompt of over 100,000 tokens | 503 | **2,345** | 4.7 |
 
-Forty recorded requests of a coding agent: 245.8 s with the first 0.1.3, **140.7 s** now.
+One conversation, one run each, one machine. llama.cpp ran without speculative drafts, this engine uses them. The two long prompts are not
+the same text. Everything about how it was measured, and the quality of the answers, is in [docs/RESULTS.md](docs/RESULTS.md).
 
-llama.cpp ran without speculative drafts; this engine uses them. "Now" is 0.1.5 with 8-bit activations while prompts are read: faster,
-and not the same arithmetic. On 270 questions with checked answers it gives 260 and 262 right against 262 and 261 without. The file written
-again is not the same file in the two versions.
+**Status: experimental.** It is in daily use on the machine it was measured on, and has not been tried on another.
 
-- [docs/RESULTS.md](docs/RESULTS.md): every version side by side, quality included.
-- [docs/EXPERIMENTS.md](docs/EXPERIMENTS.md): everything that was tried, three cards and the failures too.
+## Models
+
+| Model | Kind | State | Before | With this engine |
+|---|---|---|---:|---:|
+| **Qwen4-35B-A3B**, Q8_0 | experts | **optimized** | 39.8 | **168.8** |
+| Qwen4-35B-A3B, UD-Q6_K_XL | experts | works, last measured with 0.1.0 | - | 135.5 |
+| Qwen4-35B-A3B, UD-Q4_K_XL | experts | works, last measured with 0.1.0 | - | 132.2 |
+| Qwen3.6-35B-A3B, Q8_0 | experts | studied, not supported yet | 48.3 | - |
+| Qwen3.8-27B, Q8_0 | dense | studied, not supported yet | 7.3 | - |
+
+Tokens per second while writing. What each model needs, and how its "before" was measured: [docs/MODELS.md](docs/MODELS.md).
+
+## Cards
+
+| Cards | State |
+|---|---|
+| Two Tesla P40 24 GB | measured, in daily use |
+| Two Tesla P100 16 GB | builds, never run on the card. The Q8_0 file does not fit in 2 x 16 GB: a 4-bit one is needed |
+| One card | not supported: the engine needs two |
+| Three cards | measured on a bench, about 1.07 times as fast: not built ([why](docs/EXPERIMENTS.md#three-cards)) |
+
+## Start
+
+```bash
+export DATA=/data/oce-pascal            # a folder with 100 GB free
+git clone https://github.com/oce-projects/oce-pascal-llm-engine $DATA/repo
+docker build -t oce-pascal:cuda12.6 $DATA/repo/docker
+docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e ARCH=sm_61 -v $DATA:/data -w /data/repo \
+  oce-pascal:cuda12.6 bash engine-q4e/build.sh
+```
+
+Then the server, the model and the first request: [docs/SETUP.md](docs/SETUP.md).
 
 ## Where the speed comes from
 
-- **Whole-number arithmetic for reading prompts** (`dp4a`), which Pascal's P40 has and its P100 has not.
-- **Short kernels.** Pascal keeps little code close to its cores: less code, the same sums, faster windows.
-- **Conversations kept in shared pages**, so that a prompt that starts like an earlier one is not read again.
+```mermaid
+flowchart LR
+  P[Prompt] --> K{Start already kept?}
+  K -- yes --> R2[Read only what is new]
+  K -- no --> R1[Read it all, 8-bit whole numbers]
+  R1 --> W[Window of up to 5 tokens]
+  R2 --> W
+  W --> C[Keep the drafts that are right]
+  C --> D[Draft the next tokens]
+  D --> W
+  C --> T[Text]
+```
+
 - **Both cards work on every layer.** Each holds half of every expert, instead of waiting for the other card's layers.
-- **Drafts.** The model's own MTP layer and a look-up in the prompt propose the next tokens; the engine checks several at once.
-- **Kernels for one model on one family of cards**, in 32-bit floats: a P40 has almost no 16-bit float speed.
-- **The cards talk to each other directly** (P2P), and each step runs as one prepared CUDA graph.
+- **Drafts.** The model's own draft layer and a look-up in the text propose up to 4 tokens; one window checks them all.
+- **Whole numbers for reading.** The P40 multiplies bytes four at a time (`dp4a`), an instruction the P100 lacks.
+- **Short kernels.** A Pascal processor keeps about 32 KB of code at hand: less code, the same sums, faster windows.
+- **Shared pages.** A prompt that starts like an earlier one is read only from where it differs.
 
-## Use
+More in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/PASCAL_NOTES.md](docs/PASCAL_NOTES.md).
 
-See [docs/SETUP.md](docs/SETUP.md). What comes next is in [docs/ROADMAP.md](docs/ROADMAP.md).
+## Documents
 
-## Licence
+| Read | For |
+|---|---|
+| [SETUP](docs/SETUP.md) | installing, the first request, what can go wrong |
+| [SETTINGS](docs/SETTINGS.md) | every option that matters, and the values measured best |
+| [MODELS](docs/MODELS.md) | models done, models studied, what a new one takes |
+| [RESULTS](docs/RESULTS.md) | speed, quality and window times, version by version |
+| [EXPERIMENTS](docs/EXPERIMENTS.md) | everything that was tried, the failures too |
+| [BENCHMARKS](docs/BENCHMARKS.md) | how to repeat each measurement |
+| [ARCHITECTURE](docs/ARCHITECTURE.md) | how the engine works |
+| [PASCAL_NOTES](docs/PASCAL_NOTES.md) | what we learnt about programming these cards |
+| [OPERATIONS](docs/OPERATIONS.md) | changing engine without surprises, logs, going back |
+| [FAQ](docs/FAQ.md) and [ROADMAP](docs/ROADMAP.md) | short answers, what comes next |
 
-MIT, see [LICENSE](LICENSE) and [NOTICE.md](NOTICE.md).
+## Licence and credits
+
+[Apache 2.0](LICENSE). The engine grew from q4e, by Megla123 (MIT); [NOTICE](NOTICE) lists the parts that stay under their own licence.

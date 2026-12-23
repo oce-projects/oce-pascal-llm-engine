@@ -2,11 +2,15 @@
 
 One machine: Xeon E5-2699 v4, 128 GB RAM, two of three Tesla P40 24 GB on PCIe x8, driver 580, CUDA 12.6 in a container. Model:
 Qwen4-35B-A3B. One conversation at a time. 22 and 23 December 2026. Each number is one run unless it says otherwise. What was tried on
-the way, and what did not work, is in [EXPERIMENTS.md](EXPERIMENTS.md).
+the way, and what did not work, is in [EXPERIMENTS.md](EXPERIMENTS.md). How to repeat it: [BENCHMARKS.md](BENCHMARKS.md). The same numbers
+for programs: [`data/results.json`](data/results.json).
+
+Version 0.2.0 has the engine of 0.1.5: only documents, tools and the licence changed.
 
 ## Where it started, where it is
 
-Speeds seen by the client (`tools/bench_speed.py`). llama.cpp ran without speculative drafts; this engine uses them.
+Speeds seen by the client (`tools/bench_speed.py`). llama.cpp ran without speculative drafts; this engine uses them. With its own drafts
+llama.cpp went from 38.8 to 44.8 tok/s in another test (4 December 2026, eight short answers with tools, three P40, a fine-tune of the model).
 
 | | llama.cpp, Q8_0 | 0.1.0, Q8_0 | 0.1.5, Q8_0, 8-bit reading |
 |---|---:|---:|---:|
@@ -28,6 +32,11 @@ Speeds seen by the client (`tools/bench_speed.py`). llama.cpp ran without specul
 
 The most telling test: the same 40 requests of real work, in their order, up to 800 tokens a reply, on an engine just started
 (`tools/replay/replay_requests.py`). 1,565,290 prompt tokens, about 194,000 of them read, the rest kept from earlier requests.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/requests-dark.svg">
+  <img alt="Time of the same forty requests, version by version" src="images/requests-light.svg">
+</picture>
 
 | Version | Whole (s) | Reading (s) | Writing (tok/s) |
 |---|---:|---:|---:|

@@ -149,6 +149,12 @@ included):
 | 4,097 - 16,384 | 106 | 14.1 % | 1,162 |
 | more | 102 | 52.2 % | 1,242 |
 
+## Building for the Tesla P100
+
+The engine of 0.1.5 builds for `sm_60` with CUDA 12.6 and gcc 13. `mb_small.cu`, built for `sm_60` and run on a P40, compared the short
+writing kernels with the long ones for windows of 1, 2, 3 and 5 tokens: no different value. That says the kernels are right, not how fast a
+P100 runs them. The whole engine was not started that way.
+
 ## Two mistakes worth knowing
 
 - A bench reported a difference that was not there: `cudaMemset` runs in the null stream, a non-blocking stream does not wait for it, and

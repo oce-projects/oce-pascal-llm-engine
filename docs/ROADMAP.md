@@ -2,12 +2,16 @@
 
 Rule: a change goes in only with its speed measured and its answers checked against the version before it.
 
-Done: 8-bit weights with the 270-question bench and 204,800 positions; drafts, chunk size and conversation cache set by measurements;
-8-bit and 16-bit prompt reading. See [EXPERIMENTS.md](EXPERIMENTS.md).
+**Done:** 8-bit weights, 204,800 positions, short kernels, tuned drafts, conversations in shared pages, 8-bit and 16-bit reading. See
+[EXPERIMENTS.md](EXPERIMENTS.md).
 
-1. **One card.** The engine stops with fewer than two cards. One P40 cannot hold the 8-bit or 6-bit experts: this needs a smaller
-   quantisation, or part of the experts in RAM.
-2. **Three cards.** Measured at about 1.07 times for one conversation: not worth it for speed. Still open as room: a longer context, or a
-   second conversation.
-3. **PCIe x16.** The two cards sit on x8 here. A reading in whole numbers waits for the exchanges: not tested on x16.
-4. **An installer** that does docs/SETUP.md.
+| Next | Why | State |
+|---|---|---|
+| Qwen3.6-35B-A3B | same width, experts and recurrence as Qwen4: the closest model | studied ([MODELS](MODELS.md)) |
+| A dense model, Qwen3.8-27B | to see how far two cards at the same time bring it | studied; needs its own kernels |
+| Tesla P100 | the other large Pascal card | builds, kernels right on a P40; needs the card |
+| PCIe x16 | the two cards sit on x8 here | not tested |
+| One card | needs a smaller quantisation, or experts in RAM | idea |
+| An installer | to do what [SETUP.md](SETUP.md) says | idea |
+
+**Left out:** three cards, for speed (about 1.07 times). They could still give room for a longer context or a second conversation.

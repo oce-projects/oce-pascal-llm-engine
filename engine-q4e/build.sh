@@ -1,21 +1,19 @@
 #!/usr/bin/env bash
-# engine-q4e/build.sh [--p5000]: q4e, our own engine for Qwen4-35B-A3B on two Tesla P100s. Two CUDA files (src/q4e.cu with its
-# headers, src/q4e_d2.cu) and two plain C++ files; no CMake, no third-party code.
+# engine-q4e/build.sh [--p5000]: the engine for two Pascal cards. Two CUDA files (src/q4e.cu with its headers, src/q4e_d2.cu) and two
+# plain C++ files; no CMake, no third-party code.
 #
-#   bash engine-q4e/build.sh                          # nvcc from PATH, host compiler according to the toolkit
-#   CUDA=/usr/local/cuda-12.4 bash engine-q4e/build.sh
+#   ARCH=sm_61 bash engine-q4e/build.sh               # two Tesla P40, or other GP102 cards: build/q4e
+#   bash engine-q4e/build.sh                          # two Tesla P100 (sm_60)
+#   CUDA=/usr/local/cuda-12.4 ARCH=sm_61 bash engine-q4e/build.sh
 #   BENCH=1 bash engine-q4e/build.sh                  # also the chunked-read bench (build/pf_bench)
 #   bash engine-q4e/build.sh --p5000                  # two Quadro P5000 (sm_61), build-p5000/q4e
 #   F16=1 bash engine-q4e/build.sh --p5000            # comparison build: the P100's f16 prompt path on sm_61, build-f16/
 #
-# --p5000: the same sources for two Quadro P5000 (sm_61, docs/Q4E.md#two-quadro-p5000-16-gb) into build-p5000/. GP104's FP16
-# arithmetic runs at 1/64 of f32, so the prompt path's tiles and products are f32 there (k_gemm32); the decode windows were f32
-# already. The P100 build (default, sm_60) is unchanged. CUDA 12.x: CUDA 12.0 cannot build q4e's host code with the profiles'
-# compiler, and scripts/toolchain.sh picks g++-12 / 13 / 14 by the toolkit's version.
+# From sm_61 on, 16-bit float arithmetic runs at 1/64 of f32, so the prompt path is f32 there; the windows always are. CUDA 12.x: CUDA 13
+# has no Pascal, and scripts/toolchain.sh picks g++-12 / 13 / 14 by the toolkit's version.
 #
-# Output: engine-q4e/build/q4e (--p5000: engine-q4e/build-p5000/q4e). src/q4e.cu is one large translation unit (every window size
-# has its own kernels and graphs): it compiles in 6-10 minutes on one core and takes ~3 GB of RAM. Never build beside a loaded
-# engine on a machine that is short of RAM.
+# src/q4e.cu is one large translation unit (every window size has its own kernels and graphs): it compiles in 6-10 minutes on one core
+# and takes about 3 GB of RAM. Never build beside a loaded engine on a machine that is short of RAM.
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 ROOT=$(cd "$HERE/.." && pwd)
@@ -44,7 +42,7 @@ if [ "$P5000" = 1 ]; then
   if [ "$F16" = 1 ]; then B=${B:-$HERE/build-f16}; else B=${B:-$HERE/build-p5000}; fi
 else B=${B:-$HERE/build}; fi
 mkdir -p "$B"
-# ARCH=sm_61: Titan Xp and other GP102 cards (Q4E_TITAN: docs/Q4E.md, "Titan Xp"); Q4E_NVFLAGS: more nvcc flags.
+# ARCH=sm_61: Tesla P40, Titan Xp and other GP102 cards (Q4E_TITAN); Q4E_NVFLAGS: more nvcc flags.
 # --p5000 is the P5000 path instead (Q4E_F32): sm_61 without Q4E_TITAN.
 # ARCH=sm_52: Tesla M40 (Maxwell, no f16 arithmetic): the same f32 prompt path as the Titan build, src/q4e_sm52.cuh's __hfma2
 TITAN=()

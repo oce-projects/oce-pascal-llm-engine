@@ -1,0 +1,16 @@
+oce-pascal-llm-engine
+Copyright 2026 Oscar Contato
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+This product includes software under the MIT License. Those parts stay under it; their notices are in third_party/:
+
+- q4e, from Scream-P100 (Copyright (c) 2026 Megla123; Copyright (c) 2026 Niko1221 and the Strata contributors), the base of
+  engine-q4e/, engine-q35/ and scripts/, changed since: third_party/scream-p100/LICENSE
+- ggml: the IQ3_S grid and the IQ4 look-up table in engine-q4e/src/q4e_iq.cuh: third_party/ggml/LICENSE
+- sFNX (Copyright (c) 2026 John Fink): engine/data/draft_vocab_sl.bin: third_party/sfnx/LICENSE
+
+The thread layout of k_pf_qsa2 follows an idea of Project Neo (https://github.com/JahadTK/Project-Neo, MIT).
+
+Not included: the model files, under their owners' licences, and Strata's server (https://github.com/Niko1221/Strata, MIT), which is
+installed beside the engine and speaks to it: third_party/strata/LICENSE
