@@ -68,6 +68,7 @@
 #include "q4e_fast.cuh"
 #include "q4e_kern.cuh"
 #include "q4e_win.cuh"
+#include "q4e_small.cuh"
 #include "q4e_top.cuh"
 #include "q4e_serve.hpp"
 #include "q4e_d2.hpp"
@@ -728,6 +729,8 @@ struct Card {
     int* d_T = nullptr;
     unsigned* d_rcnt = nullptr;     // k_router's count of finished blocks
     float* ck = nullptr;            // a copy of the recurrent states (Engine::save_ckpt)
+    float* x_slot4 = nullptr;              // k_xchgc_s's slots of 4 bytes: the other card's, this one's
+    volatile unsigned* r_slot4 = nullptr;
     unsigned* d_gcnt = nullptr;     // k_w_getc's
     int* d_snap = nullptr;          // 1: the window keeps snapshots of the recurrent states (a draft window)
     int* h_snap = nullptr;
@@ -2076,6 +2079,18 @@ struct Engine {
                     k[c].r_slot8 = (unsigned long long*) (dp8 + (1 - c) * s8);
                 }
             }
+            {   // k_xchgc_s's slots, empty
+                uint8_t* h4;
+                CK(cudaHostAlloc((void**) &h4, 2 * sb, cudaHostAllocMapped | cudaHostAllocPortable));
+                std::memset(h4, 0xFF, 2 * sb);
+                for (int c = 0; c < 2; ++c) {
+                    CK(cudaSetDevice(k[c].dev));
+                    uint8_t* dp4;
+                    CK(cudaHostGetDevicePointer((void**) &dp4, h4, 0));
+                    k[c].x_slot4 = (float*) (dp4 + c * sb);
+                    k[c].r_slot4 = (volatile unsigned*) (dp4 + (1 - c) * sb);
+                }
+            }
             for (int c = 0; c < 2; ++c) {
                 CK(cudaSetDevice(k[c].dev));
                 uint8_t* dp;
@@ -2106,6 +2121,7 @@ struct Engine {
         float* rs[2];
         unsigned* rf[2];
         unsigned long long* r8[2];
+        unsigned* r4[2];
         for (int c = 0; c < 2; ++c) {
             CK(cudaSetDevice(k[c].dev));
             {   // p2p_probe may have turned it on already
@@ -2118,8 +2134,12 @@ struct Engine {
             CK(cudaMemset(rf[c], 0, 128));
             CK(cudaMalloc(&r8[c], (size_t) XR * TMAX * N * 8));
             CK(cudaMemset(r8[c], 0, (size_t) XR * TMAX * N * 8));
+            CK(cudaMalloc(&r4[c], sb));
+            CK(cudaMemset(r4[c], 0xFF, sb));
         }
         for (int c = 0; c < 2; ++c) {
+            k[c].x_slot4 = (float*) r4[1 - c];
+            k[c].r_slot4 = r4[c];
             k[c].x_slot8 = r8[1 - c];
             k[c].r_slot8 = r8[c];
         }
@@ -2452,6 +2472,11 @@ struct Engine {
     static void gq8(const Card& kc, const Mat& m, const float* X, int ldx, float* Y, int ldy, float scale, int acc, const float* gs, int gstride) {
         constexpr int RPW = T == 5 ? 2 : 1;
         const size_t sm = (size_t) T * (2048 + 256) * 4;
+        if (small("smdense") && scale == 1.f && !acc && !gs) {
+            static const int bs = occupancy(k_gq8_s<2048, T>, 256, sm);
+            k_gq8_s<2048, T><<<std::min((m.nrows + 7) / 8, nsm() * bs), 256, sm, s_side ? kc.st2 : kc.st>>>(m.q8, m.q8d, X, ldx, Y, ldy, m.nrows);
+            return;
+        }
         if constexpr (T >= 3) {   // Q4E_ON=gq8w (8 Dec, off by default): blocks of 16 warps (the same rows a warp, the same sums)
             if (on("gq8w")) {
                 static const int bps16 = occupancy(k_gq8<RPW, 2048, T, false, 16>, 512, sm);
@@ -2645,6 +2670,13 @@ struct Engine {
             k_w_getc<<<dim3(D / 256, s_T), 256, 0, kc.st>>>(kc.w_part, kc.r_slot, kc.r_flag, kc.cnt, kc.d_gcnt, kc.c, kc.w_res, kc.w_li, kc.w_sqp);
             return;
         }
+        if (!none && s_T >= 1 && s_T <= envn("Q4E_XCS_MAX", TS) && !off("small") && !off("xcs") && !kc.xt && !skip("combine") &&
+            !(mixer_next && s_T <= TG && !skip("hc") && on("cb"))) {   // k_xchgc_s: the exchange and the combine in one launch, half the bytes
+            if (next) l2_side(kc, next->q8, (size_t) next->nrows * next->ncols);
+            k_xchgc_s<<<dim3(XCB, s_T), N / XCB, 0, kc.st>>>(kc.w_part, kc.x_slot4, kc.r_slot4, kc.cnt, kc.d_gcnt, kc.c, kc.w_res, kc.w_li, kc.w_sqp);
+            mark(kc, "w_xchg");
+            return;
+        }
         if (none) {
             w_exchange(kc);
         } else if (kc.x_slot8 && s_T >= 1 && s_T <= 3 && !off("xw8")) {
@@ -2654,12 +2686,17 @@ struct Engine {
             const bool cb_next = mixer_next && s_T <= TG && !skip("combine") && !skip("hc") && on("cb");
             // the exchange and the combine in one kernel at T 1 (5 Dec, the same bits: T 1 8.48-8.55 against 8.64-8.66 ms; at T 2 / 3 one
             // block makes the combine too slowly: +0.17 / +0.64 ms); Q4E_OFF=xc: k_w_xchg8 + k_w_combine
-            if (s_T == 1 && !off("xone") && !off("xc") && !skip("combine") && !cb_next) {
+            if (s_T == 1 && !off("xone") && !off("xc") && !skip("combine") && !cb_next && !on("smx1")) {
                 k_w_xchg8c<1><<<1, 1024, 0, kc.st>>>(kc.w_part, kc.x_slot8, kc.r_slot8, kc.cnt, kc.c, kc.w_res, kc.w_li, kc.w_sqp);
                 mark(kc, "w_xchg");
                 return;
             }
-            if (!off("xone")) {   // put and get in one kernel (Q4E_OFF=xone: two)
+            if (!off("xone") && !kc.xt && small("smx")) {
+                with_T([&](auto tt) {
+                    constexpr int T = decltype(tt)::value;
+                    if constexpr (T <= 3) k_xchg8_s<T><<<1, 1024, 0, kc.st>>>(kc.w_part, kc.x_slot8, kc.r_slot8, kc.cnt, kc.w_full, kc.c);
+                });
+            } else if (!off("xone")) {   // put and get in one kernel (Q4E_OFF=xone: two)
                 k_w_xchg8<<<1, 1024, 0, kc.st>>>(kc.w_part, kc.x_slot8, kc.r_slot8, kc.cnt, kc.w_full, kc.c, kc.d_T, kc.xt);
             } else {
                 k_w_put8<<<1, 1024, 0, kc.st>>>(kc.w_part, kc.x_slot8, kc.cnt, kc.d_T);
@@ -2816,7 +2853,18 @@ struct Engine {
                     static const int bps = occupancy(k_hcA<RA, T>, 256, sm);
                     const int full = (di.nrows + 8 * RA - 1) / (8 * RA);
                     const int gx = T >= 4 ? std::min(full, std::max(1, nsm() * bps / HC)) : full;
-                    if (cb) {
+                    if (!cb && !on("hclo") && small("smhc")) {
+                        // the grids for a P40's 30 SMs (bench/mb_tune.cu, 23 Dec: from 3 tokens on a block an SM, each stages its stream once
+                        // and takes 2 or 3 rows a warp: T 3 15.25 -> 13.27 us, T 5 21.69 -> 16.97)
+                        if constexpr (T == 1)
+                            k_hcA_s<T, 16><<<dim3((di.nrows + 15) / 16, HC), 512, sm, kc.st>>>(kc.w_res, norm, kc.w_sqp, EPS, di.q8, di.q8d, di.nrows, kc.w_lip);
+                        else if constexpr (T == 2)
+                            k_hcA_s<T, 32><<<dim3(nsm() > 36 ? 9 : 5, HC), 1024, sm, kc.st>>>(kc.w_res, norm, kc.w_sqp, EPS, di.q8, di.q8d, di.nrows, kc.w_lip);
+                        else
+                            k_hcA_s<T, 16><<<dim3(std::min((di.nrows + 15) / 16, nsm() / HC), HC), 512, sm, kc.st>>>(kc.w_res, norm, kc.w_sqp, EPS, di.q8, di.q8d,
+                                                                                                                  di.nrows, kc.w_lip);
+                        k_hcB_s<T, 32><<<N / 32, 256, 0, kc.st>>>(kc.w_res, norm, kc.w_sqp, EPS, kc.w_lip, kc.w_li, up.q8, up.q8d, kc.w_mixed);
+                    } else if (cb) {
                         static const int bpc = occupancy(k_hcA<RA, T, true>, 256, sm);
                         const int gxc = T >= 4 ? std::min(full, std::max(1, nsm() * bpc / HC)) : full;
                         k_hcA<RA, T, true><<<dim3(gxc, HC), 256, sm, kc.st>>>(kc.w_res, norm, kc.w_sqp, EPS, di.q8, di.q8d, di.nrows, kc.w_lip,
@@ -2859,8 +2907,10 @@ struct Engine {
     }
     // Q4E_SKIP=moe,shared,route,gdn,attn,head,hc,combine: timing only (wrong answers), those pieces left out of the window graphs
     // Q4E_OFF=getc,gdn,shdown: the small graphs without that fused kernel (the same bits either way)
+    static inline std::string s_set;   // Q4E_BENCH_SETS: the set being timed, "-name" as in Q4E_OFF, "+name" as in Q4E_ON
     static bool off(const char* what) {
         static const std::string v = [] { const char* e = std::getenv("Q4E_OFF"); return std::string(e ? e : ""); }();
+        if (!s_set.empty() && (" " + s_set + " ").find(" -" + std::string(what) + " ") != std::string::npos) return true;
         return !v.empty() && ("," + v + ",").find("," + std::string(what) + ",") != std::string::npos;
     }
     // 8 Dec: the exact levers measured faster are on by default (DEF_ON; Q4E_OFF=name turns one off), Q4E_ON lists the others
@@ -2868,9 +2918,13 @@ struct Engine {
     static bool on(const char* what) {
         static const std::string v = [] { const char* e = std::getenv("Q4E_ON"); return std::string(e ? e : ""); }();
         const std::string w = "," + std::string(what) + ",";
+        if (!s_set.empty() && (" " + s_set + " ").find(" +" + std::string(what) + " ") != std::string::npos) return true;
         if (!v.empty() && ("," + v + ",").find(w) != std::string::npos) return true;
         return std::string(DEF_ON).find(w) != std::string::npos && !off(what);
     }
+    // the kernels with less code (q4e_small.cuh, 22 Dec: the same bits) in the windows of up to TG tokens; Q4E_OFF=small: none of them,
+    // Q4E_OFF=smdense,smhc,smroute,smgu,smdown,smgdn,smx: those not
+    static bool small(const char* what) { return s_T >= 1 && s_T <= TG && !off("small") && !off(what); }
     // the per-token kernels' rows of blocks: TMAX (a block past T returns), or with Q4E_ON=tgrid (7 Dec, P1) a graph of exactly T
     // rows launches T (an exact T graph: 480 empty blocks of k_w_combine less at T 1 .. 30 at T 15, 80 times a window). The same
     // blocks do the work: the same bits
@@ -2951,6 +3005,12 @@ struct Engine {
                 if (gdnf && !skip("gdn"))   // k_w_gdn: conv + recurrence in one kernel, the same bits
                     with_T([&](auto tt) {
                         constexpr int T = decltype(tt)::value;
+                        if constexpr (T <= TG)
+                            if (small("smgdn")) {
+                                k_gdn_s<T, 80><<<16, 128, 0, kc.st>>>(kc.w_qkvz, 6176, L.conv_w, L.conv_st, L.snapC, L.S, L.dt_bias, L.ssm_a, L.ssm_norm,
+                                                                      kc.w_go, 16, EPS, L.snapS, kc.d_snap);
+                                return;
+                            }
                         if (!off("gdnsm"))   // 96 of the state column's rows in registers, 32 in shared memory (Q4E_OFF=gdnsm: all 128)
                             k_w_gdn<T, 96><<<16, 128, 0, kc.st>>>(kc.w_qkvz, 6176, L.conv_w, L.conv_st, L.snapC, L.S, L.dt_bias, L.ssm_a, L.ssm_norm,
                                                                   kc.w_go, 16, EPS, L.snapS, kc.d_snap);
@@ -3202,8 +3262,12 @@ struct Engine {
             const bool krouter = s_T && s_T <= TG;
             // the windows of up to TG: the router and the shared expert's gate|up + swiglu in one kernel, no second stream (5 Dec;
             // the same bits; Q4E_OFF=rsh: k_router and the second stream)
-            const bool rsh = krouter && s_T <= 3 && rw != 4 && !skip("route") && !skip("shared") && !off("rsh");   // 1..3: two blocks an SM
-            const bool side = side_on && s_T > 0 && !skip("shared") && !rsh;
+            const bool smr = krouter && small("smroute");   // k_router_s, the shared gate|up through k_gq8_s: less code than k_router_sh
+            const bool rsh = krouter && s_T <= 3 && rw != 4 && !skip("route") && !skip("shared") && !off("rsh") && !smr;   // 1..3: two blocks an SM
+            // the shared gate|up as they are to k_moe_down_s, which makes their product: no k_w_swiglu
+            const bool smd = small("smdown") && L.d_type == T_Q8_X && FFH == 256 && !rsh && !skip("moe") && !skip("shared") && !off("shdown");
+            const bool gush = smd && small("smgu") && L.gu_type == T_Q8_X && !off("gush");   // the shared gate|up in the experts' launch
+            const bool side = side_on && s_T > 0 && !skip("shared") && !rsh && !smd;
             if (rsh)
                 with_T([&](auto tt) {
                     constexpr int T = decltype(tt)::value;
@@ -3244,7 +3308,14 @@ struct Engine {
                     // Q4E_ROUTER_W=4: 4 warps (rows) a block; 8 by default (one wave of blocks even with T x 8 KB of x each; 5 Dec: T 5
                     // 18.98 against 19.94 ms, T 4 16.38 / 16.68, T 1 8.78 / 8.83)
                     if constexpr (T <= TG) {
-                        if (rw != 4 && L.router_bf)   // (Q4E_ON=rbf)
+                        if (smr) {
+                            if (L.router_bf)
+                                k_router_s<T, true><<<(NEXP + 1 + 7) / 8, 256, 0, kc.st>>>((const float*) L.router_bf, kc.w_mixed, N, kc.w_rlog, NEXP + 1,
+                                                                                          NEXP + 1, kc.d_rcnt, kc.w_sel, kc.w_wsel);
+                            else
+                                k_router_s<T><<<(NEXP + 1 + 7) / 8, 256, 0, kc.st>>>((const float*) L.router.d, kc.w_mixed, N, kc.w_rlog, NEXP + 1, NEXP + 1,
+                                                                                    kc.d_rcnt, kc.w_sel, kc.w_wsel);
+                        } else if (rw != 4 && L.router_bf)   // (Q4E_ON=rbf)
                             k_router<T, 8, true><<<(NEXP + 1 + 7) / 8, 256, 0, kc.st>>>((const float*) L.router_bf, kc.w_mixed, N, kc.w_rlog,
                                                                                        NEXP + 1, NEXP + 1, kc.d_rcnt, kc.w_sel, kc.w_wsel);
                         else if (rw != 4)
@@ -3286,7 +3357,13 @@ struct Engine {
                         static const int wt = [] { const char* v = std::getenv("Q4E_MOEWAVE_T"); return v ? std::atoi(v) : 7; }();
                         return off("moewave") || s_T < wt ? full : std::min(full, std::max(1, (nsm() * bps + s_T - 1) / s_T));
                     };
-                    if (!nomins(TY) && s_T >= 6 && on("moee")) {   // big windows: jobs, each row decoded once (k_w_moe_gue: the same bits)
+                    if (TY == T_Q8_X && small("smgu")) {
+                        if (gush)
+                            k_moe_gu_s<1, true><<<dim3(s_T, blocks_for(TOPK * FFH, 2) + 2 * FFH / 8), 256, 0, kc.st>>>(
+                                L.gate_e, L.up_e, L.gu_eb, kc.w_sel, kc.w_mixed, kc.w_h, FFH, L.sh_gu.q8, L.sh_gu.q8d, kc.w_shgu);
+                        else
+                            k_moe_gu_s<1><<<dim3(s_T, blocks_for(TOPK * FFH, 2)), 256, 0, kc.st>>>(L.gate_e, L.up_e, L.gu_eb, kc.w_sel, kc.w_mixed, kc.w_h, FFH);
+                    } else if (!nomins(TY) && s_T >= 6 && on("moee")) {   // big windows: jobs, each row decoded once (k_w_moe_gue: the same bits)
                         if constexpr (!nomins(TY)) {
                             k_moe_jobs<<<1, TMAX * TOPK, 0, kc.st>>>(kc.w_sel, s_T * TOPK, kc.j_exp, kc.j_n, kc.j_p, kc.j_num);
                             k_w_sx<<<s_T, N / 32, 0, kc.st>>>(kc.w_mixed, kc.w_sx, kc.d_T);
@@ -3342,8 +3419,8 @@ struct Engine {
                 if (side) {
                     CK(cudaStreamWaitEvent(kc.st, kc.evj, 0));
                 } else if (!rsh) {
-                    bq8(kc, L.sh_gu, kc.w_mixed, N, kc.w_shgu, 2 * FFH);
-                    k_w_swiglu<<<dim3(1, tg()), FFH, 0, kc.st>>>(kc.w_shgu, kc.w_shh, FFH, 2 * FFH, kc.d_T);
+                    if (!gush) bq8(kc, L.sh_gu, kc.w_mixed, N, kc.w_shgu, 2 * FFH);
+                    if (!smd) k_w_swiglu<<<dim3(1, tg()), FFH, 0, kc.st>>>(kc.w_shgu, kc.w_shh, FFH, 2 * FFH, kc.d_T);
                 }
             }
             if (!skip("moe")) dispatch_dn(L.d_type, [&](auto ty) {
@@ -3357,7 +3434,10 @@ struct Engine {
                         const int full = blocks_for(N, 2);
                         return !on("dwave") || s_T < wt ? full : std::min(full, std::max(1, (nsm() * bps + s_T - 1) / s_T));
                     };
-                    if (fused)   // k_w_moe_down3: the same bits
+                    if (smd)
+                        k_moe_down_s<true><<<dim3(s_T, blocks_for(N, 2)), 256, 0, kc.st>>>(L.down_e, L.d_eb, kc.w_sel, kc.w_wsel, kc.w_h, kc.w_part, L.sh_down.q8,
+                                                                                         L.sh_down.q8d, kc.w_shgu, kc.w_rlog + NEXP, NEXP + 1);
+                    else if (fused)   // k_w_moe_down3: the same bits
                         k_w_moe_down3<TY, 2, true><<<dim3(s_T, dgy(k_w_moe_down3<TY, 2, true>)), 256, 0, kc.st>>>(
                             L.down_e, L.d_rb, L.d_eb, kc.w_sel, kc.w_wsel, kc.w_h, kc.w_part, L.sh_down.q8, L.sh_down.q8d, kc.w_shh, kc.w_rlog + NEXP,
                             NEXP + 1);
@@ -4082,6 +4162,7 @@ struct Engine {
                         std::fprintf(stderr, "q4e: window graph T %d%s: %zu nodes\n", T, lg ? " (long)" : "", nn);
                     }
                     cudaGraphExec_t* ge = lg ? (T ? &kc.wexecL_t[T] : &kc.wexecL) : (T ? &kc.wexec_t[T] : &kc.wexec);
+                    if (*ge) CK(cudaGraphExecDestroy(*ge));   // (Q4E_BENCH_SETS captures again)
                     CK(cudaGraphInstantiate(ge, gr, graph_flags()));
                     CK(cudaGraphDestroy(gr));
                 }
@@ -4747,13 +4828,15 @@ class Served : public ServeEngine {
         // prompt's drafts, as above); no catch-up then
         nofold = d2r.hot;
         folded = mtp && en.fold_ok && n <= TS && !(n > 1 && !drafted && !on_cu) && !nofold;
+        vsrc = drafted ? 'm' : n > 1 ? 'l' : '-';   // the draft log: the draft layer's round, the prompt's drafts, none
         drafted = false;
         catch_up(win[0]);
         auto t1 = std::chrono::steady_clock::now();
         vpos = (int) en.hist.size();
         vwin.assign(win, win + n);
         en.window(win, n, vpos, next, nullptr, n > 1, folded ? fmd.data() : nullptr);
-        en.dump_picks(Engine::Picks::WINDOW, n, vpos, (float) ms(t1, std::chrono::steady_clock::now()));
+        win1_ms = ms(t1, std::chrono::steady_clock::now());
+        en.dump_picks(Engine::Picks::WINDOW, n, vpos, (float) win1_ms);
         lrow = 0;
         vnext.assign(next, next + n);
         if (prof_on) prof.cu += ms(t0, t1), prof.ver += ms(t1, std::chrono::steady_clock::now()), ++prof.rounds;
@@ -4763,6 +4846,14 @@ class Served : public ServeEngine {
         const int n = (int) vwin.size();
         en.commit(a, n, vpos + a + 1);
         en.picks.commit(a + 1);
+        if (dlog) {   // a line a round: unix ms, request, policy, rows, rows kept, source, window ms, drafting ms, the drafts' probabilities
+            const long long now = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+            std::fprintf(dlog, "%lld %d %d %d %d %c %.3f %.3f", now, en.picks.req, arm, n, a + 1, vsrc, win1_ms, vsrc == 'm' ? dms : 0.0);
+            if (vsrc == 'm')
+                for (float p : dps) std::fprintf(dlog, " %.3f", p);
+            std::fputc('\n', dlog);
+            if (std::ftell(dlog) > (long) 1 << 30) std::fclose(dlog), dlog = nullptr;   // 1 GB: enough
+        }
         if (en.d2) en.d2->keep(0, a + 1, en.hist), d2_kept(a);
         // Q4E_ON=nosync (7 Dec, P1c): no wait here; k_commit's copies (a rejected draft's snapshots, ~30 MB) run while the host
         // sends the tokens and makes the next round's inputs: everything after them is on the same streams (the same bits)
@@ -5543,10 +5634,14 @@ class Served : public ServeEngine {
         }
         return lg.data();
     }
+    void draft_policy(float first, float chain, int a) override { min_p = first, chain_p = chain, arm = a; }
+    int requests() const override { return en.picks.req; }
     int draft(int last, int k, int* out) override {
         mout_gone();
         if (!mtp || k <= 0) return 0;
         drafted = true;
+        dps.clear();
+        dms = 0;
         auto t0 = std::chrono::steady_clock::now();
         catch_up(last);
         // the fold drafted after row a's greedy token; a sampled reply that goes on with another one needs the pair read again with it
@@ -5562,9 +5657,11 @@ class Served : public ServeEngine {
         struct Add {
             double& a;
             std::chrono::steady_clock::time_point t;
-            ~Add() { a += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t).count(); }
-        } add{prof.dr, t1};
+            double& b;
+            ~Add() { b = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t).count(), a += b; }
+        } add{prof.dr, t1, dms};
         if (prof_on) prof.cu += ms(t0, t1);
+        if (d0 >= 0) dps.push_back(p0);
         if (!d2r.hot && (d0 < 0 || p0 < min_p)) return 0;
         const int pos = (int) en.hist.size();   // last's position
         {
@@ -5578,11 +5675,15 @@ class Served : public ServeEngine {
         k = std::min(k, mtp_cap);
         out[0] = d0;
         int row = mrow;
+        float all = p0;   // the product of the drafts' probabilities
         for (int j = 1; j < k; ++j) {
+            if (chain_p > 0.f && all < chain_p) return j;   // one more cannot pass: its step (~1 ms) saved
             en.copy_rows(&Card::m_h, 0, &Card::m_out, row, 1);
             en.mtp_window(&out[j - 1], 1, pos + j, md.data());
             row = 0;
-            if (en.mprob[0] < min_p) return j;   // the gate: the chain stops at the first unlikely draft
+            dps.push_back(en.mprob[0]);
+            all *= en.mprob[0];
+            if (chain_p > 0.f ? all < chain_p : en.mprob[0] < min_p) return j;   // the gate: the chain stops at the first unlikely draft
             out[j] = md[0];
         }
         return k;
@@ -5630,7 +5731,14 @@ class Served : public ServeEngine {
         bool have_end = false;
         std::chrono::steady_clock::time_point end;
     } prof;
-    const float min_p = [] { const char* e = std::getenv("Q4E_DRAFT_MIN_P"); return e ? (float) std::atof(e) : 0.6f; }();
+    float min_p = [] { const char* e = std::getenv("Q4E_DRAFT_MIN_P"); return e ? (float) std::atof(e) : 0.6f; }();
+    float chain_p = [] { const char* e = std::getenv("Q4E_DRAFT_CHAIN_P"); return e ? (float) std::atof(e) : 0.f; }();   // draft_policy's chain
+    int arm = 0;
+    // Q4E_DRAFTLOG=FILE: every round's rows, times and drafts' probabilities (numbers only), appended: what a policy costs and gives
+    FILE* dlog = [] { const char* e = std::getenv("Q4E_DRAFTLOG"); FILE* f = e ? std::fopen(e, "a") : nullptr; if (f) std::setvbuf(f, nullptr, _IOLBF, 1 << 16); return f; }();
+    std::vector<float> dps;   // the last draft()'s probabilities
+    double dms = 0, win1_ms = 0;  // its time, the last window's
+    char vsrc = '-';
     struct {
         bool on = false;
         int pos = 0;
@@ -5979,6 +6087,23 @@ int main(int argc, char** argv) {
             return 0;
         }
         if (const char* bv = std::getenv("Q4E_BENCH")) {   // Q4E_BENCH=1,2,4: ms a window of T tokens (draft windows, after the first prompt)
+            // Q4E_BENCH_SETS="-small;-smx -smgu;;+smx1": the same bench once a set of switches (";" between sets, "-name" as in Q4E_OFF,
+            // "+name" as in Q4E_ON, an empty set: as started), the windows' graphs made again for each: one load, many comparisons. Every
+            // set starts from the same prompt, so the residuals' hash after a T's windows is the same where the bits are
+            std::vector<std::string> sets;
+            for (std::string all = std::getenv("Q4E_BENCH_SETS") ? std::getenv("Q4E_BENCH_SETS") : "";;) {
+                const size_t at = all.find(';');
+                sets.push_back(all.substr(0, at));
+                if (at == std::string::npos) break;
+                all.erase(0, at + 1);
+            }
+            for (const std::string& set : sets) {
+            if (sets.size() > 1 || !set.empty()) {
+                en.sync();
+                Engine::s_set = set;
+                if (en.use_graph) en.capture_win();
+                std::fprintf(stderr, "q4e: bench set \"%s\"\n", set.c_str());
+            }
             en.reset();
             std::vector<int> nx(TMAX);
             // Q4E_BENCH_PF=1: the prompt but its last token in chunks first, as the server reads it (6 Dec: windows of 16 took ~9 min
@@ -6012,7 +6137,15 @@ int main(int argc, char** argv) {
                     en.commit(0, T, pos);
                     en.sync();
                 }
-                std::fprintf(stderr, "q4e: bench T %d: %.3f ms a window, %.3f ms a token\n", T, 1e3 * en.t_win / en.n_win, 1e3 * en.t_win / en.n_win / T);
+                unsigned long long hash = 1469598103934665603ull;   // FNV-1a over both cards' residuals of the last window
+                for (auto& kc : en.k) {
+                    std::vector<unsigned char> v((size_t) T * D * 4);
+                    CK(cudaSetDevice(kc.dev));
+                    CK(cudaMemcpy(v.data(), kc.w_res, v.size(), cudaMemcpyDeviceToHost));
+                    for (unsigned char x : v) hash = (hash ^ x) * 1099511628211ull;
+                }
+                std::fprintf(stderr, "q4e: bench T %d: %.3f ms a window, %.3f ms a token, residuals %016llx\n", T, 1e3 * en.t_win / en.n_win,
+                             1e3 * en.t_win / en.n_win / T, hash);
                 if (g_prof.on) {   // Q4E_PROF=1: where a window of T goes (no graphs: the parts in turn; "tokens" are windows here)
                     prof_print();
                     g_prof.sum.clear(), g_prof.tokens = 0;
@@ -6046,6 +6179,7 @@ int main(int argc, char** argv) {
                         CK(cudaMemset(kc.xt, 0, (size_t) 8192 * 3 * 8));
                     }
                 }
+            }
             }
             return 0;
         }

@@ -157,6 +157,10 @@ public:
     // kept until batch_commit: slot slots[i] keeps its first keep[i] + 1 rows (the token and its accepted drafts). mtp: the draft
     // layer runs after the window too, so the next window has its first drafts (false: none from it next time)
     virtual bool batch_drafts() const { return false; }
+    // the drafts' policy for the next draft(): a first draft of probability >= first, and with chain > 0 as many more as keep the
+    // product of all their probabilities >= chain (0: each >= first). arm: its number in Q4E_ARMS, for the draft log
+    virtual void draft_policy(float first, float chain, int arm) { (void) first, (void) chain, (void) arm; }
+    virtual int requests() const { return 0; }   // the prompts read so far
     // drafts the engine may give one conversation past --spec (a block drafter, 21 Dec); 0: none. draft / batch_mtp then get a larger k
     // / want and decide themselves
     virtual int draft_cap() const { return 0; }

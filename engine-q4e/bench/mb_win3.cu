@@ -4,7 +4,7 @@
 // rows, 16 / 16 value heads. Three: 192 / 160 / 160 rows, 12 / 10 / 10 heads, a third of the head; the mixers and the router whole
 // on every card, as today. Left out: the attention layers' own kernel (their products are in), PLE, the draft layer, the host's work.
 // Build: nvcc -O3 -std=c++17 -arch=sm_61 -DQ4E_TITAN -I../src -o mb_win3 mb_win3.cu
-// Usage: mb_win3 check | mb_win3 CARDS(e.g. 0,1,2) [p2p|host] [PICKS.i32]   (PICKS: 64 windows x 40 layers x 5 tokens x 8 experts)
+// Usage: mb_win3 check | mb_win3 CARDS(e.g. 0,1,2) [p2p|host] [PICKS.i32 [MASK ...]]   (PICKS: 64 windows x 40 layers x 5 tokens x 8 experts)
 #include <algorithm>
 #include <chrono>
 #include <cstdio>
@@ -14,7 +14,7 @@
 #include <string>
 #include <vector>
 
-#include "q4e_win.cuh"
+#include "q4e_small.cuh"
 
 using namespace q4e;
 #define CK(x) do { cudaError_t e_ = (x); if (e_ != cudaSuccess) { std::fprintf(stderr, "%s:%d %s\n", __FILE__, __LINE__, cudaGetErrorString(e_)); std::exit(1); } } while (0)
@@ -123,9 +123,12 @@ struct Card {
     float *router = nullptr, *one, *x0, *res, *sqp, *lip, *li, *mixed, *qkvz, *go, *part, *full, *gu, *shh, *h, *rlog, *wsel, *rw, *logits, *am, *S, *cst, *snap, *csnap, *zero;
     int *sel, *rsel, *pT, *sn; unsigned *cnt, *rcnt;
     unsigned long long *in[2] = {}, *to[2] = {}, *from[2] = {};
+    float* to4 = nullptr; volatile unsigned* from4 = nullptr; unsigned *in4 = nullptr, *xdone = nullptr;   // k_xchgc_s: two cards
     cudaGraph_t g{}; cudaGraphExec_t ge{};
     template <class T> T* a(size_t n) { T* p; CK(cudaMalloc(&p, n * sizeof(T))); CK(cudaMemset(p, 0, n * sizeof(T))); return p; }
 };
+enum { S_DENSE = 1, S_HCA = 2, S_HCB = 4, S_ROUTE = 8, S_GU = 16, S_X = 32, S_DOWN = 64, S_GDN64 = 128, S_GDN = 256, S_GDN80 = 512, S_XC = 1024, S_GRID = 2048, S_GUSH = 4096 };   // SMALL=mask: the kernels with less code (q4e_small.cuh)
+static int g_small = 0;
 constexpr size_t MIXN = (size_t) (LR + HC) * D + (size_t) D * LR;   // a mixer's dense values
 constexpr size_t QPOOL = (size_t) 1400 << 20;
 
@@ -133,21 +136,39 @@ template <int KK, int T> static void dense(Card& k, size_t& at, int rows, const 
     constexpr int RPW = T == 5 ? 2 : 1;
     const size_t sm = (size_t) T * (KK + KK / 8) * 4;
     int b = 1; CK(cudaOccupancyMaxActiveBlocksPerMultiprocessor(&b, k_gq8<RPW, KK, T>, 256, sm));
+    if (g_small & S_DENSE) {
+        CK(cudaOccupancyMaxActiveBlocksPerMultiprocessor(&b, k_gq8_s<KK, T>, 256, sm));
+        k_gq8_s<KK, T><<<std::min((rows + 7) / 8, k.nsm * std::max(b, 1)), 256, sm, k.st>>>(k.q + at, k.d + at / 32, X, ldx, Y, ldy, rows);
+    } else
     k_gq8<RPW, KK, T><<<std::min((rows + 8 * RPW - 1) / (8 * RPW), k.nsm * std::max(b, 1)), 256, sm, k.st>>>(k.q + at, k.d + at / 32, X, ldx, Y, ldy, rows, 1.f, 0, nullptr, 0);
     at += (size_t) rows * KK;
 }
 template <int T> static void mixer(Card& k, size_t& at) {
     const size_t sm = (size_t) T * (N + N / 8) * 4; const int M = LR + HC;
-    if constexpr (T == 1) k_hcA<1, T, false, 8><<<dim3((M + 7) / 8, HC), 256, sm, k.st>>>(k.res, k.one, k.sqp, EPSN, k.q + at, k.d + at / 32, M, k.lip);
+    if (g_small & S_HCA) {
+        if (g_small & S_GRID) {   // the grids for 30 SMs (bench/mb_tune.cu)
+            if constexpr (T == 1) k_hcA_s<T, 16><<<dim3(17, HC), 512, sm, k.st>>>(k.res, k.one, k.sqp, EPSN, k.q + at, k.d + at / 32, M, k.lip);
+            else if constexpr (T == 2) k_hcA_s<T, 32><<<dim3(5, HC), 1024, sm, k.st>>>(k.res, k.one, k.sqp, EPSN, k.q + at, k.d + at / 32, M, k.lip);
+            else k_hcA_s<T, 16><<<dim3(7, HC), 512, sm, k.st>>>(k.res, k.one, k.sqp, EPSN, k.q + at, k.d + at / 32, M, k.lip);
+        } else if constexpr (T == 1) k_hcA_s<T, 8><<<dim3((M + 7) / 8, HC), 256, sm, k.st>>>(k.res, k.one, k.sqp, EPSN, k.q + at, k.d + at / 32, M, k.lip);
+        else k_hcA_s<T, 32><<<dim3(14, HC), 1024, sm, k.st>>>(k.res, k.one, k.sqp, EPSN, k.q + at, k.d + at / 32, M, k.lip);
+    } else if constexpr (T == 1) k_hcA<1, T, false, 8><<<dim3((M + 7) / 8, HC), 256, sm, k.st>>>(k.res, k.one, k.sqp, EPSN, k.q + at, k.d + at / 32, M, k.lip);
     else k_hcA<1, T, false, 32><<<dim3(14, HC), 1024, sm, k.st>>>(k.res, k.one, k.sqp, EPSN, k.q + at, k.d + at / 32, M, k.lip);
     at += (size_t) M * D;
-    k_hcB<T, 16><<<N / 16, 128, 0, k.st>>>(k.res, k.one, k.sqp, EPSN, k.lip, k.li, k.q + at, k.d + at / 32, k.mixed);
+    if ((g_small & S_HCB) && (g_small & S_GRID)) k_hcB_s<T, 32><<<N / 32, 256, 0, k.st>>>(k.res, k.one, k.sqp, EPSN, k.lip, k.li, k.q + at, k.d + at / 32, k.mixed);
+    else if (g_small & S_HCB) k_hcB_s<T, 16><<<N / 16, 128, 0, k.st>>>(k.res, k.one, k.sqp, EPSN, k.lip, k.li, k.q + at, k.d + at / 32, k.mixed);
+    else k_hcB<T, 16><<<N / 16, 128, 0, k.st>>>(k.res, k.one, k.sqp, EPSN, k.lip, k.li, k.q + at, k.d + at / 32, k.mixed);
     at += (size_t) D * LR;
 }
 enum { MIX = 1, DENSE = 2, CORE = 4, ROUTE = 8, SHARED = 16, MOE = 32, XCHG = 64, COMB = 128, HEADP = 256, ALL = 511 };   // a window's parts
 template <int T> static void exchange(Card& k, int what) {
     const bool wait = what & XCHG;
-    if (k.nc == 2 && wait) k_w_xchg8<<<1, 1024, 0, k.st>>>(k.part, k.to[0], k.from[0], k.cnt, k.full, k.c, k.pT, nullptr);
+    if (k.nc == 2 && wait && (what & COMB) && (g_small & S_XC)) {
+        k_xchgc_s<<<dim3(XCB, T), N / XCB, 0, k.st>>>(k.part, k.to4, k.from4, k.cnt, k.xdone, k.c, k.res, k.li, k.sqp);
+        return;
+    }
+    if (k.nc == 2 && wait && (g_small & S_X)) k_xchg8_s<T><<<1, 1024, 0, k.st>>>(k.part, k.to[0], k.from[0], k.cnt, k.full, k.c);
+    else if (k.nc == 2 && wait) k_w_xchg8<<<1, 1024, 0, k.st>>>(k.part, k.to[0], k.from[0], k.cnt, k.full, k.c, k.pT, nullptr);
     else if (wait) k_xchg_n<3><<<1, 1024, 0, k.st>>>(k.part, k.to[0], k.to[1], k.from[0], k.from[1], k.cnt, k.full, k.c, T);
     if (what & COMB) k_w_combine<<<dim3(D / 256, T), 256, 0, k.st>>>(k.res, k.full, k.li, k.sqp, k.pT);
 }
@@ -159,24 +180,33 @@ template <int T> static void window(Card& k, int what) {
         if (what & MIX) mixer<T>(k, at); else at += MIXN;
         const int ri = attn ? 288 * k.heads : 386 * k.heads;   // attention: q and its share of k, v
         if (what & DENSE) dense<2048, T>(k, at, ri, k.mixed, N, k.qkvz, 6176); else at += (size_t) ri * N;
-        if ((what & CORE) && !attn) k_w_gdn<T, 96><<<k.heads, 128, 0, k.st>>>(k.qkvz, 6176, k.zero, k.cst, k.csnap, k.S, k.zero, k.zero, k.one, k.go, 16, EPSN, k.snap, k.sn);
+        if ((what & CORE) && !attn && (g_small & S_GDN)) k_gdn_s<T, 96><<<k.heads, 128, 0, k.st>>>(k.qkvz, 6176, k.zero, k.cst, k.csnap, k.S, k.zero, k.zero, k.one, k.go, 16, EPSN, k.snap, k.sn);
+        else if ((what & CORE) && !attn && (g_small & S_GDN80)) k_gdn_s<T, 80><<<k.heads, 128, 0, k.st>>>(k.qkvz, 6176, k.zero, k.cst, k.csnap, k.S, k.zero, k.zero, k.one, k.go, 16, EPSN, k.snap, k.sn);
+        else if ((what & CORE) && !attn && (g_small & S_GDN64)) k_w_gdn<T, 64><<<k.heads, 128, 0, k.st>>>(k.qkvz, 6176, k.zero, k.cst, k.csnap, k.S, k.zero, k.zero, k.one, k.go, 16, EPSN, k.snap, k.sn);
+        else if ((what & CORE) && !attn) k_w_gdn<T, 96><<<k.heads, 128, 0, k.st>>>(k.qkvz, 6176, k.zero, k.cst, k.csnap, k.S, k.zero, k.zero, k.one, k.go, 16, EPSN, k.snap, k.sn);
         if (!(what & DENSE)) at += (size_t) N * (k.heads == 16 ? 2048 : 1536);
         else if (k.heads == 16) dense<2048, T>(k, at, N, k.go, 2048, k.part, N);
         else dense<1536, T>(k, at, N, k.go, 2048, k.part, N);
         exchange<T>(k, what);
         if (what & MIX) mixer<T>(k, at); else at += MIXN;
-        if (what & ROUTE) k_router<T, 8><<<(EXPERTS + 1 + 7) / 8, 256, 0, k.st>>>(k.router, k.mixed, N, k.rlog, EXPERTS + 1, EXPERTS + 1, k.rcnt, k.rsel, k.rw);
-        if (what & SHARED) {
-            dense<2048, T>(k, at, 2 * k.rows, k.mixed, N, k.gu, 512);
-            k_w_swiglu<<<dim3(2, T), 256, 0, k.st>>>(k.gu, k.shh, 256, 512, k.pT);
-            k_bq8<1, 8, T><<<N / 8, 256, 0, k.st>>>(k.q + at, k.d + at / 32, 256, k.shh, 256, k.part, N, N, k.pT, 1.f, 0, nullptr, 0); at += (size_t) N * 256;
-        } else at += (size_t) 2 * k.rows * N + (size_t) N * 256;
+        const size_t sg = at, sd = at + (size_t) 2 * k.rows * N; at = sd + (size_t) N * 256;   // the shared expert's gate|up, down
+        const int rb = (EXPERTS + 1 + 7) / 8;
+        const bool rsh = T <= 3 && k.rows == 256 && !(g_small & S_ROUTE) && (what & ROUTE) && (what & SHARED);   // as the engine: router and shared gate|up in one kernel
+        if (rsh) k_router_sh<T, 8><<<rb + k.rows / 8, 256, (size_t) T * 2304 * 4, k.st>>>(k.router, k.mixed, N, k.rlog, EXPERTS + 1, EXPERTS + 1, k.rcnt, k.rsel, k.rw, rb, k.q + sg, k.d + sg / 32, k.rows, k.shh);
+        else {
+            if ((what & ROUTE) && (g_small & S_ROUTE)) k_router_s<T><<<rb, 256, 0, k.st>>>(k.router, k.mixed, N, k.rlog, EXPERTS + 1, EXPERTS + 1, k.rcnt, k.rsel, k.rw);
+            else if (what & ROUTE) k_router<T, 8><<<rb, 256, 0, k.st>>>(k.router, k.mixed, N, k.rlog, EXPERTS + 1, EXPERTS + 1, k.rcnt, k.rsel, k.rw);
+            if ((what & SHARED) && !((g_small & S_GUSH) && (what & MOE))) { size_t s0 = sg; dense<2048, T>(k, s0, 2 * k.rows, k.mixed, N, k.gu, 512); if (!(g_small & S_DOWN) || k.rows != 256) k_w_swiglu<<<dim3(1, T), 256, 0, k.st>>>(k.gu, k.shh, 256, 512, k.pT); }
+        }
         if (what & MOE) {
             const size_t eb = (size_t) k.rows * 8 * Q8X_SB, db = (size_t) N * k.sbd;
             const int* s = k.sel + il * PT * 8;
-            k_w_moe_gu3<T_Q8_X, 2><<<dim3(T, k.rows / 2), 256, 0, k.st>>>(k.G + il * eb * EXPERTS, k.U + il * eb * EXPERTS, (size_t) 8 * Q8X_SB, eb, s, k.mixed, k.h, k.rows);
+            if ((g_small & S_GUSH) && k.rows == 256 && (what & SHARED)) k_moe_gu_s<1, true><<<dim3(T, k.rows / 2 + 64), 256, 0, k.st>>>(k.G + il * eb * EXPERTS, k.U + il * eb * EXPERTS, eb, s, k.mixed, k.h, k.rows, k.q + sg, k.d + sg / 32, k.gu);
+            else if (g_small & S_GU) k_moe_gu_s<1><<<dim3(T, k.rows / 2), 256, 0, k.st>>>(k.G + il * eb * EXPERTS, k.U + il * eb * EXPERTS, eb, s, k.mixed, k.h, k.rows);
+            else k_w_moe_gu3<T_Q8_X, 2><<<dim3(T, k.rows / 2), 256, 0, k.st>>>(k.G + il * eb * EXPERTS, k.U + il * eb * EXPERTS, (size_t) 8 * Q8X_SB, eb, s, k.mixed, k.h, k.rows);
             const uint8_t* W = k.Dn + il * db * EXPERTS;
-            if (k.rows == 256) k_w_moe_down3<T_Q8_X, 2, false><<<dim3(T, N / 16), 256, 0, k.st>>>(W, (size_t) Q8X_SB, db, s, k.wsel, k.h, k.part, nullptr, nullptr, nullptr, nullptr, 0);
+            if (k.rows == 256 && (g_small & S_DOWN) && !rsh) k_moe_down_s<true><<<dim3(T, N / 16), 256, 0, k.st>>>(W, db, s, k.wsel, k.h, k.part, k.q + sd, k.d + sd / 32, k.gu, k.rlog + EXPERTS, EXPERTS + 1);
+            else if (k.rows == 256) k_w_moe_down3<T_Q8_X, 2, true><<<dim3(T, N / 16), 256, 0, k.st>>>(W, (size_t) Q8X_SB, db, s, k.wsel, k.h, k.part, k.q + sd, k.d + sd / 32, k.shh, k.rlog + EXPERTS, EXPERTS + 1);
             else if (k.rows == 192) k_down_cut<6, 2><<<dim3(T, N / 16), 256, 0, k.st>>>(W, db, s, k.wsel, k.h, k.part);
             else k_down_cut<5, 2><<<dim3(T, N / 16), 256, 0, k.st>>>(W, db, s, k.wsel, k.h, k.part);
         }
@@ -185,7 +215,7 @@ template <int T> static void window(Card& k, int what) {
     if (what & HEADP) { size_t h0 = 0; dense<2048, T>(k, h0, k.headrows, k.mixed, N, k.logits, k.headrows); k_w_argmax<<<T, 1024, 0, k.st>>>(k.logits, k.headrows, k.headrows, 0, k.am, k.pT); }
     if (at > QPOOL) { std::fprintf(stderr, "dense pool too small: %zu\n", at); std::exit(1); }
 }
-template <int KK, int T> static void allow() { CK(cudaFuncSetAttribute(k_gq8<T == 5 ? 2 : 1, KK, T>, cudaFuncAttributeMaxDynamicSharedMemorySize, T * (KK + KK / 8) * 4)); }
+template <int KK, int T> static void allow() { if constexpr (T <= 3) CK(cudaFuncSetAttribute(k_router_sh<T, 8>, cudaFuncAttributeMaxDynamicSharedMemorySize, T * 2304 * 4)); CK(cudaFuncSetAttribute(k_gq8_s<KK, T>, cudaFuncAttributeMaxDynamicSharedMemorySize, T * (KK + KK / 8) * 4)); CK(cudaFuncSetAttribute(k_gq8<T == 5 ? 2 : 1, KK, T>, cudaFuncAttributeMaxDynamicSharedMemorySize, T * (KK + KK / 8) * 4)); }
 
 static void setup(Card& k) {
     CK(cudaSetDevice(k.dev)); CK(cudaStreamCreateWithFlags(&k.st, cudaStreamNonBlocking));
@@ -214,6 +244,8 @@ static void setup(Card& k) {
     allow<2048, 1>(); allow<2048, 2>(); allow<2048, 3>(); allow<2048, 5>(); allow<1536, 1>(); allow<1536, 2>(); allow<1536, 3>(); allow<1536, 5>();
     CK(cudaFuncSetAttribute(k_hcA<1, 1, false, 8>, cudaFuncAttributeMaxDynamicSharedMemorySize, 1 * 2304 * 4)); CK(cudaFuncSetAttribute(k_hcA<1, 2, false, 32>, cudaFuncAttributeMaxDynamicSharedMemorySize, 2 * 2304 * 4));
     CK(cudaFuncSetAttribute(k_hcA<1, 3, false, 32>, cudaFuncAttributeMaxDynamicSharedMemorySize, 3 * 2304 * 4)); CK(cudaFuncSetAttribute(k_hcA<1, 5, false, 32>, cudaFuncAttributeMaxDynamicSharedMemorySize, 5 * 2304 * 4));
+    CK(cudaFuncSetAttribute(k_hcA_s<1, 8>, cudaFuncAttributeMaxDynamicSharedMemorySize, 1 * 2304 * 4)); CK(cudaFuncSetAttribute(k_hcA_s<2, 32>, cudaFuncAttributeMaxDynamicSharedMemorySize, 2 * 2304 * 4));
+    CK(cudaFuncSetAttribute(k_hcA_s<3, 32>, cudaFuncAttributeMaxDynamicSharedMemorySize, 3 * 2304 * 4)); CK(cudaFuncSetAttribute(k_hcA_s<5, 32>, cudaFuncAttributeMaxDynamicSharedMemorySize, 5 * 2304 * 4));
     CK(cudaDeviceSynchronize());
 }
 // ms a window, the median of 60: all the cards' graphs launched, until the last one ends
@@ -282,11 +314,39 @@ int main(int argc, char** argv) {
             for (int o = 0; o < nc; ++o) if (o != k.c || nc == 1) { CK(cudaHostGetDevicePointer(&d, h[o], 0)); k.from[n++] = (unsigned long long*) d; }
             if (nc == 1) k.from[1] = k.from[0], k.nc = third ? 3 : 2; }
     }
+    if (nc <= 2 && !third) {   // k_xchgc_s's slots, empty: in the other card's memory or in the host's
+        if (nc == 2 && way == "p2p") {
+            for (auto& k : C) { CK(cudaSetDevice(k.dev)); k.in4 = k.a<unsigned>(sb / 8); CK(cudaMemset(k.in4, 0xFF, sb / 2)); k.from4 = k.in4; }
+            for (auto& k : C) k.to4 = (float*) C[1 - k.c].in4;
+        } else {
+            unsigned* h[2];
+            for (auto& p : h) { CK(cudaHostAlloc(&p, sb / 2, cudaHostAllocMapped | cudaHostAllocPortable)); std::memset(p, 0xFF, sb / 2); }
+            for (auto& k : C) { CK(cudaSetDevice(k.dev)); void* d; CK(cudaHostGetDevicePointer(&d, h[k.c], 0)); k.to4 = (float*) d; CK(cudaHostGetDevicePointer(&d, h[nc == 1 ? 0 : 1 - k.c], 0)); k.from4 = (volatile unsigned*) d; }
+        }
+        for (auto& k : C) { CK(cudaSetDevice(k.dev)); k.xdone = k.a<unsigned>(1); }
+    }
     std::vector<int> picks((size_t) PW * LAYERS * PT * 8); std::mt19937 g(9);
     for (size_t i = 0; i < picks.size(); i += 8) for (int j = 0; j < 8; ++j) { bool dup; do { picks[i + j] = g() % EXPERTS; dup = false; for (int l = 0; l < j; ++l) dup |= picks[i + l] == picks[i + j]; } while (dup); }
     if (argc > 3) { FILE* f = std::fopen(argv[3], "rb"); if (!f || std::fread(picks.data(), 4, picks.size(), f) != picks.size()) { std::fprintf(stderr, "picks: cannot read\n"); return 1; } std::fclose(f); }
     std::printf("cards %s, exchange %s, picks %s | ms a window, median of 60, each part alone in its own graph\n"
                 "   T    whole | no xchg  mixers  dense   core  router  shared  experts   xchg  combine   head\n", a1.c_str(), way.c_str(), argc > 3 ? "recorded" : "random");
+    if (const char* e = std::getenv("SMALL"); e && argc > 4) g_small = std::atoi(e);   // with masks: one set, the masks' windows
+    else if (e) {   // SMALL=0,1,2,...: whole windows with each set of small kernels
+        for (const char* q = e; *q;) {
+            char* z; g_small = (int) std::strtol(q, &z, 10); q = *z ? z + 1 : z;
+            std::printf("  small %2d: T1 %6.2f  T2 %6.2f  T3 %6.2f  T5 %6.2f\n", g_small, run<1>(C, picks, ALL), run<2>(C, picks, ALL), run<3>(C, picks, ALL), run<5>(C, picks, ALL)); std::fflush(stdout);
+        }
+        return 0;
+    }
+    if (argc > 4) {   // masks of parts at 3 tokens: the sum of the parts alone against the parts together
+        for (int i = 4; i < argc; ++i) {
+            const int m = std::atoi(argv[i]); double sum = 0;
+            for (int b = 1; b <= HEADP; b <<= 1) if (m & b) sum += run<3>(C, picks, b);
+            const double one = run<3>(C, picks, m);
+            std::printf("  parts %3d: alone %6.2f, together %6.2f, more %5.2f\n", m, sum, one, one - sum);
+        }
+        return 0;
+    }
     auto line = [&](auto tt) {
         constexpr int T = decltype(tt)::value;
         std::printf("  %2d  %7.2f |", T, run<T>(C, picks, ALL));

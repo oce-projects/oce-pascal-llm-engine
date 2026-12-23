@@ -591,7 +591,34 @@ DraftHook default_drafts(ServeEngine& e, const ServeArgs& a) {
     if ((K <= 0 && KM <= 0) || e.max_window() < 2) return nullptr;
     const char* mv = std::getenv("Q4E_LOOKUP_MIN");
     const int nmin_mtp = mv ? std::atoi(mv) : 6;
-    return [&e, K, KM, nmin_mtp](const std::vector<int>& ctx, int room) {
+    // Q4E_ARMS="2/0.6/0/6,4/0.45/0.6/6": policies taken in turn, one a request, to compare them on live traffic (with Q4E_DRAFTLOG):
+    // MTP drafts at most / the first one's least probability / the least product of all (0: each like the first) / Q4E_LOOKUP_MIN
+    struct Arm {
+        int spec, nmin;
+        float first, chain;
+    };
+    std::vector<Arm> arms;
+    if (const char* v = std::getenv("Q4E_ARMS"))
+        for (const char* p = v; *p;) {
+            Arm m{};
+            int used = 0;
+            if (std::sscanf(p, "%d/%f/%f/%d%n", &m.spec, &m.first, &m.chain, &m.nmin, &used) != 4) {
+                std::fprintf(stderr, "q4e serve: Q4E_ARMS not understood at \"%s\": one policy for all\n", p);
+                arms.clear();
+                break;
+            }
+            arms.push_back(m);
+            p += used;
+            if (*p == ',') ++p;
+        }
+    if (!arms.empty()) std::fprintf(stderr, "q4e serve: %zu draft policies in turn, one a request\n", arms.size());
+    return [&e, K, KM0 = KM, nmin0 = nmin_mtp, arms](const std::vector<int>& ctx, int room) {
+        int KM = KM0, nmin_mtp = nmin0;
+        if (!arms.empty()) {
+            const int i = e.requests() % (int) arms.size();
+            KM = arms[(size_t) i].spec, nmin_mtp = arms[(size_t) i].nmin;
+            e.draft_policy(arms[(size_t) i].first, arms[(size_t) i].chain, i);
+        }
         int m = 0;
         std::vector<int> d = K > 0 ? lookup_drafts(ctx, std::min(K, room), 3, 16, &m) : std::vector<int>{};
         if (KM > 0 && (d.empty() || m < nmin_mtp)) {
