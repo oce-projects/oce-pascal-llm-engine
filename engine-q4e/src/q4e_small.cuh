@@ -91,6 +91,42 @@ __global__ void __launch_bounds__(N / XCB) k_xchgc_s(const float* __restrict__ p
     if (threadIdx.x == 0 && atomicAdd(done, 1u) == gridDim.x * gridDim.y - 1) *done = 0, cnt[0] = k + 1;
 }
 
+// one card (Q4E_ONE_CARD=1): both halves' partial sums in one launch, which starts when both are there (the graph's edges), so nothing waits
+// on the card: k_xchgc_s's sums and squares, for both halves' residuals. Blocks (4, windows' rows); rows past pT's count: nothing
+__global__ void __launch_bounds__(N / XCB) k_join_s(const float* __restrict__ p0, const float* __restrict__ p1, const float* __restrict__ li,
+                                                    float* __restrict__ res0, float* __restrict__ res1, float* __restrict__ sqp0, float* __restrict__ sqp1,
+                                                    const int* __restrict__ pT) {
+    constexpr int NT = N / XCB, NCH = NT / 256;
+    const int t = blockIdx.y, i = blockIdx.x * NT + threadIdx.x, lane = threadIdx.x & 31, warp = threadIdx.x >> 5;
+    if (t >= pT[0]) return;
+    const float full = p0[t * N + i] + p1[t * N + i];
+    __shared__ float parts[HC * NCH][8];   // [stream, 256-value chunk][warp of the chunk]
+#pragma unroll
+    for (int s = 0; s < HC; ++s) {
+        const float r = res0[t * D + s * N + i] + full * 2.f * sigm(li[t * (LR + HC) + LR + s]);
+        res0[t * D + s * N + i] = r;
+        res1[t * D + s * N + i] = r;
+        const float v = warp_sum(r * r);
+        if (lane == 0) parts[s * NCH + (warp >> 3)][warp & 7] = v;
+    }
+    __syncthreads();
+    if (warp < HC * NCH) {
+        const float sm = warp_sum(lane < 8 ? parts[warp][lane] : 0.f);
+        const int at = t * 32 + (warp / NCH) * (N / 256) + blockIdx.x * NCH + warp % NCH;
+        if (lane == 0) sqp0[at] = sm, sqp1[at] = sm;
+    }
+}
+// the same for a token alone (step()): both halves' full sums
+__global__ void k_join1(const float* __restrict__ p0, const float* __restrict__ p1, float* __restrict__ full0, float* __restrict__ full1) {
+    const int i = blockIdx.x * blockDim.x + threadIdx.x;
+    if (i < N) full0[i] = full1[i] = p0[i] + p1[i];
+}
+// k_fold_tok on one card: both halves' argmax rows are there
+__global__ void k_fold_tok1(const float* __restrict__ am0, const float* __restrict__ am1, int T, int* __restrict__ tok) {
+    const int t = threadIdx.x;
+    if (t < T) tok[t] = __float_as_int(am1[2 * t] > am0[2 * t] ? am1[2 * t + 1] : am0[2 * t + 1]);
+}
+
 __device__ __forceinline__ void s8x16(const int4& w, float* f) {
     const float4 a = s8x4((uint32_t) w.x), b = s8x4((uint32_t) w.y), c = s8x4((uint32_t) w.z), d = s8x4((uint32_t) w.w);
     f[0] = a.x, f[1] = a.y, f[2] = a.z, f[3] = a.w, f[4] = b.x, f[5] = b.y, f[6] = b.z, f[7] = b.w;
