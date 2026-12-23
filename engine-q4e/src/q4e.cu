@@ -83,8 +83,7 @@ namespace q4e {
         if (e_ != cudaSuccess) throw std::runtime_error(std::string("cuda: ") + cudaGetErrorString(e_) + " at " #x); \
     } while (0)
 
-constexpr int NL = 40, NEXP = 256, TOPK = 8, FF = 512, FFH = FF / 2, NVH = 32, NKH = 16, HS = 128, NQH = 16, HD = 256;
-constexpr int VOCAB = 248320;
+constexpr int FF = 512, FFH = FF / 2, NVH = 32, NKH = 16, HS = 128, NQH = 16, HD = 256;
 constexpr float EPS = 1e-6f, ROPE_BASE = 1e7f;
 #ifndef Q4E_MAXPOS
 #define Q4E_MAXPOS 32768
@@ -1010,21 +1009,30 @@ void load_layer(Card& k, const GgufMin& g, Layer& L, int il, const std::vector<i
         L.hcf_up = mat_all(g.t(blk(il, "hc_ffn_up.weight")));
     }
     if (!L.attn) {
+        std::vector<int> fvh;   // this card's value heads as the file numbers them
+        for (int h : vh) fvh.push_back(GROUPED_V ? h % NKH * (NVH / NKH) + h / NKH : h);
         // rows: q 2048 | k 2048 | v 4096 | z 4096, in one matrix, or (Qwen3.6's files) z in its own
         const GTensor* joined = g.find(blk(il, "attn_qkv_gate.weight"));
         const GTensor& w = joined ? *joined : g.t(blk(il, "attn_qkv.weight"));
         std::vector<std::pair<int, int>> r;
         for (int h : kh) r.push_back({h * HS, HS});
         for (int h : kh) r.push_back({NKH * HS + h * HS, HS});
-        for (int h : vh) r.push_back({2 * NKH * HS + h * HS, HS});
+        for (int h : fvh) r.push_back({2 * NKH * HS + h * HS, HS});
         if (joined)
-            for (int h : vh) r.push_back({2 * NKH * HS + NVH * HS + h * HS, HS});
+            for (int h : fvh) r.push_back({2 * NKH * HS + NVH * HS + h * HS, HS});
         const GTensor* ba1 = g.find(blk(il, "ssm_beta_alpha.weight"));   // rows: beta 32 | alpha 32 (or two matrices)
-        const GTensor& ba = ba1 ? *ba1 : g.t(blk(il, "ssm_beta.weight"));
+        const GTensor* bag = GROUPED_V ? &g.t(blk(il, "ssm_ba.weight")) : nullptr;   // rows by key head: its two betas, its two alphas
+        const GTensor& ba = bag ? *bag : ba1 ? *ba1 : g.t(blk(il, "ssm_beta.weight"));
         std::vector<std::pair<int, int>> rb;
-        for (int h : vh) rb.push_back({h, 1});
-        if (ba1)
-            for (int h : vh) rb.push_back({NVH + h, 1});
+        if (bag) {
+            constexpr int R = NVH / NKH;
+            for (int a : {0, R})
+                for (int h : fvh) rb.push_back({h / R * 2 * R + a + h % R, 1});
+        } else {
+            for (int h : fvh) rb.push_back({h, 1});
+            if (ba1)
+                for (int h : fvh) rb.push_back({NVH + h, 1});
+        }
         std::vector<uint8_t> both = take_rows(w, r), bab = take_rows(ba, rb);
         {   // ggml-org's qkv_gate (Q4_K/Q6_K) and beta|alpha (BF16), each from its own type to Q8_0
             both = any_to_q8((int) w.type, both, N);
@@ -1032,11 +1040,11 @@ void load_layer(Card& k, const GgufMin& g, Layer& L, int il, const std::vector<i
             if (!joined) {
                 const GTensor& wz = g.t(blk(il, "attn_gate.weight"));
                 std::vector<std::pair<int, int>> rz;
-                for (int h : vh) rz.push_back({h * HS, HS});
+                for (int h : fvh) rz.push_back({h * HS, HS});
                 const std::vector<uint8_t> z = any_to_q8((int) wz.type, take_rows(wz, rz), N);
                 both.insert(both.end(), z.begin(), z.end());
             }
-            if (!ba1) {
+            if (!ba1 && !bag) {
                 const GTensor& wa = g.t(blk(il, "ssm_alpha.weight"));
                 const std::vector<uint8_t> al = any_to_q8((int) wa.type, take_rows(wa, rb), N);
                 bab.insert(bab.end(), al.begin(), al.end());
@@ -1052,17 +1060,17 @@ void load_layer(Card& k, const GgufMin& g, Layer& L, int il, const std::vector<i
         auto addch = [&](int ch0) { cl.insert(cl.end(), cw.begin() + 4 * ch0, cw.begin() + 4 * (ch0 + HS)); };
         for (int h : kh) addch(h * HS);
         for (int h : kh) addch(NKH * HS + h * HS);
-        for (int h : vh) addch(2 * NKH * HS + h * HS);
+        for (int h : fvh) addch(2 * NKH * HS + h * HS);
         L.conv_w = upload_f(cl);
         const std::vector<float> dt = f32_of(g.t(blk(il, "ssm_dt.bias"))), sa = f32_of(g.t(blk(il, "ssm_a")));
         std::vector<float> dl, al;
-        for (int h : vh) dl.push_back(dt[h]), al.push_back(sa[h]);
+        for (int h : fvh) dl.push_back(dt[h]), al.push_back(sa[h]);
         L.dt_bias = upload_f(dl);
         L.ssm_a = upload_f(al);
         L.ssm_norm = upload_f(f32_of(g.t(blk(il, "ssm_norm.weight"))));
         const GTensor& so = g.t(blk(il, "ssm_out.weight"));   // [4096 in] -> 2048 out: this card's heads' columns
         std::vector<std::pair<int, int>> cr;
-        for (int h : vh) cr.push_back({h * HS, HS});
+        for (int h : fvh) cr.push_back({h * HS, HS});
         L.ssm_out = mat(so, take_cols(so, cr), 16 * HS);
         L.conv_st = dalloc((size_t) 3 * (2 * 8 * HS + 16 * HS));
         L.S = dalloc((size_t) 16 * HS * HS);
@@ -1880,7 +1888,7 @@ struct Engine {
         g.alias(blk(NL, "nextn.hc_head_norm.weight"), "output_norm.weight");   // (a file without a norm of the draft head's own)
     }
     explicit Engine(const std::string& path) : g(path) {
-        const std::string arch = g.s("general.architecture"), want = PLAIN ? "qwen35moe" : "qwen4exp";
+        const std::string arch = g.s("general.architecture"), want = GROUPED_V ? "qwen3next" : PLAIN ? "qwen35moe" : "qwen4exp";
         if (arch != want) throw std::runtime_error("q4e: this build runs " + want + " files, not " + arch);
         if (PLAIN) {
             const std::pair<const char*, int> sizes[] = {{"block_count", NL}, {"embedding_length", N}, {"expert_count", NEXP}, {"expert_used_count", TOPK},
@@ -3060,7 +3068,7 @@ struct Engine {
     }
     // the kernels with less code (q4e_small.cuh, 22 Dec: the same bits) in the windows of up to TG tokens; Q4E_OFF=small: none of them,
     // Q4E_OFF=smdense,smhc,smroute,smgu,smdown,smgdn,smx: those not
-    static bool small(const char* what) { return s_T >= 1 && s_T <= TG && !off("small") && !off(what); }
+    static bool small(const char* what) { return TOPK == 8 && s_T >= 1 && s_T <= TG && !off("small") && !off(what); }
     // the per-token kernels' rows of blocks: TMAX (a block past T returns), or with Q4E_ON=tgrid (7 Dec, P1) a graph of exactly T
     // rows launches T (an exact T graph: 480 empty blocks of k_w_combine less at T 1 .. 30 at T 15, 80 times a window). The same
     // blocks do the work: the same bits

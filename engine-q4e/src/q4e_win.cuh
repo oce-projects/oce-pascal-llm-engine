@@ -380,31 +380,31 @@ __global__ void __launch_bounds__(WPB * 32) k_router(const float* __restrict__ W
     __threadfence();
     for (int t = warp; t < TT; t += WPB) {   // k_route3's picks
         const float* lg = Y + (size_t) t * ldy;
-        float v[8];
+        float v[NEL];
         float mx = -INFINITY;
 #pragma unroll
-        for (int j = 0; j < 8; ++j) {
+        for (int j = 0; j < NEL; ++j) {
             v[j] = __ldcg(lg + lane + 32 * j);
             mx = fmaxf(mx, v[j]);
         }
         for (int o = 16; o; o >>= 1) mx = fmaxf(mx, __shfl_xor_sync(0xffffffffu, mx, o));
         float s = 0.f;
 #pragma unroll
-        for (int j = 0; j < 8; ++j) {
+        for (int j = 0; j < NEL; ++j) {
             v[j] = __expf(v[j] - mx);
             s += v[j];
         }
         s = warp_sum(s);
 #pragma unroll
-        for (int j = 0; j < 8; ++j) v[j] /= s;
-        float pk[8];
-        int ik[8];
+        for (int j = 0; j < NEL; ++j) v[j] /= s;
+        float pk[TOPK];
+        int ik[TOPK];
 #pragma unroll
-        for (int k = 0; k < 8; ++k) {
+        for (int k = 0; k < TOPK; ++k) {
             float bv = -1.f;
             int bi = 0;
 #pragma unroll
-            for (int j = 0; j < 8; ++j)
+            for (int j = 0; j < NEL; ++j)
                 if (v[j] > bv) bv = v[j], bi = lane + 32 * j;
             for (int o = 16; o; o >>= 1) {
                 const float v2 = __shfl_xor_sync(0xffffffffu, bv, o);
@@ -415,18 +415,18 @@ __global__ void __launch_bounds__(WPB * 32) k_router(const float* __restrict__ W
             ik[k] = bi;
             if ((bi & 31) == lane) {
 #pragma unroll
-                for (int j = 0; j < 8; ++j)
+                for (int j = 0; j < NEL; ++j)
                     if (j == (bi >> 5)) v[j] = -1.f;
             }
         }
         if (lane == 0) {
             float ws = 0.f;
 #pragma unroll
-            for (int k = 0; k < 8; ++k) ws += pk[k];
+            for (int k = 0; k < TOPK; ++k) ws += pk[k];
 #pragma unroll
-            for (int k = 0; k < 8; ++k) {
-                sel[t * 8 + k] = ik[k];
-                wsel[t * 8 + k] = pk[k] / ws;
+            for (int k = 0; k < TOPK; ++k) {
+                sel[t * TOPK + k] = ik[k];
+                wsel[t * TOPK + k] = pk[k] / ws;
             }
         }
     }
@@ -486,31 +486,31 @@ __global__ void __launch_bounds__(256) k_routerP(const float* __restrict__ W, co
     __threadfence();
     for (int t = warp; t < TT; t += 8) {   // k_route3's picks (k_router's)
         const float* lg = Y + (size_t) t * ldy;
-        float v[8];
+        float v[NEL];
         float mx = -INFINITY;
 #pragma unroll
-        for (int j = 0; j < 8; ++j) {
+        for (int j = 0; j < NEL; ++j) {
             v[j] = __ldcg(lg + lane + 32 * j);
             mx = fmaxf(mx, v[j]);
         }
         for (int o = 16; o; o >>= 1) mx = fmaxf(mx, __shfl_xor_sync(0xffffffffu, mx, o));
         float s = 0.f;
 #pragma unroll
-        for (int j = 0; j < 8; ++j) {
+        for (int j = 0; j < NEL; ++j) {
             v[j] = __expf(v[j] - mx);
             s += v[j];
         }
         s = warp_sum(s);
 #pragma unroll
-        for (int j = 0; j < 8; ++j) v[j] /= s;
-        float pk[8];
-        int ik[8];
+        for (int j = 0; j < NEL; ++j) v[j] /= s;
+        float pk[TOPK];
+        int ik[TOPK];
 #pragma unroll
-        for (int k = 0; k < 8; ++k) {
+        for (int k = 0; k < TOPK; ++k) {
             float bv = -1.f;
             int bi = 0;
 #pragma unroll
-            for (int j = 0; j < 8; ++j)
+            for (int j = 0; j < NEL; ++j)
                 if (v[j] > bv) bv = v[j], bi = lane + 32 * j;
             for (int o = 16; o; o >>= 1) {
                 const float v2 = __shfl_xor_sync(0xffffffffu, bv, o);
@@ -521,18 +521,18 @@ __global__ void __launch_bounds__(256) k_routerP(const float* __restrict__ W, co
             ik[k] = bi;
             if ((bi & 31) == lane) {
 #pragma unroll
-                for (int j = 0; j < 8; ++j)
+                for (int j = 0; j < NEL; ++j)
                     if (j == (bi >> 5)) v[j] = -1.f;
             }
         }
         if (lane == 0) {
             float ws = 0.f;
 #pragma unroll
-            for (int k = 0; k < 8; ++k) ws += pk[k];
+            for (int k = 0; k < TOPK; ++k) ws += pk[k];
 #pragma unroll
-            for (int k = 0; k < 8; ++k) {
-                sel[t * 8 + k] = ik[k];
-                wsel[t * 8 + k] = pk[k] / ws;
+            for (int k = 0; k < TOPK; ++k) {
+                sel[t * TOPK + k] = ik[k];
+                wsel[t * TOPK + k] = pk[k] / ws;
             }
         }
     }
@@ -714,31 +714,31 @@ __global__ void __launch_bounds__(256) k_router_sh(const float* __restrict__ W, 
     __threadfence();
     for (int t = warp; t < TT; t += 8) {   // k_route3's picks
         const float* lg = Y + (size_t) t * ldy;
-        float v[8];
+        float v[NEL];
         float mx = -INFINITY;
 #pragma unroll
-        for (int j = 0; j < 8; ++j) {
+        for (int j = 0; j < NEL; ++j) {
             v[j] = __ldcg(lg + lane + 32 * j);
             mx = fmaxf(mx, v[j]);
         }
         for (int o = 16; o; o >>= 1) mx = fmaxf(mx, __shfl_xor_sync(0xffffffffu, mx, o));
         float s = 0.f;
 #pragma unroll
-        for (int j = 0; j < 8; ++j) {
+        for (int j = 0; j < NEL; ++j) {
             v[j] = __expf(v[j] - mx);
             s += v[j];
         }
         s = warp_sum(s);
 #pragma unroll
-        for (int j = 0; j < 8; ++j) v[j] /= s;
-        float pk[8];
-        int ik[8];
+        for (int j = 0; j < NEL; ++j) v[j] /= s;
+        float pk[TOPK];
+        int ik[TOPK];
 #pragma unroll
-        for (int k = 0; k < 8; ++k) {
+        for (int k = 0; k < TOPK; ++k) {
             float bv = -1.f;
             int bi = 0;
 #pragma unroll
-            for (int j = 0; j < 8; ++j)
+            for (int j = 0; j < NEL; ++j)
                 if (v[j] > bv) bv = v[j], bi = lane + 32 * j;
             for (int o = 16; o; o >>= 1) {
                 const float v2 = __shfl_xor_sync(0xffffffffu, bv, o);
@@ -749,18 +749,18 @@ __global__ void __launch_bounds__(256) k_router_sh(const float* __restrict__ W, 
             ik[k] = bi;
             if ((bi & 31) == lane) {
 #pragma unroll
-                for (int j = 0; j < 8; ++j)
+                for (int j = 0; j < NEL; ++j)
                     if (j == (bi >> 5)) v[j] = -1.f;
             }
         }
         if (lane == 0) {
             float ws = 0.f;
 #pragma unroll
-            for (int k = 0; k < 8; ++k) ws += pk[k];
+            for (int k = 0; k < TOPK; ++k) ws += pk[k];
 #pragma unroll
-            for (int k = 0; k < 8; ++k) {
-                sel[t * 8 + k] = ik[k];
-                wsel[t * 8 + k] = pk[k] / ws;
+            for (int k = 0; k < TOPK; ++k) {
+                sel[t * TOPK + k] = ik[k];
+                wsel[t * TOPK + k] = pk[k] / ws;
             }
         }
     }
@@ -3867,15 +3867,15 @@ __global__ void k_w_moe_gu(const uint8_t* __restrict__ G, const uint8_t* __restr
     const int sb = lane >> 2, qq = lane & 3;
     for (int rr = 0; rr < rpw; ++rr) {
         const int w = (blockIdx.y * rpw + rr) * 8 + warp;
-        if (w >= 8 * rows) return;
+        if (w >= TOPK * rows) return;
         const int k = w / rows, r = w % rows;
-        const size_t off = (size_t) sel[t * 8 + k] * ebytes + (size_t) r * rb + (size_t) sb * KSB<TY>::B;
+        const size_t off = (size_t) sel[t * TOPK + k] * ebytes + (size_t) r * rb + (size_t) sb * KSB<TY>::B;
         const bool x6 = TY == T_Q6_KX;
         float a = dotq2<TY>(G + off, qq, xs + 260 * sb, x6 ? q6x_dgu(G + off, sb) : nullptr),
               b = dotq2<TY>(U + off, qq, xs + 260 * sb, x6 ? q6x_dgu(U + off, sb) : nullptr);
         a = warp_sum(a);
         b = warp_sum(b);
-        if (lane == 0) h[t * 8 * rows + w] = silu(a) * b;
+        if (lane == 0) h[t * TOPK * rows + w] = silu(a) * b;
     }
 }
 template <int TY>
@@ -3883,17 +3883,23 @@ __global__ void k_w_moe_down(const uint8_t* __restrict__ Dw, size_t rb, size_t e
                              const float* __restrict__ h, float* __restrict__ y, int rpw, const int* __restrict__ pT) {
     const int t = blockIdx.x;
     if (t >= pT[0]) return;
-    __shared__ float hs[8 * 256 + 32];
-    stage_padded(h + t * 8 * 256, hs, 8 * 256);
+    constexpr int NP = (TOPK + 7) / 8;   // a warp takes 8 experts at once
+    __shared__ float hs[TOPK * 260];
+    stage_padded(h + t * TOPK * 256, hs, TOPK * 256);
     __syncthreads();
     const int warp = threadIdx.x >> 5, lane = threadIdx.x & 31;
-    const int k = lane >> 2;
-    const float wk = wsel[t * 8 + k];
-    const size_t eoff = (size_t) sel[t * 8 + k] * ebytes;
     for (int rr = 0; rr < rpw; ++rr) {
         const int r = (blockIdx.y * rpw + rr) * 8 + warp;
         if (r >= N) return;
-        float s = wk * dotq2<TY>(Dw + eoff + (size_t) r * rb, lane & 3, hs + 260 * k, TY == T_Q6_KX ? q6x_ddn(Dw + eoff, r) : nullptr);
+        float s = 0.f;
+#pragma unroll
+        for (int p = 0; p < NP; ++p) {
+            const int k = 8 * p + (lane >> 2);
+            if (k >= TOPK) continue;
+            const size_t eoff = (size_t) sel[t * TOPK + k] * ebytes;
+            const float v = wsel[t * TOPK + k] * dotq2<TY>(Dw + eoff + (size_t) r * rb, lane & 3, hs + 260 * k, TY == T_Q6_KX ? q6x_ddn(Dw + eoff, r) : nullptr);
+            s = p ? s + v : v;
+        }
         s = warp_sum(s);
         if (lane == 0) y[t * N + r] += s;
     }
@@ -4081,14 +4087,14 @@ __global__ void __launch_bounds__(256) k_w_moe_gu3(const uint8_t* __restrict__ G
     const int sb = lane >> 2, qq = lane & 3, pc = 4 * sb + qq;
     const float* xq = xs + 68 * pc;
     const float s0 = sx[2 * pc], s1 = sx[2 * pc + 1];
-    const int nby = (8 * rows + 8 * RPW - 1) / (8 * RPW);
+    const int nby = (TOPK * rows + 8 * RPW - 1) / (8 * RPW);
     for (int by = blockIdx.y; by < nby; by += gridDim.y) {
         KQ<TY> g[RPW], u[RPW];
 #pragma unroll
         for (int i = 0; i < RPW; ++i) {
-            const int w = min((by * RPW + i) * 8 + warp, 8 * rows - 1);
+            const int w = min((by * RPW + i) * 8 + warp, TOPK * rows - 1);
             const int k = w / rows, r = w % rows;
-            const size_t off = (size_t) sel[t * 8 + k] * ebytes + (size_t) r * rb + (size_t) sb * KSB<TY>::B;
+            const size_t off = (size_t) sel[t * TOPK + k] * ebytes + (size_t) r * rb + (size_t) sb * KSB<TY>::B;
             kq_load<TY>(G + off, qq, g[i], TY == T_Q6_KX ? q6x_dgu(G + off, sb) : nullptr);
             kq_load<TY>(U + off, qq, u[i], TY == T_Q6_KX ? q6x_dgu(U + off, sb) : nullptr);
         }
@@ -4103,7 +4109,7 @@ __global__ void __launch_bounds__(256) k_w_moe_gu3(const uint8_t* __restrict__ G
             }
             a = warp_sum(a);
             b = warp_sum(b);
-            if (lane == 0 && w < 8 * rows) h[t * 8 * rows + w] = silu(a) * b;
+            if (lane == 0 && w < TOPK * rows) h[t * TOPK * rows + w] = silu(a) * b;
         }
     }
 }
@@ -4292,29 +4298,41 @@ __global__ void __launch_bounds__(256) k_w_moe_down3(const uint8_t* __restrict__
                                                      const int8_t* __restrict__ shq, const __half* __restrict__ shd, const float* __restrict__ shh,
                                                      const float* __restrict__ gs, int gstride) {
     const int t = blockIdx.x;
-    __shared__ __align__(16) float hs[32 * 68];
-    __shared__ float sx[64];
-    stage68<q6t(TY)>(h + t * 8 * 256, hs, nomins(TY) ? nullptr : sx, 8 * 256);
+    // a warp takes 8 experts at once: NP passes for a token's TOPK (the lanes past the last expert repeat its rows, times 0)
+    constexpr int NP = (TOPK + 7) / 8;
+    __shared__ __align__(16) float hs[TOPK * 4 * 68];
+    __shared__ float sx[TOPK * 8];
+    stage68<q6t(TY)>(h + t * TOPK * 256, hs, nomins(TY) ? nullptr : sx, TOPK * 256);
     __syncthreads();
     const int warp = threadIdx.x >> 5, lane = threadIdx.x & 31;
-    const int k = lane >> 2, qq = lane & 3, pc = 4 * k + qq;
-    const float* xq = hs + 68 * pc;
-    const float s0 = nomins(TY) ? 0.f : sx[2 * pc], s1 = nomins(TY) ? 0.f : sx[2 * pc + 1];
-    const float wk = wsel[t * 8 + k];
-    const size_t eoff = (size_t) sel[t * 8 + k] * ebytes;
+    const int qq = lane & 3;
+    const float* xq[NP];
+    float s0[NP], s1[NP], wk[NP];
+    size_t eoff[NP];
+#pragma unroll
+    for (int p = 0; p < NP; ++p) {
+        const int kp = 8 * p + (lane >> 2), k = NP == 1 ? kp : min(kp, TOPK - 1), pc = 4 * k + qq;
+        xq[p] = hs + 68 * pc;
+        s0[p] = nomins(TY) ? 0.f : sx[2 * pc], s1[p] = nomins(TY) ? 0.f : sx[2 * pc + 1];
+        wk[p] = NP == 1 || kp < TOPK ? wsel[t * TOPK + k] : 0.f;
+        eoff[p] = (size_t) sel[t * TOPK + k] * ebytes;
+    }
     // the row groups blockIdx.y, + gridDim.y, ... (Q4E_ON=dwave, 7 Dec: big windows' grid capped to the blocks that fit at once, each
     // staging h once for its groups; the full grid: one group a block, as before)
     for (int yb = blockIdx.y; yb < N / (8 * RPW); yb += gridDim.y) {
-    KQ<TY> dq[RPW];
+    KQ<TY> dq[RPW][NP];
 #pragma unroll
     for (int i = 0; i < RPW; ++i) {
         const int r = (yb * RPW + i) * 8 + warp;
-        kq_load<TY>(Dw + eoff + (size_t) r * rb, qq, dq[i], TY == T_Q6_KX ? q6x_ddn(Dw + eoff, r) : nullptr);
+#pragma unroll
+        for (int p = 0; p < NP; ++p) kq_load<TY>(Dw + eoff[p] + (size_t) r * rb, qq, dq[i][p], TY == T_Q6_KX ? q6x_ddn(Dw + eoff[p], r) : nullptr);
     }
 #pragma unroll
     for (int i = 0; i < RPW; ++i) {
         const int r = (yb * RPW + i) * 8 + warp;
-        float v = wk * kq_dot<TY>(dq[i], qq, xq, s0, s1);
+        float v = wk[0] * kq_dot<TY>(dq[i][0], qq, xq[0], s0[0], s1[0]);
+#pragma unroll
+        for (int p = 1; p < NP; ++p) v += wk[p] * kq_dot<TY>(dq[i][p], qq, xq[p], s0[p], s1[p]);
         v = warp_sum(v);
         if constexpr (SH) {
             const int2 w2 = __ldg((const int2*) (shq + (size_t) r * 256 + 8 * lane));

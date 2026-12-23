@@ -419,13 +419,13 @@ struct Bufs {
             }
         };
         auto phase_m = [&](Carve& c, Bufs& x) {
-            x.rlog = c.get<float>(T * (NEXP + 1)); x.wsel = c.get<float>(T * 8); x.ye = c.get<float>(T * 8 * N); x.shgu = c.get<float>(T * 2 * FFH);
+            x.rlog = c.get<float>(T * (NEXP + 1)); x.wsel = c.get<float>(T * TOPK); x.ye = c.get<float>(T * TOPK * N); x.shgu = c.get<float>(T * 2 * FFH);
 #ifdef Q4E_TITAN
-            x.ysh = c.get<float>(T * N); x.sel = c.get<int>(T * 8); x.list = c.get<int>(T * 8); x.tiles = c.get<int4>(T + NEXP);   /* tiles down to 8 slots */
+            x.ysh = c.get<float>(T * N); x.sel = c.get<int>(T * TOPK); x.list = c.get<int>(T * TOPK); x.tiles = c.get<int4>(T * TOPK / 8 + NEXP);   /* tiles down to 8 slots */
 #else
-            x.ysh = c.get<float>(T * N); x.sel = c.get<int>(T * 8); x.list = c.get<int>(T * 8); x.tiles = c.get<int4>(T * 8 / 16 + NEXP);
+            x.ysh = c.get<float>(T * N); x.sel = c.get<int>(T * TOPK); x.list = c.get<int>(T * TOPK); x.tiles = c.get<int4>(T * TOPK / 16 + NEXP);
 #endif
-            x.h = c.get<__half>(T * 8 * FFH); x.hd = c.get<float>(T * 8 * (FFH / 32)); x.shh = c.get<__half>(T * FFH);
+            x.h = c.get<__half>(T * TOPK * FFH); x.hd = c.get<float>(T * TOPK * (FFH / 32)); x.shh = c.get<__half>(T * FFH);
         };
         auto phase_x = [&](Carve& c, Bufs& x) {
             x.xn = c.get<__half>(T * D); x.rs = c.get<float>(T * HC); x.lip = c.get<float>(4 * T * LR); x.lo = c.get<__half>(T * LR);
@@ -715,9 +715,9 @@ struct Chunk {
         k_route3<<<T, 32, 0, b.st>>>(b.rlog, NEXP + 1, b.sel, b.wsel);
     }
     static void group(Bufs& b, int T) {
-        k_pf_moe_count<<<NEXP, 256, 0, b.st>>>(b.sel, 8 * T, b.cnt);
+        k_pf_moe_count<<<NEXP, 256, 0, b.st>>>(b.sel, TOPK * T, b.cnt);
         k_pf_moe_scan<<<1, NEXP, 0, b.st>>>(b.cnt, b.off, b.tiles, b.ntiles, mbt());
-        k_pf_moe_list<<<NEXP, 256, 0, b.st>>>(b.sel, 8 * T, b.off, b.list);
+        k_pf_moe_list<<<NEXP, 256, 0, b.st>>>(b.sel, TOPK * T, b.off, b.list);
     }
     // Q4E_PF_TSKIP=1 (6 Dec, off by default; the same bits): in an expert's tile the token groups with no slot leave the products
     // out. Half a chunk's 8 T slots over 256 experts make about as many last tiles as full ones (T 1,024: 32 slots an expert), and
@@ -729,7 +729,7 @@ struct Chunk {
     // tiles of g_mbt slots: 32 (128 threads, 128 weight rows x 32 slots), 16 (128 threads, 256 rows x 16 slots) or 64 (64 rows x 64)
     static void gu(Bufs& b, const Layer& L, int T) {
         const MoeTiles mt{b.list, b.tiles, b.ntiles, tskip()};
-        const int maxt = 8 * T / mbt() + NEXP;
+        const int maxt = TOPK * T / mbt() + NEXP;
 #if defined(Q4E_TITAN) && !Q4E_F32
         if (pf_int()) {
             if (L.gu_type != T_Q8_X || L.d_type != T_Q8_X) throw std::runtime_error("q4e-pf: a read in whole numbers needs Q8_0 experts");
@@ -766,7 +766,7 @@ struct Chunk {
     }
     static void down(Bufs& b, const Layer& L, int T) {
         const MoeTiles mt{b.list, b.tiles, b.ntiles, tskip()};
-        const int maxt = 8 * T / mbt() + NEXP;
+        const int maxt = TOPK * T / mbt() + NEXP;
 #if defined(Q4E_TITAN) && !Q4E_F32
         if (pf_int()) {
             int_dispatch([&](auto z) {

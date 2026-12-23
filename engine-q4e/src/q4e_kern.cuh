@@ -20,6 +20,20 @@ enum : int { T_Q8_X = 108 };
 // the expert types without K-quant mins (their kernels need no sums of x)
 __host__ __device__ constexpr bool nomins(int t) { return q6t(t) || t == T_Q8_X; }
 
+// the model's shape: layers, experts a layer, experts a token, words
+#ifdef Q4E_QWEN3NEXT   // Qwen3-Next-80B-A3B (GGUF architecture qwen3next): Qwen3.6's one-stream build with more of each
+#ifndef Q4E_QWEN36
+#define Q4E_QWEN36
+#endif
+constexpr bool GROUPED_V = true;   // its files keep the value heads by key head (g0 v0, g0 v1, g1 v0 ..); the others' are g0 v0, g1 v0 .. g0 v1 ..
+constexpr int NL = 48, NEXP = 512, TOPK = 10, VOCAB = 151936;
+#else
+constexpr bool GROUPED_V = false;
+constexpr int NL = 40, NEXP = 256, TOPK = 8, VOCAB = 248320;
+#endif
+constexpr int NEL = NEXP / 32;   // the router's logits a lane of a warp
+static_assert(NEXP % 32 == 0 && NL % 4 == 0, "q4e: the model's shape");
+
 // the residual: HC = 4 streams of N
 #ifdef Q4E_QWEN36
 // Qwen3.5 / 3.6-35B-A3B (GGUF architecture qwen35moe): one residual stream, no hyper-connection mixers (a layer's input is the

@@ -336,10 +336,10 @@ __global__ void __launch_bounds__(256) k_router_s(const float* __restrict__ W, c
     // k_route3's picks for token t = warp: v in shared memory (xs), read by index in the loops
     if (warp < TT) {
         const float* lg = Y + (size_t) warp * ldy;
-        float* v = xs + warp * 256 + lane;
+        float* v = xs + warp * NEXP + lane;
         float mx = -INFINITY;
 #pragma unroll
-        for (int j = 0; j < 8; ++j) {
+        for (int j = 0; j < NEL; ++j) {
             const float x = __ldcg(lg + lane + 32 * j);
             v[32 * j] = x;
             mx = fmaxf(mx, x);
@@ -347,22 +347,22 @@ __global__ void __launch_bounds__(256) k_router_s(const float* __restrict__ W, c
         for (int o = 16; o; o >>= 1) mx = fmaxf(mx, __shfl_xor_sync(0xffffffffu, mx, o));
         float s = 0.f;
 #pragma unroll 1
-        for (int j = 0; j < 8; ++j) {
+        for (int j = 0; j < NEL; ++j) {
             const float x = __expf(v[32 * j] - mx);
             v[32 * j] = x;
             s += x;
         }
         s = warp_sum(s);
 #pragma unroll 1
-        for (int j = 0; j < 8; ++j) v[32 * j] /= s;
+        for (int j = 0; j < NEL; ++j) v[32 * j] /= s;
         float ws = 0.f;
-        float* pk = xs + TT * 256 + warp * 8;
+        float* pk = xs + TT * NEXP + warp * TOPK;
 #pragma unroll 1
-        for (int k = 0; k < 8; ++k) {
+        for (int k = 0; k < TOPK; ++k) {
             float bv = -1.f;
             int bi = 0;
 #pragma unroll
-            for (int j = 0; j < 8; ++j) {
+            for (int j = 0; j < NEL; ++j) {
                 const float x = v[32 * j];
                 if (x > bv) bv = x, bi = lane + 32 * j;
             }
@@ -372,13 +372,13 @@ __global__ void __launch_bounds__(256) k_router_s(const float* __restrict__ W, c
                 const int i2 = __shfl_xor_sync(0xffffffffu, bi, o);
                 if (v2 > bv || (v2 == bv && i2 < bi)) bv = v2, bi = i2;
             }
-            if ((bi & 31) == lane) xs[warp * 256 + bi] = -1.f;
+            if ((bi & 31) == lane) xs[warp * NEXP + bi] = -1.f;
             ws += bv;
-            if (lane == 0) sel[warp * 8 + k] = bi, pk[k] = bv;
+            if (lane == 0) sel[warp * TOPK + k] = bi, pk[k] = bv;
         }
         if (lane == 0)
 #pragma unroll 1
-            for (int k = 0; k < 8; ++k) wsel[warp * 8 + k] = pk[k] / ws;
+            for (int k = 0; k < TOPK; ++k) wsel[warp * TOPK + k] = pk[k] / ws;
     }
     __syncthreads();
     if (threadIdx.x == 0) *cnt = 0;
