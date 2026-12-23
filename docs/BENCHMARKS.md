@@ -61,7 +61,7 @@ Each bench names its build command in its first lines. Most compare the new kern
 |---|---|---|
 | [ALL_RESULTS](ALL_RESULTS.md) and its charts | `tools/all_results.py` | all the files in `docs/data/` |
 | [GAINS](GAINS.md) | `tools/gains.py` | `docs/data/gains.json` |
-| the charts of [RESULTS](RESULTS.md) | `tools/charts.py` | `docs/data/results.json` |
+| its charts of Qwen4: `speed-*.svg` and `requests-*.svg` | `tools/charts.py` | `docs/data/results.json` |
 
 To add a run: `python3 tools/all_results.py --add ID bench.json key=MODEL engine=NAME version=N cards=N`, then `python3 tools/all_results.py`.
 With `--check` the first two say whether a page is behind its data.

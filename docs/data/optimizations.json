@@ -454,6 +454,12 @@
    "date": "23 Dec",
    "what": "one card; two new engines: GPT-OSS and dense models; three cards; draft models; Ornith, Groot, Coder-Next",
    "numbers": "GPT-OSS 120B 53.0 → 98.9 tok/s; Qwen3.8-27B 66.5 on three cards"
+  },
+  {
+   "version": "0.5.1",
+   "date": "23 Dec",
+   "what": "one page of results, tables that fit the page",
+   "numbers": "no change of speed"
   }
  ]
 }

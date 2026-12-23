@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.1 - 2026-12-23
+
+Documents only: the engines are those of 0.5.0.
+
+- **One page of results.** `docs/RESULTS.md` is gone. What only it had is now in [ALL_RESULTS](docs/ALL_RESULTS.md): Qwen4 from the start, the three
+  ways of reading a prompt, the long conversations, the times of a window, the first ports.
+- **Tables that fit the page.** The tables of 15 and 9 columns are split into narrow ones; no number goes on two lines any more.
+
 ## 0.5.0 - 2026-12-23
 
 One card, three cards, two new engines and five more models. Qwen4's numbers are those of before.

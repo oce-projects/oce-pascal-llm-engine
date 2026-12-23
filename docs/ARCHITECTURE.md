@@ -79,7 +79,7 @@ about 194,000 tokens of 1,565,290.
 ## Same bits, and when not
 
 Every change of speed is judged by one question: does it give the same bits? Same-bit changes need only a speed test. The others, such as
-reading in whole numbers, need a quality test and a decision. [RESULTS](RESULTS.md) says which is which.
+reading in whole numbers, need a quality test and a decision. [ALL_RESULTS](ALL_RESULTS.md#every-optimization) says which is which.
 
 ## Source files
 

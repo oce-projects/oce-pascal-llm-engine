@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""all_results.py 1.0.1 - every measurement of this project in one page: docs/data/*.json -> docs/ALL_RESULTS.md and docs/images/all-*.svg
+"""all_results.py 1.1.0 - every measurement of this project in one page: docs/data/*.json -> docs/ALL_RESULTS.md and docs/images/all-*.svg
 
   all_results.py                      write the page and its charts
   all_results.py --check              say whether they are up to date (exit 1: they are not)
@@ -12,6 +12,8 @@ No number is typed into the page by hand. Sources: runs.json (every run), gains.
 results.json (Qwen4, the versions, the quality), optimizations.json (each change, before and after). No libraries.
 
 Changelog
+1.1.0 - 23 Dec 2026 - the only page of results: Qwen4 from the start, the ways of reading, long conversations, window times and first ports come here from RESULTS.md;
+  tables of six columns at most, that fit GitHub's page: the big table and the writing one are split
 1.0.1 - 23 Dec 2026 - an apostrophe in a label broke two charts (writing, real); every chart is parsed before it is written
 1.0.0 - 23 Dec 2026 - first version
 """
@@ -230,7 +232,13 @@ def bars(title, sub, rows, label, width=1000):
 # ---------------------------------------------------------------- the page
 def table(head, rows, align=None):
     align = align or ["---"] + ["---:"] * (len(head) - 1)
-    return ["| " + " | ".join(head) + " |", "|" + "|".join(align) + "|"] + ["| " + " | ".join(str(c) for c in r) + " |" for r in rows] + [""]
+    whole = lambda c, al: str(c).replace(" ", "\u00a0") if al == "---:" and len(str(c)) < 25 else str(c)   # a number never goes on two lines
+    return ["| " + " | ".join(head) + " |", "|" + "|".join(align) + "|"] + ["| " + " | ".join(whole(c, al) for c, al in zip(r, align)) + " |" for r in rows] + [""]
+
+
+def ba(b, a, d=None):
+    """before -> after in one cell that never goes on two lines"""
+    return "-" if a is None and b is None else f"{num(b, d)}\u00a0→\u00a0" + ("-" if a is None else f"**{num(a, d)}**")
 
 
 def pic(name, alt):
@@ -263,26 +271,25 @@ def build():
     o += ["# All results", "", "<!-- written by tools/all_results.py from docs/data/*.json: change those, not this page -->", "",
           f"Every model, every version, every test, side by side: {ours} setups on this project's engines and {done - ours} on the original project's, {len([r for r in runs['runs'] if 'write' in r])} runs of the",
           f"speed test, {len(O['changes'])} optimizations with their numbers. **In writing Python, {len(both)} setups gained between {g[0]:.1f} and {g[-1]:.1f} times over llama.cpp.**", "",
-          "Contents: [the big table](#the-big-table) · [gains, test by test](#gains-test-by-test) · [writing](#writing) · [reading](#reading) · [real work](#real-work) ·",
+          "Contents: [at a glance](#at-a-glance) · [gains, test by test](#gains-test-by-test) · [writing](#writing) · [reading](#reading) · [real work](#real-work) ·",
           "[one, two, three cards](#one-two-and-three-cards) · [drafts](#drafts) · [long conversations](#long-conversations) · [version by version](#version-by-version) ·",
           "[every optimization](#every-optimization) · [quality](#quality) · [memory](#memory) · [what is missing](#what-is-missing)", "",
           "**How to read it.** *Before* is llama.cpp on the same cards with the same file, without drafts. *After* is this project's engine, with its drafts. Speeds are in",
-          "tokens per second. One machine (three Tesla P40), 22 and 23 December 2026, **one run each**: take differences below 5 % as none. A dash means: not measured.", ""]
+          "tokens per second. One machine, 22 and 23 December 2026, **one run each**: take differences below 5 % as none. A dash means: not measured.", "",
+          "The machine: three Tesla P40 24 GB on PCIe x8, Xeon E5-2699 v4, 128 GB of RAM, driver 580, CUDA 12.6 in a container. One conversation at a time. How to repeat the tests: [BENCHMARKS](BENCHMARKS.md).", ""]
     # the columns
     charts["writing"] = columns("Writing, before and after", "Tokens per second, a Python module of 900 tokens, temperature 0", [(m["short"], [val(m, "before", "python"), val(m, "after", "python")]) for m in M],
                                 [("llama.cpp", gray), ("this project", blue)], "Writing speed of every model with llama.cpp and with this project's engines", unit="tokens/s", width=1180)
     o += pic("writing", "Writing speed of every model, before and after")
-    # the big table
-    o += ["## The big table", "", "One line a setup, fastest first. *Python* and *Edit* are writing speeds, *20k* and *60k* the speed of reading prompts of about 20,000 and 60,000 tokens.", ""]
+    # at a glance
+    o += ["## At a glance", "", "Writing a Python module, fastest first:", ""]
+    o += table(["Model", "Cards", "llama.cpp", "This project", "Times"], [[m["name"], m["cards"], num(val(m, "before", "python"), 1), f"**{num(m['after'].get('python'), 1)}**", gain(val(m, "before", "python"), m["after"].get("python"), False)] for m in M])
+    o += ["What each one ran on. *Positions*: the longest conversation it had room for. *Valid JSON*: answers that follow a schema.", ""]
     rows = []
     for m in M:
-        a, b = m["after"], m.get("before", {})
         r = by.get(m.get("run_after"), {})
-        rows.append([f"**{m['name']}**", m["cards"], m["engine"].split(",")[0], m["positions"], num(b.get("python")), f"**{num(a.get('python'))}**", gain(b.get("python"), a.get("python")),
-                     num(b.get("edit")), num(a.get("edit")), num(b.get("read_12k"), 0), num(a.get("read_12k"), 0), num(b.get("read_40k"), 0), num(a.get("read_40k"), 0),
-                     num(a.get("real", {}).get("total_s")), "{} of {}".format(*r["json_valid"]) if r.get("json_valid") else m.get("json", "-")])
-    o += table(["Model", "Cards", "Engine", "Positions", "Python: before", "after", "times", "Edit: before", "after", "20k: before", "after", "60k: before", "after", "24 real requests (s)", "Valid JSON, after"], rows,
-               ["---", "---:", "---"] + ["---:"] * 12)
+        rows.append([m["name"], f"`{m['engine'].split(',')[0].split(' ')[0]}`", m["positions"], "{}\u00a0of\u00a0{}".format(*r["json_valid"]) if r.get("json_valid") else m.get("json", "-")])
+    o += table(["Model", "Engine", "Positions", "Valid JSON"], rows, ["---", "---", "---:", "---:"])
     o += ["- Mistral 5 Nano: llama.cpp on three cards, the engine (the original project's `engine-m5n`, not in this repository) on two.",
           "- Qwen3.8-27B: llama.cpp was stopped before this test. On six short texts of another test it wrote " + f"{min(x['write'] for x in by['q38-inside-llama']['inside'])} to {max(x['write'] for x in by['q38-inside-llama']['inside'])} tokens/s on two cards ([drafts](#drafts)).",
           "- Files, shapes and what each model lets the cards divide: [GAINS](GAINS.md). How to run each: [ENGINES](ENGINES.md).", ""]
@@ -292,7 +299,8 @@ def build():
     cell = lambda m, k: val(m, "after", k) / val(m, "before", k) if val(m, "after", k) and val(m, "before", k) else None
     charts["gains"] = heat("How many times as fast as llama.cpp", "Each cell: after divided by before. Darker is more (in dark mode, lighter)", [n for _, n in T], [(m["name"], [cell(m, k) for k, _ in T]) for m in H], "Gain of every model in every test")
     o += ["## Gains, test by test", ""] + pic("gains", "Gain of every model in every test, as a grid")
-    o += table(["Model"] + [n.replace("|", " ") for _, n in T], [[m["name"]] + ["-" if cell(m, k) is None else f"{cell(m, k):.2f}" for k, _ in T] for m in H])
+    for title, part in (("Writing, times as fast:", T[:5]), ("Reading, times as fast, by the tokens of the prompt:", T[5:])):
+        o += [title, ""] + table(["Model"] + [n.split("|")[-1] for _, n in part], [[m["name"]] + ["-" if cell(m, k) is None else f"{cell(m, k):.2f}" for k, _ in part] for m in H if any(cell(m, k) for k, _ in part)])
     o += ["Qwen4's reading was measured before with a prompt of 104,611 tokens and after with one of 129,705.", ""]
     mean = lambda k, ms: (lambda v: sum(v) / len(v))([cell(m, k) for m in ms if cell(m, k)])
     q4 = [m for m in H if m["engine"].startswith("engine-q4e") and m["cards"] == 2]
@@ -303,38 +311,48 @@ def build():
           f"- **Drafts make the difference.** The GPT-OSS rows, measured without a draft model, gain {mean('python', os_):.1f} times in Python; the models with a draft layer {mean('python', [m for m in q4 if m['key'] != 'coder']):.1f}.", ""]
     # writing
     full = [(m, by.get(m.get("run_before")), by.get(m.get("run_after"))) for m in M]
-    o += ["## Writing", "", "All eight writing tests. Each cell: before → after. Temperature 0 unless the column says 1.", ""]
-    rows = []
-    for m, b, a in full:
-        if not a:
-            continue
-        rows.append([m["name"]] + [f"{num((b or {'write': {}})['write'].get(k))} → **{num(a['write'].get(k))}**" for k, _, _ in WRITE])
-    o += table(["Model"] + [n for _, _, n in WRITE], rows)
-    s = R["speed_tok_s"]
-    o += ["Qwen4's test is an earlier one with other names for its rows: [RESULTS](RESULTS.md#where-it-started-where-it-is).", ""]
+    o += ["## Writing", "", "All eight writing tests, llama.cpp → this project.", ""]
+    for title, keys in (("At temperature 0:", ("python", "javascript", "italian", "edit")), ("At temperature 1:", ("python_t1", "javascript_t1", "italian_t1", "thinking"))):
+        heads = {"python": "Python", "javascript": "JavaScript", "italian": "Italian", "edit": "Edit of a file", "thinking": "Python, thinking"}
+        o += [title, ""] + table(["Model"] + [heads[k.replace("_t1", "")] for k in keys], [[m["name"]] + [ba((b or {"write": {}})["write"].get(k), a["write"].get(k), 1) for k in keys] for m, b, a in full if a])
+    s = R["qwen4_from_the_start"]
+    o += ["### Qwen4 from the start", "", "Qwen4 had an earlier form of the test. Two cards, 8-bit weights; 0.2.0 reads prompts in 8 bits, and later versions give the same answers:", ""]
+    o += table(["Test"] + s["versions"] + ["Times llama.cpp"], [[r[0]] + [num(x, 0 if x > 500 else 1) for x in r[1:3]] + [f"**{num(r[3], 0 if r[3] > 500 else 1)}**", f"{(r[1] / r[3] if '(s)' in r[0] else r[3] / r[1]):.1f}"] for r in s["rows"]])
+    o += [f"- JSON answers valid against a schema: {', '.join(f'{a} of {b}' for a, b in s['json_valid'])}.",
+          "- The long prompt has 104,611 tokens in the first two columns and 129,705 in the third; the file written again changed too: the test takes both from this repository.",
+          "- With drafts of its own llama.cpp went from 38.8 to 44.8 tokens/s in another test (4 December 2026, eight short answers with tools, three P40, a fine-tune of the model).", ""]
     # reading
     P = [(m, b, a) for m, b, a in full if a and a.get("read")]
     pts = lambda r: [(x["prompt"], x["tok_s"]) for x in r["read"].values()] if r else []
     charts["reading"] = lines("Reading, by the length of the prompt", "Tokens per second, a new prompt", [(m["name"], [pts(b), pts(a)]) for m, b, a in P if len(pts(a)) > 1], [("llama.cpp", gray), ("this project", blue)],
                               "Reading speed by prompt length, one panel a model", xname="tokens in the prompt", yname="tokens/s")
     o += ["## Reading", ""] + pic("reading", "Reading speed by prompt length, one small chart a model")
-    o += ["The longer the prompt, the slower a token: attention looks at everything before it. The panels have their own scales.", "", "Seconds until the first token of the answer, before → after:", ""]
+    o += ["The longer the prompt, the slower a token: attention looks at everything before it. The panels have their own scales.", "", "Tokens per second, llama.cpp → this project, by the tokens of the prompt:", ""]
+    o += table(["Model", "About 20,000", "About 60,000", "About 130,000"], [[m["name"]] + [ba(((b or {}).get("read", {}).get(k) or {}).get("tok_s"), (a["read"].get(k) or {}).get("tok_s"), 0) for k, _, _ in READ] for m, b, a in P])
+    o += ["Seconds until the first token of the answer. *Next turn*: a conversation goes on with about 2,000 new tokens.", ""]
     rows = []
     for m, b, a in P:
-        rows.append([m["name"]] + [f"{num(((b or {}).get('read', {}).get(k) or {}).get('first_s'))} → **{num((a['read'].get(k) or {}).get('first_s'))}**" for k, _, _ in READ] + [f"{num((b or {}).get('turn_first_s'), 2)} → **{num(a.get('turn_first_s'), 2)}**"])
-    o += table(["Model", "About 20,000 tokens", "About 60,000", "About 130,000", "Next turn of a conversation, about 2,000 new tokens"], rows)
+        rows.append([m["name"]] + [ba(((b or {}).get("read", {}).get(k) or {}).get("first_s"), (a["read"].get(k) or {}).get("first_s"), 1) for k, _, _ in READ] + [ba((b or {}).get("turn_first_s"), a.get("turn_first_s"), 2)])
+    o += table(["Model", "About 20,000", "About 60,000", "About 130,000", "Next turn"], rows)
     o += ["Slower than before: the next turn on **one card** (4.36 s with llama.cpp, 5.96 s here), where both halves of the engine share one processor.", ""]
+    o += ["### Three ways to read a prompt", "", "Qwen4 on two cards. While it reads, `engine-q4e` can keep its activations in floats or in whole numbers; the weights stay the same. *New prompt*: one of 22,549 tokens. *Recorded*: nine of real use.", ""]
+    o += table(["Activations", "New prompt (tok/s)", "Recorded (tok/s)", "Mean -log p", "Likeliest right"],
+               [[x["activations"], f"{x['new_prompt_tok_s']:,}", f"{x['recorded_tok_s']:,}", f"{x['mean_neg_log_p']:.5f}", f"{x['likeliest_right_pct']:.2f} %"] for x in R["ways_of_reading"]])
+    o += ["The last two columns, how well the model foresees the next token, come from 3,456 scored tokens. The noise of the mean is about 0.02: the three cannot be told apart.", ""]
     # real work
     W = [(m, b, a) for m, b, a in full if a and a.get("real")]
     charts["real"] = columns("Real work: 24 requests of a coding agent", "Seconds for all of them, one after the other. Less is better", [(m["short"], [(b or {}).get("real", {}).get("total_s"), a["real"]["total_s"]]) for m, b, a in W], [("llama.cpp", gray), ("this project", blue)],
                              "Time of 24 real requests with llama.cpp and with this project's engines", width=900, high=240, unit="s")
     o += ["## Real work", ""] + pic("real", "Seconds for 24 real requests, before and after") + [G["real_work"], ""]
-    rows = [[m["name"], f"{num((b or {}).get('real', {}).get('total_s'))} → **{num(a['real']['total_s'])}**", f"{num((b or {}).get('real', {}).get('first_s'), 2)} → **{num(a['real']['first_s'], 2)}**", f"{num((b or {}).get('real', {}).get('write'))} → **{num(a['real']['write'])}**",
-             (f"{b['real']['good_calls']} of {b['real']['calls']}" if b and b.get("real") else "-") + f" → {a['real']['good_calls']} of {a['real']['calls']}"] for m, b, a in W]
-    for key in ("coder", "coder30"):
-        m, b = next(x for x in G["models"] if x["key"] == key), by[f"{key}-llama"]
-        rows.append([m["name"], f"{num(b['real']['total_s'])} → -", f"{num(b['real']['first_s'], 2)} → -", f"{num(b['real']['write'])} → -", f"{b['real']['good_calls']} of {b['real']['calls']} → -"])
-    o += table(["Model", "All requests (s)", "First token, middle value (s)", "Writing (tok/s)", "Tool calls with valid arguments"], rows)
+    o += ["llama.cpp → this project. *First token*: the middle value. *Right calls*: calls of a tool with valid arguments, in this project.", ""]
+    rl = lambda r, k: (r or {}).get("real", {}).get(k)
+    calls = lambda r: f"{rl(r, 'good_calls')}\u00a0of\u00a0{rl(r, 'calls')}"
+    rows = [[m["name"], ba(rl(b, "total_s"), rl(a, "total_s"), 1), ba(rl(b, "first_s"), rl(a, "first_s"), 2), ba(rl(b, "write"), rl(a, "write"), 1), calls(a)] for m, b, a in W]
+    o += table(["Model", "All 24 (s)", "First token (s)", "Writing (tok/s)", "Right calls"], rows)
+    lone = [(next(x for x in G["models"] if x["key"] == k), by[f"{k}-llama"]) for k in ("coder", "coder30")]
+    both_ = [(m, b) for m, b, a in W if rl(b, "calls")] + lone
+    o += ["With llama.cpp the right calls were " + ", ".join(f"{calls(b)} ({m['name']})" for m, b in both_) + ". Two models did this test with llama.cpp only: " +
+          "; ".join(f"{m['name']}, {num(rl(b, 'total_s'))} s in all, {num(rl(b, 'first_s'), 2)} s to the first token, {num(rl(b, 'write'))} tokens/s" for m, b in lone) + ".", ""]
     o += ["GPT-OSS thinks before it acts: it writes more and calls fewer tools, with both engines. The answers differ from engine to engine, so the times compare the work done, not the same text.", ""]
     # cards
     C = runs["by_cards"]
@@ -348,7 +366,8 @@ def build():
         k = [x for x in v if x]
         rows.append([c["name"].replace("|", " ")] + [num(x) for x in v] + [f"{k[1] / k[0]:.2f}", c["test"]])
     q3 = R["three_cards_window_ms"]
-    o += table(["Model", "One card", "Two cards", "Three cards", "Times, for one card more", "Test"], rows, ["---", "---:", "---:", "---:", "---:", "---"])
+    o += table(["Model", "One card", "Two", "Three", "Times"], [r[:5] for r in rows])
+    o += ["*Times*: for one card more. The tests: " + "; ".join(f"{r[0]}, {r[5]}" for r in rows) + ".", ""]
     o += [f"- A **dense** model reads all its weights for every token, so a third card helps: without drafts Qwen3.8-27B goes from {by['q38-inside-2-plain']['inside'][0]['write']} to {by['q38-inside-3-plain']['inside'][1]['write']} tokens/s.",
           f"- With **experts** a token reads few weights. On Qwen4 a bench of the window gave {q3['two cards'][2] / q3['three cards, card to card'][2]:.2f} times for a third card, so `engine-q4e` stays at two ([why](EXPERIMENTS.md#three-cards)).",
           "- A third card also gives room: GPT-OSS 120B does not fit on two.", ""]
@@ -360,11 +379,11 @@ def build():
     o += table(["Text", "Without (tok/s)", "With (tok/s)", "Times", "Tokens a window", "A window (ms)"], [[f"{x['prompt']:,} tokens", num(x["write"]), f"**{num(y['write'])}**", f"{y['write'] / x['write']:.2f}", y["window_tokens"], y["window_ms"]] for x, y in zip(a, b)])
     dr = runs["draft_places"]
     o += ["The draft model is [DFlash](https://github.com/z-lab/dflash) by z-lab. One test, 23 December; not run behind the server yet, nor on GPT-OSS 120B. How often a draft was right, by its place in the window:", ""]
-    o += table(["Place"] + [str(i + 1) for i in range(7)], [[n] + ([f"{x:.1f} %" for x in v] + ["-"] * 7)[:7] for n, v in dr.items()])
+    o += table(["Place"] + list(dr), [[i + 1] + [f"{v[i]:.1f}\u00a0%" if i < len(v) else "-" for v in dr.values()] for i in range(7)], ["---:"] * (len(dr) + 1))
     o += ["Later places are tried only when the engine expects them to hold, so their share is high.", "", "Qwen3.8-27B, a dense model, six texts of 60 tokens inside the engine (tokens per second):", ""]
-    I = [("llama.cpp, two cards", "q38-inside-llama"), ("engine-dense, two cards, no drafts", "q38-inside-2-plain"), ("engine-dense, two cards, drafts", "q38-inside-2-drafts"), ("engine-dense, three cards, no drafts", "q38-inside-3-plain"), ("engine-dense, three cards, drafts", "q38-inside-3-drafts")]
+    I = [("llama.cpp, two cards", "q38-inside-llama"), ("Two cards", "q38-inside-2-plain"), ("Two, drafts", "q38-inside-2-drafts"), ("Three cards", "q38-inside-3-plain"), ("Three, drafts", "q38-inside-3-drafts")]
     I = [(n, by[i]["inside"]) for n, i in I if i in by]
-    o += table(["Setup"] + [f"{x['prompt']:,} tokens" for x in I[0][1]], [[n] + [num(x["write"]) for x in v] for n, v in I])
+    o += table(["Text"] + [n for n, _ in I], [[f"{x['prompt']:,}\u00a0tokens"] + [num(v[i]["write"]) for _, v in I] for i, x in enumerate(I[0][1])])
     # long conversations
     L1, L2 = R["qwen4_long_context_524288"], R["qwen4_long_context_1048576"]
     ser = [L1, [x for x in L2 if x["conversation"] == 1], [x for x in L2 if x["conversation"] == 2]]
@@ -372,7 +391,13 @@ def build():
     charts["long"] = lines("Qwen4 in very long conversations, two cards", "Tokens per second, by the tokens already in the conversation", [("Writing", [[(x["prompt"], x["write_tok_s"]) for x in l] for l in ser]), ("Reading what is new", [[(x["prompt"], x["read_tok_s"]) for x in l] for l in ser])], three,
                            "Writing and reading speed of Qwen4 up to 977,004 tokens", cols=2, pw=440, ph=220, xname="tokens in the conversation", yname="tokens/s")
     o += ["## Long conversations", ""] + pic("long", "Writing and reading speed of Qwen4 up to 977,004 tokens")
-    o += [f"Qwen4 looks at 2,048 chosen positions, however long the conversation: at {L2[-1]['prompt']:,} tokens it still writes {L2[-1]['write_tok_s']} tokens/s. All the words hidden in the texts were found ([RESULTS](RESULTS.md#qwen4-at-a-long-context)).", "",
+    o += [f"Qwen4 looks at 2,048 chosen positions, however long the conversation: at {L2[-1]['prompt']:,} tokens it still writes {L2[-1]['write_tok_s']} tokens/s. All the words hidden in the texts were found.", ""]
+    for title, l in (("Room for 524,288 tokens, one conversation that grows:", L1), ("Room for 1,048,576, a first conversation:", ser[1]), ("and a second one beside it:", ser[2])):
+        o += [title, ""] + table(["Tokens in it", "New ones", "Reading (tok/s)", "Writing (tok/s)", "Hidden words found"], [[f"{x['prompt']:,}", f"{x['new']:,}", num(x["read_tok_s"], 1), num(x["write_tok_s"], 1), f"{x['words_found']} of {x['words_hidden']}"] for x in l], ["---:"] * 5)
+    o += ["- Finding a word is an easy test: how well the model reasons over a million tokens was not measured. One run each.",
+          "- Reading the last 508,822 tokens took 511.9 s. The next question, with the conversation kept, was answered after 3.41 s.",
+          "- The million positions take 22,061 and 24,215 MiB of the 24,576 of each card, with a part of the conversation in RAM. The container had 100 GB; the least it needs was not measured. "
+          "Settings: [`p40-2x-q8-1m.json`](../configs/p40-2x-q8-1m.json).", "",
           "GPT-OSS looks at everything in half of its layers, so there the attention's own speed counts. Version 0.2.0 of `engine-oss` has a new one:", ""]
     old, new = by["oss20-inside-1-v011"]["inside"] + by["oss20-long-v011"]["inside"], by["oss20-inside-1-v020"]["inside"] + by["oss20-long-v020"]["inside"]
     charts["depth"] = lines("GPT-OSS 20B on one card: long texts slow it down less", "Tokens per second, by the length of the text, no drafts", [("Writing", [[(x["prompt"], x["write"]) for x in v[3:]] for v in (old, new)]), ("Reading", [[(x["prompt"], x["read"]) for x in v[4:]] for v in (old, new)])],
@@ -385,29 +410,45 @@ def build():
     o += ["The kernel behind it, alone:", ""] + pic("attention", "Time of an attention layer, before and after")
     # versions
     o += ["## Version by version", "", "What each release brought, and the number that shows it.", ""]
-    o += table(["Version", "Date", "What it brought", "In numbers"], [[f"**{v['version']}**", v["date"], v["what"], v["numbers"]] for v in O["versions"]], ["---"] * 4)
+    o += table(["Version", "Date", "What it brought", "In numbers"], [[f"**{v['version']}**", v["date"].replace(" ", "\u00a0"), v["what"], v["numbers"].replace(" → ", "\u00a0→\u00a0")] for v in O["versions"]], ["---"] * 4)
     v = R["window_ms_by_tokens"]
     o += ["Qwen4, from llama.cpp to 0.2.0:", "", "<picture>", '  <source media="(prefers-color-scheme: dark)" srcset="images/speed-dark.svg">', '  <img alt="Qwen4 with llama.cpp, version 0.1.0 and version 0.2.0" src="images/speed-light.svg">', "</picture>", ""]
     names = ["0.1.1 (bench)", "0.1.2 (bench)", "0.1.4 (log)", "0.1.5 (log)"]
     rs = [(lambda m, i=i: m["ramp"][i]) for i in range(4)]
     charts["window"] = lines("Qwen4: a writing window got shorter", "Milliseconds, by the tokens a window checks. Less is better", [("Two cards", [[(i + 1, x) for i, x in enumerate(v[n])] for n in names])], list(zip(names, rs)), "Time of a writing window by its tokens, version by version", cols=1, pw=720, ph=260, xname="tokens in the window", yname="ms", xf=lambda x: f"{x:g}")
     o += pic("window", "Time of a writing window by its tokens, version by version")
-    o += ["The same 40 recorded requests, version by version:", "", "<picture>", '  <source media="(prefers-color-scheme: dark)" srcset="images/requests-dark.svg">', '  <img alt="Time of the same forty requests, version by version" src="images/requests-light.svg">', "</picture>", ""]
+    o += table(["Milliseconds a window, by its tokens"] + [str(i + 1) for i in range(5)], [[k] + [f"{y:.2f}" for y in x] for k, x in v.items()])
+    o += ["(bench): the engine's own bench. (log): middle values of the engine's log over the same questions.", "",
+          "The same 40 recorded requests, version by version: 1,565,290 prompt tokens, about 194,000 of them read, the rest kept from earlier requests.", "", "<picture>", '  <source media="(prefers-color-scheme: dark)" srcset="images/requests-dark.svg">', '  <img alt="Time of the same forty requests, version by version" src="images/requests-light.svg">', "</picture>", ""]
     f = R["forty_requests"]
     o += table(["Version", "All (s)", "Reading (s)", "Writing (tok/s)", "Against the first"], [[x["version"], x["total_s"], x["reading_s"], x["writing_tok_s"], f"{f[0]['total_s'] / x['total_s']:.2f} times"] for x in f])
+    o += ["0.1.4 and 0.1.5 with f32 reading give the same 40 answers. With 16-bit and 8-bit reading the answers, and how many tokens they have, differ.", "",
+          "### First ports", "", "How a model ran the day it was ported, and in the version that released it. Tokens per second.", ""]
+    for n, k in (("Qwen3.6-35B-A3B, two cards", "qwen3.6-35b-a3b_q8_0"), ("Qwen3-Next-80B-A3B, two cards", "qwen3-next-80b-a3b_iq3_s_q4_k")):
+        x = R[k]
+        o += table([n] + [c[0].upper() + c[1:] if c == "first port" else c for c in x["versions"]] + ["Times llama.cpp"],
+                   [[a] + [num(y, 1) for y in b[:2]] + [f"**{num(b[2], 1)}**", f"{b[2] / b[0]:.2f}"] for a, b in list(x["writing_tok_s"].items()) + [(f"Reading {int(t):,} tokens", b) for t, b in x["reading_tok_s"].items()]])
+    o += ["Between the two columns: for Qwen3.6 [attention as a matrix product](EXPERIMENTS.md#attention-over-the-whole-context), for Qwen3-Next [whole-number reading](EXPERIMENTS.md#experts-of-3-and-4-bits-read-in-whole-numbers).", ""]
     # optimizations
     ch = O["changes"]
     fac = lambda c: c["after"] / c["before"] if c["better"] == "more" else c["before"] / c["after"]
     kept = sorted([c for c in ch if c["kept"]], key=lambda c: -fac(c))
     charts["changes"] = bars("Every optimization in the engines", "How many times as fast that part became", [(c["what"], fac(c), f"{fac(c):.2f}", f"{c['engine']} {c['version']}") for c in kept], "Gain of every optimization on its own part")
     o += ["## Every optimization", "", "Each number is for **the part named**, not for the whole engine.", ""] + pic("changes", "Gain of every optimization on its own part")
-    o += table(["Optimization", "Engine", "Version", "Measured on", "Before", "After", "Times", "Same bits"], [[c["what"], c["engine"], c["version"], c["on"], f"{num(c['before'], c.get('d'))} {c['unit']}", f"{num(c['after'], c.get('d'))} {c['unit']}", f"**{fac(c):.2f}**", c["bits"]] for c in kept], ["---"] * 4 + ["---:"] * 3 + ["---"])
-    o += ["**Tried and left out:**", ""]
-    o += table(["Idea", "Measured on", "Before", "After", "Times"], [[c["what"], c["on"], f"{num(c['before'], c.get('d'))} {c['unit']}", f"{num(c['after'], c.get('d'))} {c['unit']}", f"{fac(c):.2f}"] for c in ch if not c["kept"]])
+    unit = lambda c: {"tok/s": "tok/s"}.get(c["unit"], c["unit"])
+    step = lambda c: f"{num(c['before'], c.get('d'))}\u00a0→\u00a0{num(c['after'], c.get('d'))}\u00a0{unit(c)}"
+    for title, same in (("**The answers stay the same, bit by bit or word by word:**", True), ("**The rounding changes**, so an answer can differ here and there:", False)):
+        o += [title, ""] + table(["Optimization", "Version", "Measured on", "Before → after", "Times"], [[c["what"], f"{c['engine'].replace('engine-', '')}\u00a0{c['version']}", c["on"], step(c), f"**{fac(c):.2f}**"] for c in kept if c["bits"].startswith("yes") == same], ["---", "---", "---", "---:", "---:"])
+    o += ["Reading in 8 and in 16 bits went through the 270 questions: [quality](#quality).", "", "**Tried and left out:**", ""]
+    o += table(["Idea", "Measured on", "Before → after", "Times"], [[c["what"], c["on"], step(c), f"{fac(c):.2f}"] for c in ch if not c["kept"]], ["---", "---", "---:", "---:"])
     o += ["The stories behind them: [EXPERIMENTS](EXPERIMENTS.md).", ""]
+    e = R["expert_kernels_us_0.1.0"]
+    o += ["What 8-bit weights cost against 6-bit ones, version 0.1.0, microseconds a launch on one card, gate and up / down:", ""]
+    o += table(["Tokens in the window", "Q6_K", "Q8_0"], [[t] + [f"{a:.1f} / {b:.1f}" for a, b in (e["Q6_K"][i], e["Q8_0"][i])] for i, t in enumerate(e["tokens"])])
     # quality
     o += ["## Quality", "", "Speed is worth nothing if the answers get worse. 270 questions with known answers, tools on, thinking on. Qwen4:", ""]
     o += table(["Setup", "Right, temperature 0", "Right, temperature 0.6"], [[k, "-" if x["t0"] is None else f"{x['t0']} of 270", "-" if x["t0.6"] is None else f"{x['t0.6']} of 270"] for k, x in R["quality_270_questions"].items()])
+    o += ["One run each. A few answers of difference say nothing: over both temperatures the three ways of reading give 523, 525 and 522 right of 540. The UD-Q6_K_XL file had the experts of its draft layer at Q5_K.", ""]
     q = runs["quality_partial"]
     o += [f"Qwen3.6-35B-A3B: {q['right']} right of the first {q['asked']} questions; the other {270 - q['asked']} were not asked yet, so it has no score. **No other model was put through the questions.** For the others there are only word-by-word comparisons:", ""]
     o += table(["Model", "Texts compared", "Same words", "Where they differ"], [[x["model"], x["texts"], x["same"], x["differ"]] for x in runs["same_words"]], ["---", "---:", "---:", "---"])

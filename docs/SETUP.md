@@ -58,7 +58,7 @@ python3 tools/bench_speed.py http://$IP:8080 speed.json
 python3 tools/known_answers.py http://$IP:8080 qwen4-35b-a3b answers.json --save
 ```
 
-The first prints speeds to compare with [RESULTS.md](RESULTS.md). The second saves the answers of your engine, to compare after a change.
+The first prints speeds to compare with [ALL_RESULTS](ALL_RESULTS.md). The second saves the answers of your engine, to compare after a change.
 
 ## When something is wrong
 

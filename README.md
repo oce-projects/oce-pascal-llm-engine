@@ -3,11 +3,11 @@
 [![Buy me a coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-d9342b?logo=buymeacoffee&logoColor=white)](https://buymeacoffee.com/oscarcontatoengineering)
 [![Donate via PayPal](https://img.shields.io/badge/Donate%20via%20PayPal-0070ba?logo=paypal&logoColor=white)](https://www.paypal.biz/OSCARCONTATO94)
 
-![Version](https://img.shields.io/badge/version-0.5.0-blue)
+![Version](https://img.shields.io/badge/version-0.5.1-blue)
 ![CUDA](https://img.shields.io/badge/CUDA-12.x-76b900)
 ![License](https://img.shields.io/badge/license-Apache%202.0-green)
 
-LLM engines for NVIDIA **Pascal** cards. They give old Tesla P40 cards the speed that general engines leave on the table: **1.2 to 4.2 times
+LLM inference engines for NVIDIA **Pascal** cards. They give old Tesla P40 cards the speed that general engines leave on the table: **1.2 to 4.2 times
 llama.cpp** while writing code, on the same cards. Eleven setups run, from one card to three, behind an OpenAI-compatible API.
 
 <picture>
@@ -38,7 +38,7 @@ speculative drafts, these engines use them where the model has any.
 - **What is next**: the [models to optimize](docs/ROADMAP.md#models-to-optimize), in order.
 
 **A million tokens of context.** With Qwen4, two P40 held a conversation of 977,004 tokens and still wrote 127 tokens a second
-([how](docs/RESULTS.md#qwen4-at-a-long-context)).
+([how](docs/ALL_RESULTS.md#long-conversations)).
 
 **Status: experimental.** In version 0.5.0 some models were not checked again after the last changes were joined: Qwen3.6, Groot, Qwen3-Next and those that share their programs ([to-do list](docs/ROADMAP.md#to-do-first-what-050-left-open)). Qwen4 is in daily use on the machine it was measured on, and its answers were checked with 270 questions. **The
 other models have their speed measured, not their quality.** Nothing has been tried on another machine.
@@ -104,7 +104,6 @@ More in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/PASCAL_NOTES.md](
 |---|---|
 | [ALL_RESULTS](docs/ALL_RESULTS.md) | everything side by side, with charts: models, cards, drafts, versions, optimizations |
 | [GAINS](docs/GAINS.md) | each model before and after, and what the cards could divide |
-| [RESULTS](docs/RESULTS.md) | Qwen4, Qwen3.6 and Qwen3-Next in depth, quality included |
 | [EXPERIMENTS](docs/EXPERIMENTS.md) | everything that was tried, the failures too |
 | [Community benchmarks](benchmarks/README.md) | numbers from other machines, and how to send yours |
 

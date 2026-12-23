@@ -1,7 +1,7 @@
 # Experiments
 
 What was tried between 0.1.0 and 0.5.0 (22 and 23 December 2026) on Tesla P40 cards, with the numbers, kept or not. Final numbers:
-[RESULTS.md](RESULTS.md). Benches are in `engine-q4e/bench/`, those of discarded ideas in `engine-q4e/bench/discarded/`.
+[ALL_RESULTS](ALL_RESULTS.md). Benches are in `engine-q4e/bench/`, those of discarded ideas in `engine-q4e/bench/discarded/`.
 
 **Same bits** means: the same answers to the control questions and, for a kernel, no different value against the one it replaces.
 
