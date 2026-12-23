@@ -820,7 +820,7 @@ __global__ void __launch_bounds__(128) k_gdn_s(const float* __restrict__ qkvz, i
             }
         const float ov = sqq * 0.08838834764831845f;
         const float ss = block_sum(ov * ov);
-        o[t * 2048 + h * 128 + j] = ov * rsqrtf(ss / 128.f + eps) * nwj * sigm(pin[t][3][j]);
+        o[t * 2048 + h * 128 + j] = ov * rsqrtf(ss / 128.f + eps) * nwj * gdn_gate(pin[t][3][j]);
         // the state after token t: its snapshot, and after the last token its own place
         float* to = t < TT - 1 ? (sn ? snap + (size_t) t * nvh * 128 * 128 + (size_t) h * 128 * 128 + j : nullptr) : Sh;
         if (to) {

@@ -1,11 +1,12 @@
 # Results
 
-One machine: Xeon E5-2699 v4, 128 GB RAM, two of three Tesla P40 24 GB on PCIe x8, driver 580, CUDA 12.6 in a container. Model:
-Qwen4-35B-A3B. One conversation at a time. 22 and 23 December 2026. Each number is one run unless it says otherwise. What was tried on
+One machine: Xeon E5-2699 v4, 128 GB RAM, two of three Tesla P40 24 GB on PCIe x8, driver 580, CUDA 12.6 in a container. Models:
+Qwen4-35B-A3B, and [Qwen3.6-35B-A3B](#qwen36-35b-a3b) at the end. One conversation at a time. 22 and 23 December 2026. Each number is one run unless it says otherwise. What was tried on
 the way, and what did not work, is in [EXPERIMENTS.md](EXPERIMENTS.md). How to repeat it: [BENCHMARKS.md](BENCHMARKS.md). The same numbers
 for programs: [`data/results.json`](data/results.json).
 
-Version 0.2.0 has the engine of 0.1.5: only documents, tools and the licence changed.
+Version 0.2.0 has the engine of 0.1.5: only documents, tools and the licence changed. Version 0.3.0 adds Qwen3.6; for Qwen4 it is the same
+engine.
 
 ## Where it started, where it is
 
@@ -103,3 +104,48 @@ on one P40 in 0.1.0, gate and up / down:
 | 16 | 349.9 / 160.3 | 463.2 / 247.2 |
 
 The UD-Q6_K_XL runs used a file whose draft-layer experts (`blk.40`) were replaced with Q5_K ones.
+
+## Qwen4 at a long context
+
+Room for 524,288 positions on two cards (`--max-context 524288`, engine of 0.1.5, 8-bit reading). A growing conversation of code and prose
+with secret words hidden in it; at each step the model has to name them. One run.
+
+| Tokens in the conversation | New ones read | Reading (tok/s) | Writing (tok/s) | Secret words found |
+|---:|---:|---:|---:|---:|
+| 42,936 | 42,936 | 2,510.7 | 161.0 | 1 of 1 |
+| 228,540 | 185,058 | 2,178.4 | 156.8 | 2 of 2 |
+| 334,437 | 105,342 | 1,757.9 | 151.8 | 3 of 3 |
+
+At this size the conversation's memory lies in RAM, with a part of it on the cards. A step to 590,276 tokens was refused: it did not fit.
+
+## Qwen3.6-35B-A3B
+
+The original weights, Q8_0, two cards, room for 204,800 positions ([`configs/p40-2x-qwen36-q8.json`](../configs/p40-2x-qwen36-q8.json)).
+llama.cpp ran the same file on the same cards, with flash attention and without drafts. One run each, tokens per second.
+
+"First port" is the engine with the attention it had for Qwen4. "0.3.0" has the attention over the whole context as a matrix product
+([EXPERIMENTS](EXPERIMENTS.md#attention-over-the-whole-context)).
+
+| Writing | llama.cpp | First port | 0.3.0 | Times llama.cpp |
+|---|---:|---:|---:|---:|
+| Python, temperature 0 | 55.0 | 224.5 | **225.6** | 4.10 |
+| Python, temperature 1 | 56.2 | 215.6 | **215.8** | 3.84 |
+| Italian, temperature 0 | 55.1 | 149.5 | **150.4** | 2.73 |
+| Italian, temperature 1 | 56.3 | 138.8 | **137.9** | 2.45 |
+| JavaScript, temperature 0 | 55.0 | 223.9 | **225.9** | 4.11 |
+| JavaScript, temperature 1 | 56.4 | 219.6 | **215.5** | 3.82 |
+| Python with thinking | 55.9 | 161.4 | **175.4** | 3.14 |
+| A file written again with small changes | 54.2 | 272.4 | **279.6** | 5.16 |
+
+| Reading | llama.cpp | First port | 0.3.0 | Times llama.cpp |
+|---|---:|---:|---:|---:|
+| 20,328 tokens | 1,560.4 | 1,368.7 | **2,662.1** | 1.71 |
+| 27,680 tokens | 1,290.2 | 1,100.6 | **2,336.0** | 1.81 |
+| 59,611 tokens | 994.9 | 616.5 | **1,730.7** | 1.74 |
+| 129,667 tokens | 603.9 | 305.6 | **1,044.9** | 1.73 |
+
+- The first word of the answer to 129,667 tokens came after 124.1 s; 424.2 s with the first port, 215.0 s with llama.cpp.
+- 12 answers of 12 were valid against a JSON schema, with each of the three.
+- llama.cpp counts some of the texts a little differently (18,919 tokens for the first one).
+- **The 270 questions were not run** on this model with this engine. Four checks with a known
+  answer (a capital, a product, a word hidden in 1,372 and in 20,310 tokens) were right, as with llama.cpp.

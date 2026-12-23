@@ -16,6 +16,7 @@
 #include <functional>
 #include <mutex>
 
+#include "q4e_dense.cuh"
 #include "q4e_pf.cuh"
 #include "q4e_pf8.cuh"
 
@@ -482,6 +483,10 @@ struct Chunk {
     // (xn_done: take made xn and rs already, k_pf_cxn)
     static void hc(Bufs& b, const float* norm, const Mat& di, const Mat& up, int T, bool xn_done = false) {
         const bool in = pf_int() != 0;
+        if (PLAIN) {   // one stream: the residual's norm, f32 for the router and f16 for the products
+            k_w_norm<<<dim3(N / 256, T), 256, 0, b.st>>>(b.res, norm, b.sqp, b.mixed, b.mixed_h, EPS, b.dT);
+            return;
+        }
 #if defined(Q4E_TITAN) && !Q4E_F32
         if (!xn_done && in)
             int_dispatch([&](auto z) {
@@ -559,7 +564,10 @@ struct Chunk {
         const bool qsa = L.idx_k.d != nullptr;
         if (qsa) idx_keys(b, L, T, b.dpos);
         const int td = qsa ? Bufs::dense_tokens(T, pos0) : T;
-        if (td > 0) k_pf_attn<<<cdiv(td, 4), 256, 0, b.st>>>(b.qkv, L.Kc, L.Vc, pos0, td, 1.f / 16.f, b.att, g_kid ? KvTier{} : L.kt);
+        // no sparse index (Qwen3.6): every token over the whole context, as a matrix product (q4e_dense.cuh); Q4E_DENSE=0: as it was
+        static const bool dnew = [] { const char* e = std::getenv("Q4E_DENSE"); return PLAIN && !(e && std::string(e) == "0"); }();
+        if (td > 0 && dnew && (g_kid || !L.kt.bt)) dn::k_dn_attn<><<<cdiv(td, 8), 256, 0, b.st>>>(b.qkv, L.Kc, L.Vc, pos0, td, 1.f / 16.f, b.att);
+        else if (td > 0) k_pf_attn<<<cdiv(td, 4), 256, 0, b.st>>>(b.qkv, L.Kc, L.Vc, pos0, td, 1.f / 16.f, b.att, g_kid ? KvTier{} : L.kt);
         amark(b, "attn: qkv, keys");
         if (td < T && select) {
             const int Tq = T - td, r0 = pos0 + td;
@@ -816,6 +824,8 @@ struct Chunk {
     // head) into K / V, QSA's keys. Its attention, its MoE and its draft are left out: only the cache carries on
     static void mtp_kv(Bufs& b, const Card& kc, int T) {
         const Layer& L = kc.mtp;
+        if (PLAIN)   // the draft layer reads the last norm's output
+            k_w_norm<<<dim3(N / 256, T), 256, 0, b.st>>>(b.res, kc.head_norm, b.sqp, b.res, nullptr, EPS, b.dT);
         k_pf_mtp_in<<<dim3(HC + 1, T), 256, 0, b.st>>>(b.memb, b.res, kc.enorm, kc.hnorm, b.mx, T, EPS);
         // the projection's input is [the next token | stream s's h]: the token's half is the same for the four streams, so its
         // product is made once and added (21 Dec: 5 products of N x N instead of 4 of N x 2 N; the draft layer's cache only, whose
@@ -1000,7 +1010,7 @@ struct Reader {
     // Q4E_PF_CXN=0: k_w_combine and k_pf_xn apart
     static bool cxn_on() {
         static const bool v = [] { const char* e = std::getenv("Q4E_PF_CXN"); return !(e && std::string(e) == "0"); }();
-        return v;
+        return v && !PLAIN;
     }
     // half h's residual takes the sum (both cards' exchanges of h done: the other card has this card's part too); with the next
     // mixer's norm on each card (mixer: Layer's member, the mixer right after this) k_pf_cxn makes its xn and rs too (Chunk::hc's
@@ -1036,7 +1046,7 @@ struct Reader {
         static const int v = [] {
             const char* e = std::getenv("Q4E_PF_HCSPLIT");
             const int x = e ? std::atoi(e) : 0;
-            return x == 1 || x == 2 ? x : 0;
+            return !PLAIN && (x == 1 || x == 2) ? x : 0;   // (PLAIN: no mixers to split)
         }();
         return v;
     }

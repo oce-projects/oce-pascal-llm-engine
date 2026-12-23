@@ -1,6 +1,6 @@
 # Experiments
 
-What was tried between 0.1.0 and 0.1.5 (22 and 23 December 2026) on Tesla P40 cards, with the numbers, kept or not. Final numbers:
+What was tried between 0.1.0 and 0.3.0 (22 and 23 December 2026) on Tesla P40 cards, with the numbers, kept or not. Final numbers:
 [RESULTS.md](RESULTS.md). Benches are in `engine-q4e/bench/`, those of discarded ideas in `engine-q4e/bench/discarded/`.
 
 **Same bits** means: the same answers to the control questions and, for a kernel, no different value against the one it replaces.
@@ -23,6 +23,7 @@ What was tried between 0.1.0 and 0.1.5 (22 and 23 December 2026) on Tesla P40 ca
 | 16-bit activations for prompt reading | 1,149 to 1,870 tokens/s | **no** | 0.1.5, a switch |
 | Two rows a warp in windows of 4 and 5 | a window of 5: 20.94 to 20.39 ms | yes | 0.1.5 |
 | 16-bit activations for writing windows | experts' down 57.3 to 66.8 us (5 tokens) | no | no, slower |
+| Attention over the whole context as a matrix product (Qwen3.6) | reading 129,667 tokens: 305.6 to 1,044.9 tokens/s | no, rounding | 0.3.0 |
 | **Three cards** | **about 1.07 times (window bench)** | - | **no** |
 
 ## Three cards
@@ -101,6 +102,19 @@ The weights stay Q8_0; the activations become whole numbers with a scale a block
 
 Two things cost the 16-bit version half of its gain at first: lanes that read the same bank of shared memory (9,141 to 6,875 us when the
 even groups are stored before the odd ones), and three blocks an SM, which spilled registers.
+
+## Attention over the whole context
+
+Qwen4 chooses at most 2,048 positions to look at. Qwen3.6 looks at all of them, so its attention grows with the conversation. The kernels
+made for a few chosen positions still gave the right answers, but reading fell from 1,368.7 tokens/s at 20,328 tokens to 305.6 at 129,667.
+
+`q4e_dense.cuh` does it as a product of matrices, 256 positions at a time, and adds up the weights as it goes. On the bench
+(`mb_dense.cu`, one card): reading 3.80 times as fast at 40,000 positions; a window of 5 tokens from 1,307.8 to 337.0 us. The results differ
+from the old kernel's by rounding only. Under 2,560 positions the old kernel is faster, so the engine changes over by itself.
+
+**A trap.** The first whole test showed no gain at all: 611.8 against 616.5 tokens/s at about 59,800 tokens. The conversation's memory did
+not all fit on the cards (134,664 of 204,800 positions), and then the engine keeps it in RAM and uses the old kernels. Leaving 1,200 MiB free
+instead of 1,500 made it fit. The engine now writes a line in its log when this happens.
 
 ## Conversations kept
 

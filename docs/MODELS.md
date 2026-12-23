@@ -3,18 +3,21 @@
 The engine is not general: its kernels are written for the exact shape of a model. This page says which models are done, which were studied,
 and what a new one takes. A model counts as **optimized** only when its speed and its answers were both measured.
 
+**Text only.** The engine reads and writes text. The vision part that some of these models have (Qwen4, Qwen3.6) is not in the engine: it is
+not loaded and has never been tested here. It may come later ([ROADMAP](ROADMAP.md)).
+
 | Model | Kind | State | Before (tok/s) | With this engine (tok/s) | Right answers of 270 |
 |---|---|---|---:|---:|---:|
 | **Qwen4-35B-A3B**, Q8_0 | experts | **optimized** | 39.8 | **168.8** | 260 and 262 |
 | Qwen4-35B-A3B, UD-Q6_K_XL | experts | works | - | 135.5 (0.1.0) | 260 |
 | Qwen4-35B-A3B, UD-Q4_K_XL | experts | works | - | 132.2 (0.1.0) | not run |
-| Qwen3.6-35B-A3B, Q8_0 | experts | studied | 48.3 | - | - |
+| **Qwen3.6-35B-A3B**, Q8_0 | experts | works | 55.0 | **225.6** | not run |
 | Qwen3.8-27B, Q8_0 | dense | studied | 7.3 | - | - |
 
 How the "before" numbers were taken, all on Tesla P40 cards of the same machine:
 
 - Qwen4: llama.cpp, two cards, a Python module of 900 tokens.
-- Qwen3.6: llama.cpp, three cards, short answers with tools, on a fine-tune of the model (4 December 2026).
+- Qwen3.6: llama.cpp, two cards, the original weights, the same Python module (23 December 2026).
 - Qwen3.8-27B: Ollama, chat in real use, on a fine-tune of the model (29 November 2026).
 
 They say where each model starts. They were not taken with one method, so they do not rank the models.
@@ -25,6 +28,7 @@ They say where each model starts. They were not taken with one method, so they d
 |---|---|---:|---:|
 | Qwen4-35B-A3B, Q8_0 | [`configs/p40-2x-q8.json`](../configs/p40-2x-q8.json) | 204,800 | 21.1 and 23.2 GiB of 24 |
 | Qwen4-35B-A3B, UD-Q6_K_XL | [`configs/p40-2x-q6.json`](../configs/p40-2x-q6.json) | 204,800 | not noted |
+| Qwen3.6-35B-A3B, Q8_0 | [`configs/p40-2x-qwen36-q8.json`](../configs/p40-2x-qwen36-q8.json) | 204,800 | not noted |
 
 The Q8_0 model file is 60.0 GB in two parts: 38.2 GB of weights for the cards and 21.8 GB of n-gram embeddings that stay in RAM.
 
@@ -45,18 +49,24 @@ From the headers of the GGUF files:
 | N-gram embeddings | yes | no | no |
 | Draft layer in the file | yes | yes | not in the file studied |
 
-### Qwen3.6-35B-A3B: the closest
+### Qwen3.6-35B-A3B: the first port
 
-Same width, same experts, same recurrent layers, same heads. The kernels for experts, recurrence, dense products and the output head fit as
-they are. To write:
+Same width, same experts, same recurrent layers, same heads. It is **a build of its own**, because the kernels know the model's shape:
+
+```bash
+Q4E_NVFLAGS=-DQ4E_QWEN36 ARCH=sm_61 B=$PWD/engine-q4e/build-qwen36 bash engine-q4e/build.sh
+```
+
+What it took:
 
 1. The loader: other tensor names, and two pairs of matrices that Qwen4 stores joined.
 2. A layer without hyper-connections: a plain sum with its two norms, in place of the mixers.
-3. Attention over the whole context: Qwen4 looks at 2,048 chosen positions at most, Qwen3.6 at all of them. This is the real work, and it
-   makes long contexts slower to write.
-4. The draft layer, which has the same parts under other names.
+3. Attention over the whole context. Qwen4 looks at 2,048 chosen positions at most, Qwen3.6 at all of them. This was the real work
+   ([EXPERIMENTS](EXPERIMENTS.md#attention-over-the-whole-context)).
+4. The draft layer, which has the same parts under other names. The list of draft tokens is Qwen4's: the two vocabularies are the same.
 
-A window should cost less than Qwen4's, since the mixers go away. **Not tested.**
+Files: a GGUF with the draft layer inside, as Unsloth's. Ollama's file opens too; `tools/qwen36_gguf.py` turns it into one that llama.cpp also
+reads. **Original weights only** are tested here, no fine-tunes.
 
 ### Qwen3.8-27B: a dense model
 
