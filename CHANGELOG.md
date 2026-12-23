@@ -12,7 +12,8 @@
   | 16 bits | 1,786 | 2.60093 | 66.49 % |
   | 8 bits | 2,236 | 2.61022 | 66.49 % |
 
-  A new prompt of 22,549 tokens through the server: 1,149 / 1,870 / 2,489 tokens/s. 270 questions with checked answers, right ones: f32 262, 16 bits 260, 8 bits 260 at temperature 0; f32 261, 8 bits 262 at 0.6.
+  A new prompt of 22,549 tokens through the server: 1,149 / 1,870 / 2,489 tokens/s. 270 questions with checked answers, right ones: f32 262, 16 bits 260, 8 bits 260 at temperature 0; f32 261, 16 bits 265,
+  8 bits 262 at 0.6.
 - One switch for the three ways: `Q4E_PF_INT=0|8|16` (every read), `Q4E_PF_INT_FILE=FILE` (what the file says while it is there: no
   restart), `Q4E_PF_SEEDS=SEED:BITS,...` (requests with that seed alone), `Q4E_ON=pfi8|pfi16` (a bench's set). Gone:
   `Q4E_PF_I8_FILE`, `Q4E_PF_I8_SEED`.
