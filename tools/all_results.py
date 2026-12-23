@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""all_results.py 1.0.0 - every measurement of this project in one page: docs/data/*.json -> docs/ALL_RESULTS.md and docs/images/all-*.svg
+"""all_results.py 1.0.1 - every measurement of this project in one page: docs/data/*.json -> docs/ALL_RESULTS.md and docs/images/all-*.svg
 
   all_results.py                      write the page and its charts
   all_results.py --check              say whether they are up to date (exit 1: they are not)
@@ -12,13 +12,15 @@ No number is typed into the page by hand. Sources: runs.json (every run), gains.
 results.json (Qwen4, the versions, the quality), optimizations.json (each change, before and after). No libraries.
 
 Changelog
+1.0.1 - 23 Dec 2026 - an apostrophe in a label broke two charts (writing, real); every chart is parsed before it is written
 1.0.0 - 23 Dec 2026 - first version
 """
 import json
 import pathlib
 import re
 import sys
-from xml.sax.saxutils import escape
+from xml.dom.minidom import parseString
+from xml.sax.saxutils import escape, quoteattr
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 DATA, IMG, PAGE = ROOT / "docs/data", ROOT / "docs/images", ROOT / "docs/ALL_RESULTS.md"
@@ -107,7 +109,7 @@ def num(v, d=None):
 
 
 def svg(w, h, m, parts, label):
-    return (f"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 {w:.0f} {h:.0f}' width='{w:.0f}' height='{h:.0f}' role='img' aria-label='{escape(label)}'>"
+    return (f"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 {w:.0f} {h:.0f}' width='{w:.0f}' height='{h:.0f}' role='img' aria-label={quoteattr(label)}>"
             f"<rect width='{w:.0f}' height='{h:.0f}' rx='8' fill='{m['bg']}'/>" + "".join(parts) + "</svg>\n")
 
 
@@ -432,6 +434,9 @@ def main():
     if a and a[0] != "--check":
         sys.exit(__doc__)
     out = build()
+    for p, t in out.items():
+        if p.suffix == ".svg":
+            parseString(t.encode())   # a browser shows nothing at all of a file that is not XML
     if a:
         old = [str(p.relative_to(ROOT)) for p, t in out.items() if not p.exists() or p.read_text() != t]
         print("not up to date: " + ", ".join(old) if old else "docs/ALL_RESULTS.md and its charts are up to date")
