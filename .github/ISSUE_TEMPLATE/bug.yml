@@ -1,0 +1,23 @@
+name: Something is wrong
+description: It does not start, it is slow, or the answers look wrong
+title: "Bug: "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: "Please look at docs/TROUBLESHOOTING.md first. Never paste private prompts, keys or addresses."
+  - type: input
+    id: cards
+    attributes: {label: Cards and driver, placeholder: "2 x Tesla P40, driver 580"}
+    validations: {required: true}
+  - type: input
+    id: model
+    attributes: {label: "Engine, version and model file", placeholder: "engine-q4e 0.5.0, Qwen4-35B-A3B Q8_0"}
+    validations: {required: true}
+  - type: textarea
+    id: what
+    attributes: {label: "What you did, what you expected, what happened"}
+    validations: {required: true}
+  - type: textarea
+    id: log
+    attributes: {label: "Configuration, and the last 30 lines of the engine's log", description: "Read them before you send them."}

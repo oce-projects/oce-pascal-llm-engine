@@ -51,6 +51,22 @@ The compiler does not warn: look at the spill count, then time it.
   4.38 us, against 9.10 us for three steps.
 - For long reads the cards exchange 16-bit sums, which halves the bytes again. This changes the bits.
 
+## Attention over many keys
+
+A layer of attention with 50,000 keys and a window of 4 tokens went from 6,394.9 to 948.8 us (`engine-common/src/att.cuh`). What did it:
+
+- **Threads in pairs.** One makes the scores, the other adds the values. Neither waits for its own data.
+- **Keys in tiles of 32**, so that a warp reads them with one access of 512 bytes.
+- **Under about 130 registers a thread**, so that more warps stay ready.
+- **At least 16 products for each 16-byte read** of shared memory: a rule of the maxas project for the same family of cards.
+
+It does not win everywhere: while reading 2,048 tokens at once the older kernel took 263.3 ms and this one 310.5. Each stayed where it wins.
+
+## Two kernels that wait for each other
+
+Between two cards, a kernel may turn in circles until the other card has written. **On one card it may not**: the card can leave the second
+kernel waiting outside for ever. Put both in one graph and let its edges give the order.
+
 ## Waiting for the card
 
 `cudaMemset` runs in the default stream. A kernel in a non-blocking stream does not wait for it. A bench cleared its results after the kernel

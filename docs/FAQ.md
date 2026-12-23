@@ -1,9 +1,14 @@
 # Short answers
 
-**Why only two cards?** Every layer is cut in two halves. Three cards were measured on a bench: about 1.07 times as fast, because the extra
-exchanges take most of the gain. See [EXPERIMENTS](EXPERIMENTS.md#three-cards).
+**How many cards do I need?** One is enough for GPT-OSS 20B and for Qwen3.6-35B-A3B with experts at 3 and 4 bits. Two run most models at 8
+bits. Three run GPT-OSS 120B, and make the dense Qwen3.8-27B faster. The list: [HARDWARE](HARDWARE.md#what-runs-on-what).
 
-**Can it run on one card?** No. One P40 cannot hold the 8-bit experts, and the engine expects two halves.
+**Why does Qwen4 not use a third card?** On a bench it was about 1.07 times as fast: a model with experts reads few weights for a token, so
+the extra exchanges take most of the gain. A dense model reads them all, and there a third card gives 1.30 times without drafts. See
+[EXPERIMENTS](EXPERIMENTS.md#three-cards).
+
+**Which model should I take?** We cannot say which answers best: only Qwen4 was put through the 270 questions with every setting. For speed,
+look at [ALL_RESULTS](ALL_RESULTS.md).
 
 **Does it work on the Tesla P100?** Not known: we have none. This version builds for it (`sm_60`), and its writing kernels, built that way and run on a
 P40, give the same bits. Its speed was not measured. Two things are certain. The Q8_0 file has 38.2 GB of weights and two P100 have 32 GB, so
@@ -13,10 +18,11 @@ uses. If you have two, please [tell us](../CONTRIBUTING.md) what you see.
 **On newer cards?** Not tried. They have faster ways to do the same sums, and engines that use them.
 
 **How long can a conversation be?** With Qwen4, a million positions on two cards: 977,004 tokens were held, and words hidden in them
-found. Reading them takes minutes. The default is 204,800. Qwen3.6 was tested to 204,800 too, Qwen3-Next-80B to 65,536.
+found. Reading them takes minutes. The default is 204,800. The other models: 65,536 to 262,144 positions, in
+[ALL_RESULTS](ALL_RESULTS.md#the-big-table).
 
-**Which models?** Qwen4-35B-A3B, Qwen3.6-35B-A3B and Qwen3-Next-80B-A3B, each with its own build. See [MODELS](MODELS.md) for the ones studied and for what a
-new one takes.
+**Which models?** Qwen4, Qwen3.6, Qwen3-Next, Qwen3-Coder-Next, Ornith, Groot, GPT-OSS and Qwen3.8-27B: [ENGINES](ENGINES.md). The next ones
+are in the [ROADMAP](ROADMAP.md#models-to-optimize).
 
 **Is 8-bit reading worse?** On 270 questions we saw no difference beyond noise: 260 and 262 right answers against 262 and 261. Set
 `Q4E_PF_INT=0` if you want the exact sums and half the speed.
@@ -29,4 +35,4 @@ new one takes.
 against 38.8 tokens per second on eight short answers with tools (4 December 2026, three P40, a fine-tune of the model).
 
 **Can I use it in a product?** Yes, under [Apache 2.0](../LICENSE). Keep the `NOTICE` file and the licences in `third_party/`. The model has a
-licence of its own.
+licence of its own: [LEGAL](LEGAL.md#the-models).

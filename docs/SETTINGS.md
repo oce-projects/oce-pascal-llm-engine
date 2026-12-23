@@ -1,6 +1,6 @@
-# Settings
+# Settings of engine-q4e
 
-The values to start from are in [`configs/p40-2x-q8.json`](../configs/p40-2x-q8.json). They are the ones measured best on two Tesla P40.
+The other two engines have fewer: [ENGINES](ENGINES.md#gpt-oss-and-its-server). The values to start from are in [`configs/p40-2x-q8.json`](../configs/p40-2x-q8.json). They are the ones measured best on two Tesla P40.
 A configuration has `args`, given to the engine, and `env`, its environment. Qwen3.6 has [its own](../configs/p40-2x-qwen36-q8.json).
 
 ## Arguments
@@ -75,6 +75,7 @@ The room for the running conversation is what the weights leave. These say how m
 
 | Variable | Without it | What it does |
 |---|---|---|
+| `Q4E_ONE_CARD` | by the cards it sees | `1`: both halves of the engine on one card |
 | `Q4E_LOAD` | both together | `turns`: one card after the other |
 | `Q4E_XCHG` | card to card, checked at start | `host`: through RAM, for cards that cannot reach each other |
 | `Q4E_KV_KEEP_MIB` | `1500` | memory a card left free beside the conversation. **Qwen3.6 wants `1200`**: all 204,800 positions must fit on the cards, or the fast attention stays off (the log says so) |
@@ -87,6 +88,7 @@ None of them holds text. All are off by default.
 | Variable | What it writes |
 |---|---|
 | `Q4E_SERVE_PROF=1` | the time of each part of a request |
+| `Q4E_MEMLOG=1` | the free memory of the cards at a few points of a request |
 | `Q4E_DRAFTLOG=FILE` | a line a window: rows, drafts kept, time, chances. Read it with `tools/window_times.py` |
 | `Q4E_GUESSLOG=FILE` | numbers to choose drafts by |
 | `Q4E_SELDUMP=FILE` | the experts each token picked, up to `Q4E_SELDUMP_MIB` (512) |

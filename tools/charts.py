@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""charts.py 1.0.0 - draws docs/images/*.svg from docs/data/results.json, light and dark. No libraries: python3 tools/charts.py"""
+"""charts.py 1.0.1 - draws docs/images/*.svg from docs/data/results.json, light and dark. No libraries: python3 tools/charts.py"""
 import json, pathlib
-from xml.sax.saxutils import escape
+from xml.sax.saxutils import escape, quoteattr
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 D = json.loads((ROOT / "docs/data/results.json").read_text())
@@ -73,7 +73,7 @@ def requests(mode):
 
 
 def svg(w, h, bg, parts, label):
-    return (f"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 {w} {h}' width='{w}' height='{h}' role='img' aria-label='{escape(label)}'>"
+    return (f"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 {w} {h}' width='{w}' height='{h}' role='img' aria-label={quoteattr(label)}>"
             f"<rect width='{w}' height='{h}' rx='8' fill='{bg}'/>" + "".join(parts) + "</svg>\n")
 
 

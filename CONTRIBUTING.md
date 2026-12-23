@@ -14,4 +14,7 @@ without any text. How to make it and send it: [benchmarks/README.md](benchmarks/
 3. if the bits change, a switch that is off by default and a quality test;
 4. a line in `CHANGELOG.md`, and one in `docs/EXPERIMENTS.md` even if it did not work.
 
+A new model: start from [docs/PORTING.md](docs/PORTING.md). The next ones on our list are in the [roadmap](docs/ROADMAP.md#models-to-optimize).
+Code that comes from elsewhere is named in `NOTICE`, with its licence. How we treat each other: [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
+
 Code, comments and documents are in English. Contributions are taken under the [Apache 2.0](LICENSE) licence.

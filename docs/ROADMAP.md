@@ -1,37 +1,75 @@
 # Roadmap
 
-Rule: a change goes in only with its speed measured and its answers checked against the version before it.
+What comes next, in order. Rule: a change goes in only with its speed measured and its answers checked against the version before it.
 
-**Done:** 8-bit weights, 204,800 positions, then a million, short kernels, tuned drafts, conversations in shared pages, 8-bit and 16-bit
-reading, Qwen3.6, Qwen3-Next-80B. See [EXPERIMENTS.md](EXPERIMENTS.md).
+**Done so far:** eleven setups on this project's three engines, from one to three cards. All of them, with their numbers: [ALL_RESULTS](ALL_RESULTS.md).
+
+## To do first: what 0.5.0 left open
+
+Version 0.5.0 joins changes that were measured one by one. Built together, it gives the same answers as before with Qwen4, Qwen3.8-27B and
+GPT-OSS 20B. These were **not started again** in the joined version:
+
+- [ ] **Qwen3.6-35B-A3B** on two cards: its answers against 0.4.0's. The same program runs it on one card, and Ornith 1.5 35B.
+- [ ] **Qwen3-Next-80B** on two cards: its answers against 0.4.0's. The same program runs Qwen3-Coder-Next.
+- [ ] **Groot-19B-A3B** on two cards: its answers against the build that was measured.
+- [ ] **GPT-OSS 120B** with `engine-oss` 0.2.0: speed and answers. Its numbers are of 0.1.1.
+- [ ] **GPT-OSS 20B** writes the Python test at 88.0 tokens/s with 0.2.0 and at 94.7 with 0.1.1: find out why.
+
+Until then, [version 0.4.0](https://github.com/oce-projects/oce-pascal-llm-engine/releases/tag/v0.4.0) is the one Qwen3.6 on two cards and Qwen3-Next were
+measured with.
+
+## Models to optimize
+
+Each one gets the same work: measured with llama.cpp first, ported, answers checked, measured again with the same script, a line in
+[GAINS](GAINS.md). **Original weights**: no fine-tunes, unless they are listed as models of their own.
+
+| Order | Model | Cards | llama.cpp today (writing, tok/s) | What it takes | Draft model published |
+|---:|---|---:|---:|---|---|
+| 1 | Qwen3-Coder-30B-A3B, Q8_0 | 2 | 53.9 | `engine-oss` with other shapes: experts and attention only, no recurrent layers | yes, DFlash |
+| 2 | Gemma 4 26B-A4B, Q8_0 | 2 | 46.7 | `engine-oss`, and a dense part beside the experts | yes, DFlash |
+| 3 | Devstral Small 2 24B, Q8_0, dense | 2 | not measured | `engine-dense` without the recurrent layers | not looked for |
+| 4 | Gemma 4 31B, Q8_0, dense | 2 | not measured | the same, with two kinds of attention | yes, DFlash |
+| 5 | Nemotron 3.5 Lightning 30B-A3B, Q8_0 | 2 | not measured | new kernels for its recurrent layers (Mamba) | not looked for |
+| 6 | Qwen3.5-122B-A10B, 3 or 4 bits | 3 | 27.0, a fine-tune at 3 bits | `engine-q4e` with another width, and a split in three | not looked for |
+| 7 | Mistral 5 Nano 95B-A7B, MXFP4 | 2 | 33.7, on three cards | runs today on the original project's engine at 76.3; to bring here, with JSON schemas | not looked for |
+
+**On one card**, for those who have a single P40:
+
+| Order | Model | llama.cpp today (writing, tok/s) | What it takes |
+|---:|---|---:|---|
+| 1 | Gemma 4 26B-A4B, UD-Q4_K_XL | 52.7 | comes with the two-card port |
+| 2 | GLM-4.7-Flash, UD-Q4_K_XL | 53.9 | new kernels: its attention is compressed (MLA) |
+| 3 | MiniCPM5-15B-A2.5B, Q8_0 | 67.7 | `engine-oss` with 16 experts a token |
+| 4 | LFM2.5-24B-A2B, UD-Q5_K_XL | 74.2 | new kernels: short convolutions. Read its licence first |
+
+What the port takes is **a judgement from the files' headers, not a test**. No speed is promised. With one card there is nothing to divide:
+expect less than with two. A model you would like to see here: [ask for it](../.github/ISSUE_TEMPLATE/model.yml).
+
+## Models that run already, to finish
+
+| Model | What is missing |
+|---|---|
+| Qwen3.6-35B-A3B | 169 of the 270 questions (98 of the first 101 were right) |
+| Qwen3-Next-80B, Qwen3-Coder-Next, Ornith, Groot | the 270 questions |
+| GPT-OSS 120B | version 0.2.0 of the engine and the DFlash drafts, tested on the 20B only; the 270 questions |
+| GPT-OSS 20B | drafts behind the server; two cards behind the server; words compared with llama.cpp's; the 270 questions |
+| Qwen3.8-27B | llama.cpp on the same test; a fairer split on three cards (one card has 2 of the 4 groups of heads); the 270 questions |
+| Qwen3-Coder-Next | the DFlash draft model published for it; today it borrows the draft layer of Qwen3-Next |
+| Qwen4, Qwen3.6, Qwen3.8 | the DFlash 2 draft models published for them, against the draft layers in their files |
+
+## The engines
 
 | Next | Why | State |
 |---|---|---|
-| Quality of Qwen3.6 and Qwen3-Next-80B | their speed is measured, their answers are not | the 270 questions, to be run |
-| Other models | the list below, one at a time | Qwen3-Coder-Next is next: the shape of Qwen3-Next-80B |
-| Tesla P100 | the other large Pascal card | builds, kernels right on a P40; needs the card |
-| Numbers from other machines | the engine was measured on one | [testers wanted](../benchmarks/README.md) |
-| Images | Qwen4 and Qwen3.6 can look at them; the engine only does text | not started, not tested |
+| One card: the next turn of a conversation | 5.96 s against llama.cpp's 4.36: the only test where this project is slower | cause known, not worked on |
+| One engine with a part a model | today a model's shape is chosen when the engine is built | `engine-common` holds the shared kernels: a start |
+| Tesla P100 | the other large Pascal card | `engine-q4e` builds; needs the card |
+| Numbers from other machines | everything was measured on one | [testers wanted](../benchmarks/README.md) |
+| Several conversations at once | an agent often runs more than one | not measured with 8-bit weights |
+| Images | Qwen4 and Qwen3.6 can look at them; the engines only do text | not started |
+| PCIe x16 | the two main cards sit on x8 here | not tested |
 | Tesla V100 32 GB | about 2.6 times the memory bandwidth of a P40 | idea; needs the cards, and kernels of its own |
-| PCIe x16 | the two cards sit on x8 here | not tested |
-| One card | needs a smaller quantisation, or experts in RAM | idea |
-| An installer | to do what [SETUP.md](SETUP.md) says | idea |
+| An installer | to do what [SETUP](SETUP.md) says | idea |
 
-**Left out:** three cards, for speed (about 1.07 times). They could still give room for a longer context or a second conversation.
-
-## Models to run on this engine
-
-The author already ran these on Tesla P40 cards with other engines. Each one gets the same work: port, answers checked, speed measured with
-the same script, a line in [MODELS](MODELS.md). Original weights only, no fine-tunes.
-
-| Order | Model | Cards | Speed today (write, tok/s) | What the port takes |
-|---|---|---:|---:|---|
-| done | Qwen3.6-35B-A3B, Q8_0 | 2 | 55.0 (llama.cpp), **225.6 here** | done in 0.3.0 |
-| done | Qwen3-Next-80B-A3B, 3 and 4 bits | 2, tight | 45.8 (llama.cpp), **149.3 here** | done in 0.4.0 |
-| 2 | Qwen3-Coder-Next, 3 and 4 bits | 2, tight | not measured | small: the same shape |
-| 3 | Qwen3.8-27B, Q8_0, dense | 2 | 7.3 (Ollama, a fine-tune) | medium: another width, no experts |
-| 4 | GPT-OSS 120B, Q8_0 | 3 | 48.2 (llama.cpp) | large: another architecture, and a split in three |
-| 5 | Qwen3.5-122B-A10B, 3 or 4 bits | 3 | 27.0 (llama.cpp, a fine-tune at 3 bits) | large: width 3,072, and a split in three |
-
-The speeds come from different prompts and dates: they say where a model starts, they do not rank the models. Two cards come first. "Tight":
-0.25 GB were left on a card with 65,536 positions.
+**Left out:** a third card for Qwen4, about 1.07 times on a bench ([why](EXPERIMENTS.md#three-cards)). For dense models a third card is in
+use: they read all their weights for every token.

@@ -25,6 +25,7 @@
 #include <sys/mman.h>
 #include <sys/syscall.h>
 #include <sys/wait.h>
+#include <ucontext.h>
 #include <signal.h>
 #include <unistd.h>
 
@@ -56,6 +57,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <fstream>
+#include <functional>
 #include <map>
 #include <memory>
 #include <sstream>
@@ -84,7 +86,9 @@ namespace q4e {
     } while (0)
 
 constexpr int FF = 512, FFH = FF / 2, NVH = 32, NKH = 16, HS = 128, NQH = 16, HD = 256;
-constexpr float EPS = 1e-6f, ROPE_BASE = 1e7f;
+constexpr float EPS = 1e-6f;
+// the base of the rotary positions: 1e7 for Qwen4, Qwen3.6 and Qwen3-Next, 5e6 for Qwen3-Coder-Next. Read from the model's file (rope.freq_base)
+inline float ROPE_BASE = 1e7f;
 #ifndef Q4E_MAXPOS
 #define Q4E_MAXPOS 32768
 #endif
@@ -920,12 +924,24 @@ inline bool memlog_on() {
     static const bool v = [] { const char* e = std::getenv("Q4E_MEMLOG"); return e && std::string(e) == "1"; }();
     return v;
 }
+// Q4E_ONE_CARD=1 (23 Dec 2026), or one card visible: both halves of the engine on one card, as two cards that share it. The same kernels: a half's
+// exchange waits for the other half's, which runs beside it on the free processors. For models that fit whole in one card
+inline bool one_card() {
+    static const bool v = [] {
+        if (const char* e = std::getenv("Q4E_ONE_CARD")) return std::string(e) == "1";
+        int n = 0;
+        if (cudaGetDeviceCount(&n) != cudaSuccess) { cudaGetLastError(); return false; }
+        return n == 1;
+    }();
+    return v;
+}
+inline size_t mem_share(size_t free_bytes) { return one_card() ? free_bytes / 2 : free_bytes; }   // what a half may count on
 inline void memlog(const char* what) {
     if (!memlog_on()) return;
     int cur = 0;
     cudaGetDevice(&cur);
     std::string s;
-    for (int d = 0; d < 2; ++d) {
+    for (int d = 0; d < (one_card() ? 1 : 2); ++d) {
         size_t f = 0, t = 0;
         if (cudaSetDevice(d) != cudaSuccess || cudaMemGetInfo(&f, &t) != cudaSuccess) continue;
         char b[48];
@@ -1899,6 +1915,8 @@ struct Engine {
                 if (have != x.second && !(std::string(x.first) == "block_count" && have == NL + 1))
                     throw std::runtime_error("q4e: " + key + " is " + std::to_string(have) + ", this build is for " + std::to_string(x.second));
             }
+            if (g.has(arch + ".rope.freq_base")) ROPE_BASE = (float) g.f(arch + ".rope.freq_base");
+            if (ROPE_BASE != 1e7f) std::fprintf(stderr, "q4e: rotary positions on base %.0f, from the file\n", (double) ROPE_BASE);
             plain_names();
         }
         tok_embd = &g.t("token_embd.weight");
@@ -1936,7 +1954,7 @@ struct Engine {
             throw std::runtime_error("q4e: without graphs or with Q4E_OFF=attn3 the context is at most " + std::to_string(DENSE_MAX));
         // both cards at once (23 Dec): each takes its half of every matrix, so a file larger than the free memory is read once and not
         // twice; Q4E_LOAD=turns: one card after the other
-        for (int c = 0; c < 2; ++c) k[c].c = c, k[c].dev = c;
+        for (int c = 0; c < 2; ++c) k[c].c = c, k[c].dev = one_card() ? 0 : c;
         const char* lm = std::getenv("Q4E_LOAD");
         if (lm && std::string(lm) == "turns") {
             for (int c = 0; c < 2; ++c) load_card(k[c], g);
@@ -1959,7 +1977,7 @@ struct Engine {
             if (bad) std::rethrow_exception(bad);
         }
         for (int c = 0; c < 2; ++c) {
-            CK(cudaSetDevice(c));
+            CK(cudaSetDevice(k[c].dev));
             CK(cudaMalloc(&k[c].d_pos, 4));
             if (VISION) CK(cudaMalloc(&k[c].rtab, (size_t) MAXPOS * 3 * 4));   // before the K/V takes what is left
             CK(cudaMalloc(&k[c].cnt, 4));
@@ -1971,6 +1989,7 @@ struct Engine {
             CK(cudaHostAlloc(&k[c].h_pos, 4, cudaHostAllocDefault));
         }
         setup_exchange();
+        if (one_card()) duo_open();
         if (const char* e = std::getenv("Q4E_CKP_LOAD"); !(e && std::string(e) == "0")) alloc_ckpt();
         alloc_kv();
         std::fprintf(stderr, "q4e: exchange through %s, %s\n", p2p ? "card to card (p2p)" : "page-locked host memory",
@@ -2008,7 +2027,7 @@ struct Engine {
             CK(cudaSetDevice(kc.dev));
             size_t f, t;
             CK(cudaMemGetInfo(&f, &t));
-            fr = std::min(fr, f);
+            fr = std::min(fr, mem_share(f));
         }
         int na = 0, ni = 0;
         for (Layer* L : layers_with_attn(k[0])) na += 1, ni += L->idx_k.d != nullptr;
@@ -2146,11 +2165,11 @@ struct Engine {
     }
     void setup_exchange() {
         const size_t sb = (size_t) XR * TMAX * N * 4;   // a window's partials (the single-token kernels use the first N of a slot)
-        if (p2p && pf::g_p2pchk.status > 0) {   // the child's check (pf::p2p_check) found peer access unusable: not even turned on here
+        if (p2p && !one_card() && pf::g_p2pchk.status > 0) {   // the child's check (pf::p2p_check) found peer access unusable: not even turned on here
             p2p = false;
             std::fprintf(stderr, "q4e: no P2P (%s): exchanges through host memory\n", pf::g_p2pchk.why.c_str());
         }
-        if (p2p) {   // card to card only where each card can reach the other's memory; else through host memory (the same bits)
+        if (p2p && !one_card()) {   // card to card only where each card can reach the other's memory; else through host memory (the same bits)
             int a = 0, b = 0;
             CK(cudaDeviceCanAccessPeer(&a, k[0].dev, k[1].dev));
             CK(cudaDeviceCanAccessPeer(&b, k[1].dev, k[0].dev));
@@ -2234,7 +2253,7 @@ struct Engine {
         for (int c = 0; c < 2; ++c) {
             CK(cudaSetDevice(k[c].dev));
             {   // p2p_probe may have turned it on already
-                const cudaError_t pe = cudaDeviceEnablePeerAccess(k[1 - c].dev, 0);
+                const cudaError_t pe = one_card() ? cudaSuccess : cudaDeviceEnablePeerAccess(k[1 - c].dev, 0);
                 if (pe != cudaErrorPeerAccessAlreadyEnabled) CK(pe);
                 cudaGetLastError();
             }
@@ -2416,8 +2435,168 @@ struct Engine {
         if (kv_tier && !kv_ident()) kv_reident(0);
     }
 
+    // One card (Q4E_ONE_CARD=1): the halves' kernels cannot wait for each other on the card as two cards do. A kernel that turns until another
+    // one has run holds only while the card runs both, and nothing promises that: some answers stopped for good (23 Dec). So a window is one
+    // graph with both halves in it. Each half's launches are made by a fiber; at an exchange the first half there records that its part is
+    // ready and hands over, the second one waits (an edge of the graph) and launches the join for both
+    struct Duo {
+        static constexpr int R = 4;
+        ucontext_t home, fib[2];
+        std::vector<char> stack[2];
+        cudaEvent_t ready[2][R] = {}, joined[R] = {}, in = nullptr, out = nullptr;
+        const Card* card[2] = {};
+        unsigned n[2] = {}, j = 0;   // the exchanges each half has reached, the joins made
+        bool done[2] = {};
+        int cur = 0;
+        std::function<void(int)> body;
+        std::exception_ptr bad;
+    };
+    static inline Duo* s_duo = nullptr;
+    static void duo_entry() {
+        Duo& d = *s_duo;
+        const int c = d.cur;
+        try {
+            d.body(c);
+        } catch (...) {
+            d.bad = std::current_exception();
+        }
+        d.done[c] = true;
+        swapcontext(&d.fib[c], &d.home);   // (never resumed)
+    }
+    // both halves' launches of body(c), turn by turn
+    static void duo_run(Duo& d, std::function<void(int)> body) {
+        d.body = std::move(body);
+        d.n[0] = d.n[1] = d.j = 0;
+        d.bad = nullptr;
+        s_duo = &d;
+        for (int c = 0; c < 2; ++c) {
+            d.done[c] = false;
+            d.stack[c].resize(1 << 20);
+            getcontext(&d.fib[c]);
+            d.fib[c].uc_stack.ss_sp = d.stack[c].data();
+            d.fib[c].uc_stack.ss_size = d.stack[c].size();
+            d.fib[c].uc_link = nullptr;
+            makecontext(&d.fib[c], (void (*)()) duo_entry, 0);
+        }
+        while (!d.bad && !(d.done[0] && d.done[1]))
+            for (int c = 0; c < 2 && !d.bad; ++c)
+                if (!d.done[c]) d.cur = c, swapcontext(&d.home, &d.fib[c]);
+        s_duo = nullptr;
+        if (d.bad) std::rethrow_exception(d.bad);
+        if (d.n[0] != d.n[1]) throw std::runtime_error("q4e: one card: the halves' exchanges do not match");
+    }
+    // half kc.c at its next exchange; join: launches the sum on a stream, for both halves
+    template <class F>
+    static void duo_exchange(const Card& kc, F join) {
+        Duo& d = *s_duo;
+        const int c = kc.c;
+        const unsigned at = d.n[c]++;
+        CK(cudaEventRecord(d.ready[c][at % Duo::R], kc.st));
+        if (d.n[1 - c] <= at) {   // the first one here: the other half joins
+            swapcontext(&d.fib[c], &d.home);
+            if (d.j <= at) throw std::runtime_error("q4e: one card: an exchange without its other half");
+            CK(cudaStreamWaitEvent(kc.st, d.joined[at % Duo::R], 0));
+            return;
+        }
+        CK(cudaStreamWaitEvent(kc.st, d.ready[1 - c][at % Duo::R], 0));
+        join(kc.st);
+        CK(cudaEventRecord(d.joined[at % Duo::R], kc.st));
+        d.j = at + 1;
+    }
+    Duo duo;
+    void duo_open() {
+        for (int c = 0; c < 2; ++c) duo.card[c] = &k[c];
+        auto ev = [](cudaEvent_t& e) { CK(cudaEventCreateWithFlags(&e, cudaEventDisableTiming)); };
+        for (int r = 0; r < Duo::R; ++r) ev(duo.ready[0][r]), ev(duo.ready[1][r]), ev(duo.joined[r]);
+        ev(duo.in), ev(duo.out);
+        for (int c = 0; c < 2; ++c) ev(pair_ev[c]);
+    }
+    // the graph of fn(card): one a card, or one with both halves (its handle in both, launched once by graph_go)
+    template <class F>
+    void capture_graph(cudaGraphExec_t* e0, cudaGraphExec_t* e1, F fn, const char* name = nullptr) {
+        auto nodes = [&](cudaGraph_t gr) {
+            if (!name || !std::getenv("Q4E_GNODES")) return;   // the graph's nodes (kernels, copies, event waits)
+            size_t nn = 0;
+            CK(cudaGraphGetNodes(gr, nullptr, &nn));
+            std::fprintf(stderr, "q4e: %s: %zu nodes\n", name, nn);
+        };
+        cudaGraphExec_t* ge[2] = {e0, e1};
+        if (*e0) {   // (Q4E_BENCH_SETS captures again)
+            CK(cudaGraphExecDestroy(*e0));
+            if (*e1 && *e1 != *e0) CK(cudaGraphExecDestroy(*e1));
+            *e0 = *e1 = nullptr;
+        }
+        cudaGraph_t gr;
+        if (one_card()) {
+            CK(cudaSetDevice(k[0].dev));
+            CK(cudaStreamBeginCapture(k[0].st, cudaStreamCaptureModeThreadLocal));
+            CK(cudaEventRecord(duo.in, k[0].st));
+            CK(cudaStreamWaitEvent(k[1].st, duo.in, 0));   // (the second half's stream joins the capture)
+            duo_run(duo, [&](int c) { fn(k[c]); });
+            CK(cudaEventRecord(duo.out, k[1].st));
+            CK(cudaStreamWaitEvent(k[0].st, duo.out, 0));
+            CK(cudaStreamEndCapture(k[0].st, &gr));
+            nodes(gr);
+            CK(cudaGraphInstantiate(e0, gr, graph_flags()));
+            CK(cudaGraphDestroy(gr));
+            *e1 = *e0;
+            return;
+        }
+        for (auto& kc : k) {
+            CK(cudaSetDevice(kc.dev));
+            CK(cudaStreamBeginCapture(kc.st, cudaStreamCaptureModeThreadLocal));
+            fn(kc);
+            CK(cudaStreamEndCapture(kc.st, &gr));
+            if (kc.c == 0) nodes(gr);
+            CK(cudaGraphInstantiate(ge[kc.c], gr, graph_flags()));
+            CK(cudaGraphDestroy(gr));
+        }
+    }
+    cudaEvent_t pair_ev[2] = {};
+    // one card: each half's stream goes on only after all the other's work so far
+    void pair_sync() {
+        for (int c = 0; c < 2; ++c) CK(cudaEventRecord(pair_ev[c], k[c].st));
+        for (int c = 0; c < 2; ++c) CK(cudaStreamWaitEvent(k[c].st, pair_ev[1 - c], 0));
+    }
+    // a card's graph; on one card the graph of both halves, at the second half's turn (the copies of both are queued by then)
+    void graph_go(cudaGraphExec_t e, const Card& kc) {
+        if (!one_card()) {
+            CK(cudaGraphLaunch(e, kc.st));
+            return;
+        }
+        if (kc.c == 0) return;
+        pair_sync();
+        CK(cudaGraphLaunch(e, kc.st));
+        pair_sync();
+    }
+    // the parts in turn, without a graph
+    template <class F>
+    void both_parts(F fn) {
+        if (one_card()) {
+            CK(cudaSetDevice(k[0].dev));
+            pair_sync();
+            duo_run(duo, [&](int c) { for (int p = 0; p < NPART; ++p) fn(k[c], p); });
+            pair_sync();
+            return;
+        }
+        for (int p = 0; p < NPART; ++p)
+            for (auto& kc : k) {
+                CK(cudaSetDevice(kc.dev));
+                fn(kc, p);
+            }
+    }
+    // the fold's tokens: both halves' argmax rows (one card: they are there, after graph_go)
+    void fold_tok(const Card& kc, int T) {
+        if (one_card()) k_fold_tok1<<<1, 32, 0, kc.st>>>(k[0].w_am, k[1].w_am, T, kc.f_tok);
+        else k_fold_tok<<<1, 32, 0, kc.st>>>(kc.w_am, kc.f_peer, kc.f_own, kc.f_cnt, kc.c, T, kc.f_tok);
+    }
+
     // this card's partial sum -> card 0's + card 1's in full
     static void exchange(const Card& kc) {
+        if (s_duo) {
+            duo_exchange(kc, [&](cudaStream_t st) { k_join1<<<N / 256, 256, 0, st>>>(s_duo->card[0]->part, s_duo->card[1]->part, s_duo->card[0]->full, s_duo->card[1]->full); });
+            return;
+        }
         k_put<<<1, 256, 0, kc.st>>>(kc.part, kc.x_slot, kc.x_flag, kc.cnt);
         k_get<<<1, 1024, 0, kc.st>>>(kc.part, kc.r_slot, kc.r_flag, kc.cnt, kc.full, kc.c);
     }
@@ -2795,6 +2974,13 @@ struct Engine {
         s_l2 = false;
     }
     static void w_exchange_combine(const Card& kc, const Mat* next = nullptr, bool mixer_next = false) {
+        if (s_duo) {
+            duo_exchange(kc, [&](cudaStream_t st) {
+                const Card &a = *s_duo->card[0], &b = *s_duo->card[1];
+                k_join_s<<<dim3(XCB, tg()), N / XCB, 0, st>>>(a.w_part, b.w_part, a.w_li, a.w_res, b.w_res, a.w_sqp, b.w_sqp, a.d_T);
+            });
+            return;
+        }
         static const bool none = [] { const char* e = std::getenv("Q4E_NOXCHG"); return e && std::string(e) == "1"; }();
         if (s_T && s_T <= TG && !none && !skip("combine") && on("getc1")) {   // Q4E_ON=getc1: k_w_put + k_w_getc1 (one block; slower, 4 Dec)
             k_w_put<<<1, 1024, 0, kc.st>>>(kc.w_part, kc.x_slot, kc.x_flag, kc.cnt, kc.d_T);
@@ -3946,17 +4132,12 @@ struct Engine {
             if (m && !k[0].dout.d) break;   // no drafter
             for (int T = 1; T <= TS; ++T) {
                 s_T = T, s_multi = 1, s_long = true, s_mpos = m;
-                for (auto& kc : k) {
-                    CK(cudaSetDevice(kc.dev));
-                    cudaGraph_t gr;
-                    CK(cudaStreamBeginCapture(kc.st, cudaStreamCaptureModeThreadLocal));
+                auto ge = [&](Card& kc) { return m ? &kc.mtmex[T] : &kc.mtex[T]; };
+                capture_graph(ge(k[0]), ge(k[1]), [&](Card& kc) {
                     if (m) enqueue_mtp(kc);
                     else
                         for (int p = 0; p < NPART; ++p) enqueue_wpart(kc, p);
-                    CK(cudaStreamEndCapture(kc.st, &gr));
-                    CK(cudaGraphInstantiate(m ? &kc.mtmex[T] : &kc.mtex[T], gr, graph_flags()));
-                    CK(cudaGraphDestroy(gr));
-                }
+                });
             }
         }
         s_T = 0, s_multi = 0, s_long = false, s_mpos = false;
@@ -4023,16 +4204,16 @@ struct Engine {
         }
         for (auto& kc : k) {   // the graphs back to back, after both cards' copies
             CK(cudaSetDevice(kc.dev));
-            CK(cudaGraphLaunch(kc.mtex[T], kc.st));
+            graph_go(kc.mtex[T], kc);
         }
         if (fold)   // the rows' tokens, their embeddings, the h rows, the MTP layer's graph: no host step between
             for (auto& kc : k) {
                 CK(cudaSetDevice(kc.dev));
-                k_fold_tok<<<1, 32, 0, kc.st>>>(kc.w_am, kc.f_peer, kc.f_own, kc.f_cnt, kc.c, T, kc.f_tok);
+                fold_tok(kc, T);
                 fold_emb(kc, T);
                 CK(cudaMemcpyAsync(kc.m_h, kc.w_res, (size_t) T * D * 4, cudaMemcpyDeviceToDevice, kc.st));
                 CK(cudaMemcpyAsync(kc.d_snap, kc.h_zero, 4, cudaMemcpyHostToDevice, kc.st));
-                CK(cudaGraphLaunch(kc.mtmex[T], kc.st));
+                graph_go(kc.mtmex[T], kc);
             }
         for (auto& kc : k) {
             CK(cudaSetDevice(kc.dev));
@@ -4099,7 +4280,7 @@ struct Engine {
             CK(cudaMemcpyAsync(kc.d_mtm, kc.h_mtm, sizeof(MTab), cudaMemcpyHostToDevice, kc.st));
             CK(cudaMemcpyAsync(kc.d_T, kc.h_wT, 4, cudaMemcpyHostToDevice, kc.st));
             CK(cudaMemcpyAsync(kc.d_snap, kc.h_snap, 4, cudaMemcpyHostToDevice, kc.st));
-            CK(cudaGraphLaunch(kc.mtmex[T], kc.st));
+            graph_go(kc.mtmex[T], kc);
         }
         for (auto& kc : k) {
             CK(cudaSetDevice(kc.dev));
@@ -4130,22 +4311,9 @@ struct Engine {
 #endif
                 s_T = T;
                 s_long = lg;
-                for (auto& kc : k) {
-                    CK(cudaSetDevice(kc.dev));
-                    cudaGraph_t gr;
-                    CK(cudaStreamBeginCapture(kc.st, cudaStreamCaptureModeThreadLocal));
-                    for (int p = 0; p < NPART; ++p) enqueue_wpart(kc, p);
-                    CK(cudaStreamEndCapture(kc.st, &gr));
-                    if (std::getenv("Q4E_GNODES") && kc.c == 0) {   // the window graph's nodes (kernels, copies, event waits), a T
-                        size_t nn = 0;
-                        CK(cudaGraphGetNodes(gr, nullptr, &nn));
-                        std::fprintf(stderr, "q4e: window graph T %d%s: %zu nodes\n", T, lg ? " (long)" : "", nn);
-                    }
-                    cudaGraphExec_t* ge = lg ? (T ? &kc.wexecL_t[T] : &kc.wexecL) : (T ? &kc.wexec_t[T] : &kc.wexec);
-                    if (*ge) CK(cudaGraphExecDestroy(*ge));   // (Q4E_BENCH_SETS captures again)
-                    CK(cudaGraphInstantiate(ge, gr, graph_flags()));
-                    CK(cudaGraphDestroy(gr));
-                }
+                auto ge = [&](Card& kc) { return lg ? (T ? &kc.wexecL_t[T] : &kc.wexecL) : (T ? &kc.wexec_t[T] : &kc.wexec); };
+                const std::string name = "window graph T " + std::to_string(T) + (lg ? " (long)" : "");
+                capture_graph(ge(k[0]), ge(k[1]), [&](Card& kc) { for (int p = 0; p < NPART; ++p) enqueue_wpart(kc, p); }, name.c_str());
             }
         s_T = 0;
         s_long = false;
@@ -4267,9 +4435,9 @@ struct Engine {
                 CK(cudaSetDevice(kc.dev));
 #ifdef Q4E_TITAN
                 if (T > titan_graph_t()) continue;   // build: run the parts below instead of the base graph
-                CK(cudaGraphLaunch(lg ? kc.wexecL_t[T] : kc.wexec_t[T], kc.st));
+                graph_go(lg ? kc.wexecL_t[T] : kc.wexec_t[T], kc);
 #else
-                CK(cudaGraphLaunch(lg ? (T <= TS ? kc.wexecL_t[T] : kc.wexecL) : (T <= TS ? kc.wexec_t[T] : kc.wexec), kc.st));
+                graph_go(lg ? (T <= TS ? kc.wexecL_t[T] : kc.wexecL) : (T <= TS ? kc.wexec_t[T] : kc.wexec), kc);
 #endif
                 launched = true;
             }
@@ -4280,11 +4448,7 @@ struct Engine {
 #endif
         s_long = lg;
         if (!launched)   // Q4E_PROF / Q4E_GRAPH=0 / a window above Q4E_GRAPH_T: the parts in turn, timed
-            for (int p = 0; p < NPART; ++p)
-                for (auto& kc : k) {
-                    CK(cudaSetDevice(kc.dev));
-                    enqueue_wpart(kc, p);
-                }
+            both_parts([&](Card& kc, int p) { enqueue_wpart(kc, p); });
         const bool fold = fold_md != nullptr;
         mtop_t = 0;
         if (fold) {   // the rows' tokens, their embeddings, the h rows, the MTP layer's position, its graph: no host step between
@@ -4292,14 +4456,16 @@ struct Engine {
             const bool lg1 = pos0 + T >= WIN_LONG;   // the MTP rows' last position pos0 + T
             for (auto& kc : k) {
                 CK(cudaSetDevice(kc.dev));
-                k_fold_tok<<<1, 32, 0, kc.st>>>(kc.w_am, kc.f_peer, kc.f_own, kc.f_cnt, kc.c, T, kc.f_tok);
+                fold_tok(kc, T);
                 fold_emb(kc, T);
                 CK(cudaMemcpyAsync(kc.m_h, kc.w_res, (size_t) T * D * 4, cudaMemcpyDeviceToDevice, kc.st));
                 *kc.h_pos1 = pos0 + 1;
                 CK(cudaMemcpyAsync(kc.d_pos, kc.h_pos1, 4, cudaMemcpyHostToDevice, kc.st));
                 CK(cudaMemcpyAsync(kc.d_snap, kc.h_zero, 4, cudaMemcpyHostToDevice, kc.st));
-                CK(cudaGraphLaunch(lg1 ? kc.mexecL_t[T] : kc.mexec_t[T], kc.st));
-                if (mtop) mtop_launch(kc, T);
+                graph_go(lg1 ? kc.mexecL_t[T] : kc.mexec_t[T], kc);
+                if (mtop)
+                for (auto& q : k)   // (one card: both halves behind the graph they share)
+                    if (one_card() ? kc.c == 1 : q.c == kc.c) mtop_launch(q, T);
             }
         }
         if (with_window) with_window(), with_window = nullptr;
@@ -4398,15 +4564,8 @@ struct Engine {
 #endif
                 s_T = T;
                 s_long = lg;
-                for (auto& kc : k) {
-                    CK(cudaSetDevice(kc.dev));
-                    cudaGraph_t gr;
-                    CK(cudaStreamBeginCapture(kc.st, cudaStreamCaptureModeThreadLocal));
-                    enqueue_mtp(kc);
-                    CK(cudaStreamEndCapture(kc.st, &gr));
-                    CK(cudaGraphInstantiate(lg ? (T ? &kc.mexecL_t[T] : &kc.mexecL) : (T ? &kc.mexec_t[T] : &kc.mexec), gr, graph_flags()));
-                    CK(cudaGraphDestroy(gr));
-                }
+                auto ge = [&](Card& kc) { return lg ? (T ? &kc.mexecL_t[T] : &kc.mexecL) : (T ? &kc.mexec_t[T] : &kc.mexec); };
+                capture_graph(ge(k[0]), ge(k[1]), [&](Card& kc) { enqueue_mtp(kc); });
             }
         s_T = 0;
         s_long = false;
@@ -4487,11 +4646,13 @@ struct Engine {
             CK(cudaMemcpyAsync(kc.d_snap, kc.h_snap, 4, cudaMemcpyHostToDevice, kc.st));
             const bool lg = pos0 + T - 1 >= WIN_LONG;
 #ifdef Q4E_TITAN
-            CK(cudaGraphLaunch(lg ? (T <= titan_graph_t() ? kc.mexecL_t[T] : kc.mexecL) : (T <= titan_graph_t() ? kc.mexec_t[T] : kc.mexec), kc.st));
+            graph_go(lg ? (T <= titan_graph_t() ? kc.mexecL_t[T] : kc.mexecL) : (T <= titan_graph_t() ? kc.mexec_t[T] : kc.mexec), kc);
 #else
-            CK(cudaGraphLaunch(lg ? (T <= TS ? kc.mexecL_t[T] : kc.mexecL) : (T <= TS ? kc.mexec_t[T] : kc.mexec), kc.st));
+            graph_go(lg ? (T <= TS ? kc.mexecL_t[T] : kc.mexecL) : (T <= TS ? kc.mexec_t[T] : kc.mexec), kc);
 #endif
-            if (mtop) mtop_launch(kc, T);
+            if (mtop)
+                for (auto& q : k)   // (one card: both halves behind the graph they share)
+                    if (one_card() ? kc.c == 1 : q.c == kc.c) mtop_launch(q, T);
         }
         for (auto& kc : k) {
             CK(cudaSetDevice(kc.dev));
@@ -4522,15 +4683,7 @@ struct Engine {
     }
 
     void capture() {
-        for (auto& kc : k) {
-            CK(cudaSetDevice(kc.dev));
-            cudaGraph_t gr;
-            CK(cudaStreamBeginCapture(kc.st, cudaStreamCaptureModeThreadLocal));
-            enqueue(kc);
-            CK(cudaStreamEndCapture(kc.st, &gr));
-            CK(cudaGraphInstantiate(&kc.gexec, gr, graph_flags()));
-            CK(cudaGraphDestroy(gr));
-        }
+        capture_graph(&k[0].gexec, &k[1].gexec, [&](Card& kc) { enqueue(kc); });
     }
 
     void ple_rows(int tok, float* e) { ple_rows(tok, e, hist); }
@@ -4653,14 +4806,10 @@ struct Engine {
             CK(cudaMemcpyAsync(kc.emb, kc.h_emb, N * 4, cudaMemcpyHostToDevice, kc.st));
             CK(cudaMemcpyAsync(kc.ple_emb, kc.h_pe, N * 4, cudaMemcpyHostToDevice, kc.st));
             CK(cudaMemcpyAsync(kc.d_pos, kc.h_pos, 4, cudaMemcpyHostToDevice, kc.st));
-            if (use_graph) CK(cudaGraphLaunch(kc.gexec, kc.st));
+            if (use_graph) graph_go(kc.gexec, kc);
         }
         if (!use_graph)
-            for (int p = 0; p < NPART; ++p)
-                for (auto& kc : k) {
-                    CK(cudaSetDevice(kc.dev));
-                    enqueue_part(kc, p);
-                }
+            both_parts([&](Card& kc, int p) { enqueue_part(kc, p); });
         for (auto& kc : k) {
             CK(cudaSetDevice(kc.dev));
             CK(cudaMemcpyAsync(kc.h_am, kc.am, 8, cudaMemcpyDeviceToHost, kc.st));
@@ -5952,6 +6101,9 @@ int main(int argc, char** argv) {
     // default since 12.2) the read's kernels came in during the first prompt read and took ~35 MB a card the load had already given
     // away. CUDA_MODULE_LOADING set in the environment wins
     setenv("CUDA_MODULE_LOADING", "EAGER", 0);
+    // one card for both halves: each stream a hardware queue of its own, or a half's launch could wait behind the other half's waiting kernel
+    if (const char *o = std::getenv("Q4E_ONE_CARD"), *v = std::getenv("CUDA_VISIBLE_DEVICES"); (o && std::string(o) == "1") || (v && *v && !std::strchr(v, ',')))
+        setenv("CUDA_DEVICE_MAX_CONNECTIONS", "32", 0);
     pf::p2p_check();   // (13 Dec) peer access tried in a child process first, before this one touches CUDA
     if (wants_serve(argc, argv)) {
         int code = 1;

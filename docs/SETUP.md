@@ -1,6 +1,7 @@
-# Set up on two Tesla P40
+# Set up
 
-There is no installer yet. These are the steps of the measured machine.
+There is no installer yet. These are the steps of the measured machine, for **Qwen4 on two Tesla P40**. One card, three cards and the other
+models: do these steps, then change the build and the configuration as [ENGINES](ENGINES.md) says.
 
 ## What you need
 
@@ -28,7 +29,8 @@ One folder holds everything. It is called `$DATA` here.
 9. `mkdir -p $DATA/log` and copy `configs/p40-2x-q8.json` into `$DATA`.
 10. Start: `DATA=$DATA $DATA/repo/docker/run.sh p40-2x-q8.json`
 
-For **Qwen3.6**, step 3 has one more setting and step 9 another file: see [MODELS](MODELS.md#qwen36-35b-a3b-the-first-port).
+For **another model**, step 3 has another command and step 9 another file: [ENGINES](ENGINES.md#build). GPT-OSS does not need Strata. With one
+card or three, name them: `CARDS="0"` or `CARDS="0 1 2"` before the command of step 10.
 
 Loading took 150 to 170 s from a SATA disk. The measured machine starts the same engine through its own launcher; `docker/run.sh` with this
 configuration was not run after the settings of 0.1.6. If a step fails, please open an issue.
@@ -60,11 +62,4 @@ The first prints speeds to compare with [RESULTS.md](RESULTS.md). The second sav
 
 ## When something is wrong
 
-| What you see | Likely reason |
-|---|---|
-| the engine stops and speaks of fewer than two cards | it needs two; look at `CARDS` in `docker/run.sh` |
-| no `/dev/nvidia-uvm` after a boot | run `nvidia-modprobe -u` once |
-| the log says the sums go through host memory | the cards cannot reach each other: slower, still right |
-| out of memory while loading | another program on the cards, or a lower `--max-context` is needed |
-| reading at about 1,100 tokens/s, not 2,300 | `Q4E_PF_INT` is not `8` |
-| an answer changed after a new build | compare in the same reading mode: each has its own answers |
+[TROUBLESHOOTING](TROUBLESHOOTING.md) has the list.
