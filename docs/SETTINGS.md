@@ -23,7 +23,7 @@ Windows of more than 5 tokens cost more a token on the P40, so `--spec` and `--l
 
 | Variable | Value | Without it | What it does |
 |---|---|---|---|
-| `Q4E_PF_INT` | `8` | `0` | arithmetic: `0` floats, `16` or `8` bits. **Not the same bits** as `0`. The experts have to be Q8_0; with `8` also IQ3_S, IQ4_XS or Q4_K |
+| `Q4E_PF_INT` | `8` | `0` | arithmetic: `0` floats, `16` or `8` bits. **Not the same bits** as `0`. The experts have to be Q8_0; with `8` also IQ3_S, IQ4_XS, Q4_K, Q5_K or Q6_K, a layer its own |
 | `Q4E_PF_INT_FILE` | - | - | a file that holds `0`, `8` or `16`: changes the mode while the engine runs |
 | `Q4E_PF_SEEDS` | - | - | `SEED:BITS,...`: a mode for requests with that seed, to compare modes on one engine |
 | `Q4E_PF_CHUNK` | `6144` | by free memory | tokens read at once |

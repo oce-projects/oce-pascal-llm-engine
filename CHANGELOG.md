@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **`Q4E_PF_INT=8` reads Q5_K and Q6_K experts too**, a layer its own type, so mixed files such as Qwen4's UD-Q4_K_XL can be read in whole
+  numbers: a prompt of 64,000 tokens at 2,340 tokens/s, 1,139 before. Not the same bits as `0`, which stays what the engine does without the switch.
+
 ## 0.5.1 - 2026-12-23
 
 Documents only: the engines are those of 0.5.0.
