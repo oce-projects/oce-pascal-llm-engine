@@ -18,6 +18,8 @@ This product includes software under the MIT License. Those parts stay under it;
   layout of k_pf_qsa2 in engine-q4e/ an idea of its: third_party/project-neo/LICENSE
 - DFlash (Copyright (c) 2026 Z Lab): the draft model that engine-common/src/dflash.cuh and tools/dflash_gguf.py handle:
   third_party/dflash/LICENSE
+- Unlimited-OCR-2 (Baidu, MIT by its page on Hugging Face, which holds no licence text): engine-ocr/ follows the maths of its model files, and
+  engine-ocr/serve/ocr_server.py its way of cutting a page into tiles. No file of it is here
 
 Not included: the model files, under their owners' licences; CUDA and NVIDIA's container image, under NVIDIA's; and Strata's server
 (https://github.com/Niko1221/Strata, MIT), which is installed beside the engine and speaks to it: third_party/strata/LICENSE

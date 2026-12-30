@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.6.0 - 2026-12-30
+
+**A new engine that reads pages.** `engine-ocr` 0.2.0 runs Unlimited-OCR-2 on one Tesla P40, from the picture to the words, without PyTorch. The other engines are those of 0.5.0.
+
+| 144 clean pages | Seconds a page | Pages with every number right |
+|---|---:|---:|
+| official code (4 pages) | 102.0 | - |
+| prototype of 0.5.2, base mode | 1.45 | 142 |
+| `engine-ocr`, base mode | 0.44 | 140 |
+| `engine-ocr`, detailed mode, behind its server | 0.98 | 144 |
+
+- **Kernels of its own** for the experts, the attention and the two picture encoders, with 8-bit weights and 16-bit vectors. The errors did not rise.
+- **Pages enter when others end**, and a page that goes round in circles is stopped: three signs, none of them seen in the 1,024 pages that ended by themselves.
+- **A detailed mode**, the default: up to 16 tiles and the whole view. On a real catalogue 1,234 part numbers of 1,234 are right.
+- **A server** (`engine-ocr/serve/ocr_server.py` 0.1.0): PDFs and pictures in, Markdown and HTML tables out. It turns sideways pages, marks what it doubts, and compares the numbers with
+  the PDF's own text. Its 8 tests need no card.
+- **[OCR](docs/OCR.md) is rewritten**: speeds, errors on two real manuals, a PDF of 2,200 pages, how to start, what was tried and left out.
+- **Qwen4 looks at pictures** in daily use, with Strata's encoder on the second card.
+- **Known limits:** on sheets of two pages with merged cells 85.5 % of the numbers are right, 89.9 % with `cut`. Scans, photographs and handwriting were not tried.
+
 ## 0.5.2 - 2026-12-30
 
 Documents only: the engines are those of 0.5.0.

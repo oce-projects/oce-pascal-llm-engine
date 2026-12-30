@@ -28,6 +28,7 @@ The licence of each model, **as its page on Hugging Face said on 23 December 202
 | GPT-OSS 20B and 120B | Apache 2.0 |
 | Gemma 4 26B and 31B, Devstral Small 2, MiniCPM5-15B, Groot-19B | Apache 2.0 |
 | Ornith 1.5 35B, GLM-4.7-Flash | MIT |
+| Unlimited-OCR-2 (read on 30 December 2026) | MIT |
 | **LFM2.5-24B** | its own, `lfm1.0` |
 | **Mistral 5 Nano, Nemotron 3.5 Lightning** | their own: read them before any use in a product |
 | DFlash draft models of z-lab | MIT |

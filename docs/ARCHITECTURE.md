@@ -123,6 +123,9 @@ graph's edges say what comes first.
 
 **Kept from q4e.** The reader of GGUF files and the serving side are the same files, so all three speak the same language to a server.
 
+**A fourth, for pages.** `engine-ocr` shares no file with these three. It works on one card, reads pictures, and moves many pages at a time instead of one conversation:
+[how it works](OCR.md#how-it-works).
+
 **Shared kernels**, in `engine-common/src/`:
 
 | File | What it holds |

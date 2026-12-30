@@ -8,6 +8,7 @@
 | what keeping conversations saves | `tools/replay/cache_sim.py`, `request_study.py` | recorded requests, no card |
 | how experts could be placed | `tools/expert_routes/routes_place.py` | the file of `Q4E_SELDUMP`, no card |
 | the same answers as before | `tools/known_answers.py` | a running server |
+| reading pages | `engine-ocr/build/ocr MODEL pages.bin out.bin prof=1` | a free card; prints seconds a page and the time of each part |
 | a single kernel | `engine-q4e/bench/mb_*.cu`, `engine-oss/bench/`, `engine-dense/bench/` | a free card |
 | a table and charts of all runs | `tools/all_results.py`, `tools/gains.py` | the results of `bench_speed.py`, no card |
 
@@ -46,6 +47,7 @@ Each bench names its build command in its first lines. Most compare the new kern
 | `test_pages.cpp` | does the store of conversations hold up? (no card) |
 | `mb_att.cu`, `mb_group.cu` in `engine-oss/bench` | attention by the number of keys; groups of experts while reading |
 | `mb_gemm.cu` in `engine-dense/bench` | the dense part's product while reading |
+| `mb_moe.cu` in `engine-ocr/bench` | the experts of the page reader, against double precision; with `OCR_NVFLAGS=-DB8` the 8-bit weights against the 16-bit ones |
 
 ## Rules we follow
 

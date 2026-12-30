@@ -313,6 +313,54 @@
    "kept": true
   },
   {
+   "what": "Kernels of their own for the experts of Unlimited-OCR-2",
+   "engine": "engine-ocr",
+   "version": "0.1.0",
+   "on": "a step of 144 pages, against PyTorch",
+   "before": 62.0,
+   "after": 24.83,
+   "unit": "ms",
+   "bits": "no",
+   "better": "less",
+   "kept": true
+  },
+  {
+   "what": "The experts of Unlimited-OCR-2 with 8-bit weights",
+   "engine": "engine-ocr",
+   "version": "0.2.0",
+   "on": "a step of 144 pages",
+   "before": 24.83,
+   "after": 16.27,
+   "unit": "ms",
+   "bits": "no",
+   "better": "less",
+   "kept": true
+  },
+  {
+   "what": "Attention of Unlimited-OCR-2, and the choice of its blocks",
+   "engine": "engine-ocr",
+   "version": "0.1.0",
+   "on": "a step of 144 pages, against PyTorch",
+   "before": 59.0,
+   "after": 13.18,
+   "unit": "ms",
+   "bits": "no",
+   "better": "less",
+   "kept": true
+  },
+  {
+   "what": "The eyes of Unlimited-OCR-2 with 8-bit weights",
+   "engine": "engine-ocr",
+   "version": "0.2.0",
+   "on": "a whole view, both encoders",
+   "before": 175.7,
+   "after": 133.6,
+   "unit": "ms",
+   "bits": "no",
+   "better": "less",
+   "kept": true
+  },
+  {
    "what": "The experts' down product read once too",
    "engine": "engine-q4e",
    "version": "",
@@ -460,6 +508,18 @@
    "date": "23 Dec",
    "what": "one page of results, tables that fit the page",
    "numbers": "no change of speed"
+  },
+  {
+   "version": "0.5.2",
+   "date": "30 Dec",
+   "what": "the models that read documents, measured and listed ([OCR](OCR.md))",
+   "numbers": "no change of speed"
+  },
+  {
+   "version": "0.6.0",
+   "date": "30 Dec",
+   "what": "a new engine that reads pages, `engine-ocr`: Unlimited-OCR-2 on one card ([OCR](OCR.md))",
+   "numbers": "0.93 s a page in detailed mode, 0.44 in base mode, 144 pages together; 102 with the official code"
   }
  ]
 }

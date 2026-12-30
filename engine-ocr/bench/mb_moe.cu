@@ -1,4 +1,5 @@
 // mb_moe.cu: the experts of a layer, time and check against double precision. mb_moe <counts.txt> [n]: a line a layer, tokens an expert (64 numbers).
+// -DB8: weights of 8 bits (ocr_moe8.cuh); the check is then against the same weights in 16 bits.
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -8,7 +9,7 @@
 #include <sstream>
 #include <string>
 #include <vector>
-#include "../src/ocr_moe.cuh"
+#include "../src/ocr_moe8.cuh"
 using namespace std;
 static double now() { return chrono::duration<double>(chrono::steady_clock::now().time_since_epoch()).count(); }
 #define CK(x) do { auto e_ = (x); if (e_ != cudaSuccess) { printf("%s: %s\n", #x, cudaGetErrorString(e_)); exit(1); } } while (0)
@@ -40,8 +41,16 @@ int main(int c, char** v) {
     vector<int> JJ(C.size() * JW, 0);
     for (size_t l = 0; l < C.size(); ++l) { int* q = &JJ[l * JW], j = 0; for (int e = 0; e < 64; ++e) { q[1 + e] = j; for (int n = C[l][e]; n > 0; n -= 16) q[66 + j++] = e; } q[65] = q[0] = j; }
     int* dj; CK(cudaMalloc(&dj, JJ.size() * 4)); CK(cudaMemcpy(dj, JJ.data(), JJ.size() * 4, cudaMemcpyHostToDevice));
+#ifdef B8
+    int8_t *qU, *qD; uint16_t *cU, *cD; float *cx, *ch; short *x16, *h16;
+    CK(cudaMalloc(&qU, nu)); CK(cudaMalloc(&qD, nd)); CK(cudaMalloc(&cU, nu / H * 64)); CK(cudaMalloc(&cD, nd / F * 64)); CK(cudaMalloc(&cx, B * 4)); CK(cudaMalloc(&ch, P * 4)); CK(cudaMalloc(&x16, (size_t) B * H * 2)); CK(cudaMalloc(&h16, (size_t) P * F * 2));
+    ocr::k_to8<<<(int) (nu / H), 32>>>(dU, H, qU, cU); ocr::k_to8<<<(int) (nd / F), 32>>>(dD, F, qD, cD);
+    auto up = [&](int i) { ocr::k_to16<<<B, 128>>>(x, H, B, x16, cx); ocr::k_moe_up8<<<MJ * (F / 32), 256>>>(qU + (size_t) (i % L) * E * 2 * F * H, cU + (size_t) (i % L) * E * 2 * F * 32, H, F, x16, cx, (const ocr::Jobs*) (dj + (size_t) i * JW), off + 65 * i, dt, dw, h); };
+    auto dn = [&](int i) { ocr::k_to16<<<P, 128>>>(h, F, P, h16, ch); ocr::k_moe_down8<<<MJ * (H / 64), 256>>>(qD + (size_t) (i % L) * E * H * F, cD + (size_t) (i % L) * E * H * 32, F, H, h16, ch, (const ocr::Jobs*) (dj + (size_t) i * JW), off + 65 * i, y); };
+#else
     auto up = [&](int i) { ocr::k_moe_up<<<MJ * (F / 16), 256>>>(dU + (size_t) (i % L) * E * 2 * F * H, H, F, x, (const ocr::Jobs*) (dj + (size_t) i * JW), off + 65 * i, dt, dw, h); };
     auto dn = [&](int i) { ocr::k_moe_down<<<MJ * (H / 32), 256>>>(dD + (size_t) (i % L) * E * H * F, F, H, h, (const ocr::Jobs*) (dj + (size_t) i * JW), off + 65 * i, y); };
+#endif
     double tu = 0, td = 0;
     const int N = min<int>(C.size(), 110);
     for (int k = 0; k < 2; ++k) {
