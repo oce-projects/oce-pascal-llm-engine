@@ -63,8 +63,8 @@ To make as fast as possible, in this order. What was measured, how, and what mak
 
 | Model | Today on a P40 | What to do | State |
 |---|---|---|---|
-| **Unlimited-OCR-2** (3B) | 102 s a page with the official code, **1.77 s** with 144 pages at the same time | an engine of its own: kernels for its experts, 8-bit weights, pages that enter and leave the batch | a prototype in PyTorch gives the numbers on the left |
-| Its picture encoder | about 0.6 s a page: a third of the time that is left | many pages in one call, while the previous ones are being written | not started |
+| **Unlimited-OCR-2** (3B) | 102 s a page with the official code, **1.45 s** with 144 synthetic pages at the same time, 7.7 s on a real catalogue | an engine of its own: kernels for its experts, 8-bit weights, pages that enter and leave the batch | a prototype in PyTorch gives the numbers on the left |
+| Its picture encoder | 0.27 s a page with 32-bit floats | its own kernels, beside the writing of the previous pages | not started |
 | Unlimited-OCR (3B), the first version | 55 s a page with the official code | same shape: it should run on the same engine | not started |
 | MiniCPM-V 4.5 (8B) | 40 tok/s, 36 s a page with Ollama | llama.cpp against Ollama first; then `engine-dense` | not started |
 | Mistral Small 3.2 (24B) | with Ollama | `engine-dense`, two or three cards | not started |

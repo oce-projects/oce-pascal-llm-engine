@@ -5,7 +5,7 @@
 Documents only: the engines are those of 0.5.0.
 
 - **Models that read documents** are on the [roadmap](docs/ROADMAP.md#models-that-read-documents-ocr), with a new page, [OCR](docs/OCR.md): what was tried, where the
-  time goes, a prototype for Unlimited-OCR-2 (102 s a page to 1.77 with 144 pages at the same time), the picture encoder of Qwen4 on a P40.
+  time goes, a prototype for Unlimited-OCR-2 (102 s a page to 1.45 with 144 synthetic pages at the same time, 7.7 on a real catalogue), the picture encoder of Qwen4 on a P40.
 - **Corrected:** README and MODELS said that `engine-q4e` has no part for pictures. It has one, off and not tested.
 
 ## 0.5.1 - 2026-12-23
