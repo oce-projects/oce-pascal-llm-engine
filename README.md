@@ -3,7 +3,7 @@
 [![Buy me a coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-d9342b?logo=buymeacoffee&logoColor=white)](https://buymeacoffee.com/oscarcontatoengineering)
 [![Donate via PayPal](https://img.shields.io/badge/Donate%20via%20PayPal-0070ba?logo=paypal&logoColor=white)](https://www.paypal.biz/OSCARCONTATO94)
 
-![Version](https://img.shields.io/badge/version-0.5.1-blue)
+![Version](https://img.shields.io/badge/version-0.5.2-blue)
 ![CUDA](https://img.shields.io/badge/CUDA-12.x-76b900)
 ![License](https://img.shields.io/badge/license-Apache%202.0-green)
 
@@ -43,7 +43,8 @@ speculative drafts, these engines use them where the model has any.
 **Status: experimental.** In version 0.5.0 some models were not checked again after the last changes were joined: Qwen3.6, Groot, Qwen3-Next and those that share their programs ([to-do list](docs/ROADMAP.md#to-do-first-what-050-left-open)). Qwen4 is in daily use on the machine it was measured on, and its answers were checked with 270 questions. **The
 other models have their speed measured, not their quality.** Nothing has been tried on another machine.
 
-**Text only.** The engines read and write text. The part of some models that looks at images is not here.
+**Text only, for now.** The engines read and write text. `engine-q4e` has a path for pictures, inherited, off and not tested yet; models that read documents
+are [next on the list](docs/OCR.md).
 
 **Testers wanted.** Do you have a Tesla P100, a Quadro P6000 or P5000, a Titan X or Xp, a GTX 1080 Ti, or more P40? Try it and
 [send your numbers](benchmarks/README.md), the bad ones too. One command measures and writes the report; nothing is sent by itself.

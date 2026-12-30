@@ -57,6 +57,19 @@ expect less than with two. A model you would like to see here: [ask for it](../.
 | Qwen3-Coder-Next | the DFlash draft model published for it; today it borrows the draft layer of Qwen3-Next |
 | Qwen4, Qwen3.6, Qwen3.8 | the DFlash 2 draft models published for them, against the draft layers in their files |
 
+## Models that read documents (OCR)
+
+To make as fast as possible, in this order. What was measured, how, and what makes them slow: [OCR](OCR.md).
+
+| Model | Today on a P40 | What to do | State |
+|---|---|---|---|
+| **Unlimited-OCR-2** (3B) | 102 s a page with the official code, **1.77 s** with 144 pages at the same time | an engine of its own: kernels for its experts, 8-bit weights, pages that enter and leave the batch | a prototype in PyTorch gives the numbers on the left |
+| Its picture encoder | about 0.6 s a page: a third of the time that is left | many pages in one call, while the previous ones are being written | not started |
+| Unlimited-OCR (3B), the first version | 55 s a page with the official code | same shape: it should run on the same engine | not started |
+| MiniCPM-V 4.5 (8B) | 40 tok/s, 36 s a page with Ollama | llama.cpp against Ollama first; then `engine-dense` | not started |
+| Mistral Small 3.2 (24B) | with Ollama | `engine-dense`, two or three cards | not started |
+| DeepSeek-OCR, GLM-OCR, Nanonets-OCR-s | tried in 2026 and left for their errors in Italian | nothing, unless a new version reads Italian | left out |
+
 ## The engines
 
 | Next | Why | State |
@@ -66,7 +79,7 @@ expect less than with two. A model you would like to see here: [ask for it](../.
 | Tesla P100 | the other large Pascal card | `engine-q4e` builds; needs the card |
 | Numbers from other machines | everything was measured on one | [testers wanted](../benchmarks/README.md) |
 | Several conversations at once | an agent often runs more than one | not measured with 8-bit weights |
-| Images | Qwen4 and Qwen3.6 can look at them; the engines only do text | not started |
+| Images | Qwen4 and Qwen3.6 can look at them. `engine-q4e` has the path (`--vision`), inherited and off | the picture encoder runs on a P40: 1.33 s for an A4 page (36.3 s on the CPU); the engine itself not tried yet |
 | PCIe x16 | the two main cards sit on x8 here | not tested |
 | Tesla V100 32 GB | about 2.6 times the memory bandwidth of a P40 | idea; needs the cards, and kernels of its own |
 | An installer | to do what [SETUP](SETUP.md) says | idea |

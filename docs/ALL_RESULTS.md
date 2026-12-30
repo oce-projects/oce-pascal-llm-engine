@@ -381,7 +381,8 @@ What each release brought, and the number that shows it.
 | **0.3.0** | 23 Dec | Qwen3.6-35B-A3B | Python 55.0 → 225.6 tok/s |
 | **0.4.0** | 23 Dec | Qwen3-Next-80B-A3B, a million positions | Python 45.8 → 149.3 tok/s; 977,004 tokens held |
 | **0.5.0** | 23 Dec | one card; two new engines: GPT-OSS and dense models; three cards; draft models; Ornith, Groot, Coder-Next | GPT-OSS 120B 53.0 → 98.9 tok/s; Qwen3.8-27B 66.5 on three cards |
-| **0.5.1** | 23 Dec | one page of results, tables that fit the page | no change of speed |
+| 0.5.1 | 23 Dec | one page of results, tables that fit the page | no change of speed |
+| **0.5.2** | 30 Dec | the models that read documents, measured and listed ([OCR](OCR.md)) | no change of speed |
 
 Qwen4, from llama.cpp to 0.2.0:
 
