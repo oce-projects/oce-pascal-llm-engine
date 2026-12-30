@@ -43,7 +43,7 @@ A parts catalogue of 52 pages, nearly all tables, checked against the digital te
 - **Two or three pages held up all the others.** They wrote until the limit of 4,096 tokens: only 39.6 % of the places in the batch were in use.
 - **Why the 4 failed:** a line of vertical text left in the margin, very small tables, empty rows repeated without end. The official code makes up text on
   such a page too, in "base" mode. In its detailed mode (12 more tiles) the page tried had 95 part numbers of 95 right.
-- **Sideways tables** give nothing until the page is turned: 0 part numbers of 90 before, 90 after.
+- **Sideways tables** give nothing until the page is turned: 0 part numbers of 90 before, 88 after, with 8 that are not on the page.
 
 ## Where the time went
 
