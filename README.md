@@ -3,12 +3,13 @@
 [![Buy me a coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-d9342b?logo=buymeacoffee&logoColor=white)](https://buymeacoffee.com/oscarcontatoengineering)
 [![Donate via PayPal](https://img.shields.io/badge/Donate%20via%20PayPal-0070ba?logo=paypal&logoColor=white)](https://www.paypal.biz/OSCARCONTATO94)
 
-![Version](https://img.shields.io/badge/version-0.5.1-blue)
+![Version](https://img.shields.io/badge/version-0.6.0-blue)
 ![CUDA](https://img.shields.io/badge/CUDA-12.x-76b900)
 ![License](https://img.shields.io/badge/license-Apache%202.0-green)
 
 LLM inference engines for NVIDIA **Pascal** cards. They give old Tesla P40 cards the speed that general engines leave on the table: **1.2 to 4.2 times
-llama.cpp** while writing code, on the same cards. Eleven setups run, from one card to three, behind an OpenAI-compatible API.
+llama.cpp** while writing code, on the same cards. Eleven setups run, from one card to three, behind an OpenAI-compatible API. A twelfth
+**reads scanned pages and PDFs** on one card.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/all-writing-dark.svg">
@@ -43,7 +44,16 @@ speculative drafts, these engines use them where the model has any.
 **Status: experimental.** In version 0.5.0 some models were not checked again after the last changes were joined: Qwen3.6, Groot, Qwen3-Next and those that share their programs ([to-do list](docs/ROADMAP.md#to-do-first-what-050-left-open)). Qwen4 is in daily use on the machine it was measured on, and its answers were checked with 270 questions. **The
 other models have their speed measured, not their quality.** Nothing has been tried on another machine.
 
-**Text only.** The engines read and write text. The part of some models that looks at images is not here.
+**Reads documents.** `engine-ocr` runs Unlimited-OCR-2 on **one** P40: PDFs and pictures in, text and tables out.
+
+| Pages read together, detailed mode | Seconds a page | What came out right |
+|---|---:|---|
+| 144 clean pages, synthetic | **0.98** | every number, every row |
+| a parts catalogue, 52 pages of tables | **2.20** | 1,234 part numbers of 1,234; 95.5 % of all codes |
+| a manual of 121 double pages | **2.84** | 85.5 % of the numbers: check before you trust |
+
+The official code takes 102 seconds a page on the same card. For a PDF of 2,200 clean pages that is 62 hours against 36 minutes, computed from these speeds.
+How to start it, and where it fails: [OCR](docs/OCR.md). Qwen4 can look at pictures too.
 
 **Testers wanted.** Do you have a Tesla P100, a Quadro P6000 or P5000, a Titan X or Xp, a GTX 1080 Ti, or more P40? Try it and
 [send your numbers](benchmarks/README.md), the bad ones too. One command measures and writes the report; nothing is sent by itself.
@@ -52,7 +62,7 @@ other models have their speed measured, not their quality.** Nothing has been tr
 
 | Cards | State |
 |---|---|
-| One Tesla P40 24 GB | Qwen3.6-35B-A3B and GPT-OSS 20B, measured |
+| One Tesla P40 24 GB | Qwen3.6-35B-A3B, GPT-OSS 20B and Unlimited-OCR-2, measured |
 | Two Tesla P40 | most models; Qwen4 in daily use |
 | Three Tesla P40 | GPT-OSS 120B and Qwen3.8-27B, measured. Qwen4 gains too little from a third card ([why](docs/EXPERIMENTS.md#three-cards)) |
 | Tesla P100 16 GB | `engine-q4e` builds, never run on the card |
@@ -114,6 +124,7 @@ More in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/PASCAL_NOTES.md](
 | [SETUP](docs/SETUP.md) | installing, the first request |
 | [ENGINES](docs/ENGINES.md) | which engine for which model, how to build and start each |
 | [MODELS](docs/MODELS.md) | the models in detail |
+| [OCR](docs/OCR.md) | reading PDFs and pictures: speeds, errors, how to start |
 | [HARDWARE](docs/HARDWARE.md) | what runs on one, two and three cards |
 | [SETTINGS](docs/SETTINGS.md) | every option that matters, and the values measured best |
 | [OPERATIONS](docs/OPERATIONS.md) | daily running, changing engine without surprises |

@@ -3,8 +3,8 @@
 The engines are not general: their kernels are written for the exact shape of a model. This page describes the models that are done. What a new
 one takes is in [PORTING](PORTING.md), how to build and start each in [ENGINES](ENGINES.md).
 
-**Text only.** The engine reads and writes text. The vision part that some of these models have (Qwen4, Qwen3.6) is not in the engine: it is
-not loaded and has never been tested here. It may come later ([ROADMAP](ROADMAP.md)).
+**Pictures.** Unlimited-OCR-2 reads pages and nothing else: it has [its own document](OCR.md) and is not in the tables below. Qwen4 can look at pictures too, with Strata's
+encoder on the second card ([how](OCR.md#pictures-for-qwen4)). All the others read and write text only.
 
 | Model | Kind | Engine | Before (tok/s) | Now (tok/s) | Right answers of 270 |
 |---|---|---|---:|---:|---:|

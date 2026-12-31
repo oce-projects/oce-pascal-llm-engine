@@ -19,6 +19,7 @@ Memory is what the engine took on each card, other programs taken off. It includ
 |---|---|---:|---:|
 | one P40 | Qwen3.6-35B-A3B, 3 and 4 bits | 147.7 | 22.9 |
 | one P40 | GPT-OSS 20B | 88.0 | 14.6 |
+| one P40 | Unlimited-OCR-2, reading pages | [0.44 to 3.3 s a page](OCR.md) | 12.3 |
 | two P40 | Qwen3.6-35B-A3B, 8 bits | 225 | 21.5 + 21.5 |
 | two P40 | Groot-19B-A3B, 8 bits | 196.4 | 13.2 + 13.2 |
 | two P40 | Ornith 1.5 35B, 8 bits | 195.2 | 21.5 + 21.5 |

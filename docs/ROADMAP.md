@@ -2,7 +2,7 @@
 
 What comes next, in order. Rule: a change goes in only with its speed measured and its answers checked against the version before it.
 
-**Done so far:** eleven setups on this project's three engines, from one to three cards. All of them, with their numbers: [ALL_RESULTS](ALL_RESULTS.md).
+**Done so far:** eleven setups that write text, from one to three cards, all with their numbers in [ALL_RESULTS](ALL_RESULTS.md), and one that reads pages: [OCR](OCR.md).
 
 ## To do first: what 0.5.0 left open
 
@@ -57,6 +57,28 @@ expect less than with two. A model you would like to see here: [ask for it](../.
 | Qwen3-Coder-Next | the DFlash draft model published for it; today it borrows the draft layer of Qwen3-Next |
 | Qwen4, Qwen3.6, Qwen3.8 | the DFlash 2 draft models published for them, against the draft layers in their files |
 
+## Models that read documents (OCR)
+
+The first one is done. What was measured and how: [OCR](OCR.md).
+
+| Model | Today on a P40 | What to do | State |
+|---|---|---|---|
+| **Unlimited-OCR-2** (3B) | `engine-ocr`: 0.44 to 3.3 s a page; 102 s with the official code | see the next table | **runs**, 0.6.0 |
+| Unlimited-OCR (3B), the first version | 55 s a page with the official code | same shape: it should run on the same engine | not started |
+| MiniCPM-V 4.5 (8B) | 40 tok/s, 36 s a page with Ollama | llama.cpp against Ollama first; then `engine-dense` | not started |
+| Mistral Small 3.2 (24B) | with Ollama | `engine-dense`, two or three cards | not started |
+| DeepSeek-OCR, GLM-OCR, Nanonets-OCR-s | tried in 2026 and left for their errors in Italian | nothing, unless a new version reads Italian | left out |
+
+What `engine-ocr` still needs:
+
+| Next | Why |
+|---|---|
+| Fewer errors on crowded tables | one number in seven is missing or wrong on double pages with merged cells |
+| A second reader | Qwen4 made up no code on 12 pages: it could read again only the pages that `engine-ocr` marks |
+| Scans, photographs, handwriting | not tried: the documents of the tests come from clean PDFs |
+| Faster attention | the largest part left of a step after the experts |
+| More than one card | each could take its own pages |
+
 ## The engines
 
 | Next | Why | State |
@@ -66,7 +88,7 @@ expect less than with two. A model you would like to see here: [ask for it](../.
 | Tesla P100 | the other large Pascal card | `engine-q4e` builds; needs the card |
 | Numbers from other machines | everything was measured on one | [testers wanted](../benchmarks/README.md) |
 | Several conversations at once | an agent often runs more than one | not measured with 8-bit weights |
-| Images | Qwen4 and Qwen3.6 can look at them; the engines only do text | not started |
+| Pictures for Qwen4 | an A4 page stops the other requests for about 6 s while the encoder looks at it | in daily use with Strata's encoder ([OCR](OCR.md#pictures-for-qwen4)); not tried with Qwen3.6 |
 | PCIe x16 | the two main cards sit on x8 here | not tested |
 | Tesla V100 32 GB | about 2.6 times the memory bandwidth of a P40 | idea; needs the cards, and kernels of its own |
 | An installer | to do what [SETUP](SETUP.md) says | idea |

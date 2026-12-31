@@ -1,17 +1,19 @@
 # Which engine for which model
 
-There are three engines. Each is written for a family of models, and the shape of the model is fixed when it is built.
+There are four engines. Three write text, one reads pages. Each is written for a family of models, and the shape of the model is fixed when it is built.
 
 ```mermaid
 flowchart TD
   M{Your model} -->|Qwen4, Qwen3.6, Qwen3-Next, Coder-Next, Ornith, Groot| Q[engine-q4e]
   M -->|GPT-OSS 20B, 120B| O[engine-oss]
   M -->|Qwen3.8-27B, dense| D[engine-dense]
+  M -->|Unlimited-OCR-2, pages| R[engine-ocr]
   C[engine-common: shared kernels] --> O
   C --> D
   Q --> S[Strata server]
   D --> S
   O --> P[its own server]
+  R --> H[its own server]
 ```
 
 | Engine | Version | Models | Cards | Drafts from |
@@ -19,8 +21,9 @@ flowchart TD
 | `engine-q4e` | 0.5.0 | Qwen4-35B-A3B, Qwen3.6-35B-A3B, Qwen3-Next-80B and models of the same shapes | 1 or 2 | the draft layer in the file, copies |
 | `engine-oss` | 0.2.0 | GPT-OSS 20B and 120B | 1 to 3 | a DFlash model, copies |
 | `engine-dense` | 0.3.0 | Qwen3.8-27B | 2 or 3 | the draft layer in the file, copies |
+| `engine-ocr` | 0.2.0 | Unlimited-OCR-2 | 1 | none: many pages advance together |
 
-`engine-common` holds the kernels that the last two share: attention, products, exchange, DFlash. It is not a program.
+`engine-common` holds the kernels that `engine-oss` and `engine-dense` share: attention, products, exchange, DFlash. It is not a program.
 
 ## Build
 
@@ -37,6 +40,7 @@ One command each, in the image of [SETUP](SETUP.md), with `ARCH=sm_61` for a P40
 | Qwen3-Coder-Next | the same build | `p40-2x-qwen3-coder-next-iq3s.json` |
 | Qwen3.8-27B | `bash engine-dense/build.sh` | `p40-2x-qwen38-q8.json`, `p40-3x-qwen38-q8.json` |
 | GPT-OSS 20B and 120B | `bash engine-oss/build.sh` | options of its server, below |
+| Unlimited-OCR-2 | `bash engine-ocr/build.sh` | options of its server: [OCR](OCR.md#start-it) |
 
 The configurations hold the settings that were measured, with the folders of [SETUP](SETUP.md) in place of ours. They were not started again
 after that change of names. Each model needs its own tokenizer folder: step 8 of SETUP, with that model's file.
@@ -49,6 +53,7 @@ after that change of names. Each model needs its own tokenizer folder: step 8 of
 | Qwen3.6 | published Q8_0, with the draft layer inside |
 | Qwen3.6 for one card, Qwen3-Next, Coder-Next | cut from the Q8_0 file: experts at 3 and 4 bits, the rest stays at 8 |
 | GPT-OSS | the experts as published by OpenAI (MXFP4), the rest Q8_0 |
+| Unlimited-OCR-2 | the published `.safetensors`, as they are; cut to 8 bits while loading |
 
 The command that cuts a file, with llama.cpp's tool and the importance matrix that Unsloth publishes for the model:
 

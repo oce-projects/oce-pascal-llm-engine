@@ -3,7 +3,7 @@
 <!-- written by tools/all_results.py from docs/data/*.json: change those, not this page -->
 
 Every model, every version, every test, side by side: 11 setups on this project's engines and 1 on the original project's, 32 runs of the
-speed test, 31 optimizations with their numbers. **In writing Python, 10 setups gained between 1.2 and 4.2 times over llama.cpp.**
+speed test, 35 optimizations with their numbers. **In writing Python, 10 setups gained between 1.2 and 4.2 times over llama.cpp.**
 
 Contents: [at a glance](#at-a-glance) · [gains, test by test](#gains-test-by-test) · [writing](#writing) · [reading](#reading) · [real work](#real-work) ·
 [one, two, three cards](#one-two-and-three-cards) · [drafts](#drafts) · [long conversations](#long-conversations) · [version by version](#version-by-version) ·
@@ -382,6 +382,8 @@ What each release brought, and the number that shows it.
 | **0.4.0** | 23 Dec | Qwen3-Next-80B-A3B, a million positions | Python 45.8 → 149.3 tok/s; 977,004 tokens held |
 | **0.5.0** | 23 Dec | one card; two new engines: GPT-OSS and dense models; three cards; draft models; Ornith, Groot, Coder-Next | GPT-OSS 120B 53.0 → 98.9 tok/s; Qwen3.8-27B 66.5 on three cards |
 | **0.5.1** | 23 Dec | one page of results, tables that fit the page | no change of speed |
+| **0.5.2** | 30 Dec | the models that read documents, measured and listed ([OCR](OCR.md)) | no change of speed |
+| **0.6.0** | 30 Dec | a new engine that reads pages, `engine-ocr`: Unlimited-OCR-2 on one card ([OCR](OCR.md)) | 0.93 s a page in detailed mode, 0.44 in base mode, 144 pages together; 102 with the official code |
 
 Qwen4, from llama.cpp to 0.2.0:
 
@@ -491,16 +493,20 @@ Each number is for **the part named**, not for the whole engine.
 | Optimization | Version | Measured on | Before → after | Times |
 |---|---|---|---:|---:|
 | New attention kernel, a window of 4 | oss 0.2.0 | one layer, 50,000 tokens to look at | 6,395 → 949 us | **6.74** |
+| Attention of Unlimited-OCR-2, and the choice of its blocks | ocr 0.1.0 | a step of 144 pages, against PyTorch | 59.0 → 13.2 ms | **4.48** |
 | Attention over the whole context as a matrix product | q4e 0.3.0 | Qwen3.6 reading 129,667 tokens | 306 → 1,045 tok/s | **3.42** |
 | Experts of 3 and 4 bits read in whole numbers | q4e 0.4.0 | Qwen3-Next reading 19,619 tokens | 480 → 1,571 tok/s | **3.27** |
 | New attention kernel, a window of 1 | oss 0.2.0 | one layer, 10,534 tokens to look at | 391 → 131.0 us | **2.98** |
+| Kernels of their own for the experts of Unlimited-OCR-2 | ocr 0.1.0 | a step of 144 pages, against PyTorch | 62.0 → 24.8 ms | **2.50** |
 | Prompts read in 8-bit whole numbers | q4e 0.1.3 | 22,549 tokens | 1,149 → 2,489 tok/s | **2.17** |
 | The two together: writing deep in a text | oss 0.2.0 | GPT-OSS 20B after 52,000 tokens | 31.3 → 61.8 tok/s | **1.97** |
 | Prompts read in 16-bit whole numbers | q4e 0.1.5 | 22,549 tokens | 1,149 → 1,870 tok/s | **1.63** |
 | The same behind the server: 24 real requests of an agent | oss 0.2.0 | GPT-OSS 20B, prompts of 15,801 to 44,908 tokens | 392 → 253 s | **1.55** |
+| The experts of Unlimited-OCR-2 with 8-bit weights | ocr 0.2.0 | a step of 144 pages | 24.8 → 16.3 ms | **1.53** |
 | Sums exchanged in 16 bits while reading | oss 0.1.1 | GPT-OSS 120B, 4,163 tokens, 3 cards | 900 → 1,365 tok/s | **1.52** |
 | Reading in two halves, new product and attention | dense 0.2.0 | Qwen3.8-27B, 10,534 tokens, 2 cards | 439 → 640 tok/s | **1.46** |
 | Shorter expert products in reading | oss 0.2.0 | GPT-OSS 20B, 52,000 tokens, gate and up | 13.41 → 10.06 s | **1.33** |
+| The eyes of Unlimited-OCR-2 with 8-bit weights | ocr 0.2.0 | a whole view, both encoders | 175.7 → 133.6 ms | **1.32** |
 | A third card | dense 0.2.0 | Qwen3.8-27B, mean of six texts, no drafts | 19.8 → 25.8 tok/s | **1.30** |
 
 Reading in 8 and in 16 bits went through the 270 questions: [quality](#quality).
