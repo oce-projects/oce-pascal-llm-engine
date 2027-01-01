@@ -344,11 +344,11 @@
    "cards": 1,
    "engine": "engine-small",
    "state": "works; perplexity as llama.cpp, [small jobs](SMALL_MODELS.md) checked, the 270 questions not run",
-   "divided": "Nothing to divide. Alone, the gain comes from the draft layer in the file; with several chats, from reading the weights once for all of them: six chats write 249 tokens/s together, 173 with llama.cpp ([small models](SMALL_MODELS.md)).",
+   "divided": "Nothing to divide. Alone, the gain comes from the draft layer in the file; with several chats, from reading the weights once for all of them: six chats write 250 tokens/s together, 173 with llama.cpp ([small models](SMALL_MODELS.md)).",
    "short": "FrogNano 4B|1 card, 8 bits",
    "positions": "131,072",
    "run_before": "frognano4-llama",
-   "run_after": "frognano4-small-0.3.0",
+   "run_after": "frognano4-small-0.6.0",
    "before": {
     "python": 49.4,
     "javascript": 49.1,
@@ -360,14 +360,14 @@
     "read_90k": 403.4
    },
    "after": {
-    "python": 139.2,
-    "javascript": 159.3,
-    "italian": 83.6,
-    "thinking": 142.8,
-    "edit": 212.2,
-    "read_12k": 1610.5,
-    "read_40k": 975.0,
-    "read_90k": 590.8
+    "python": 137.0,
+    "javascript": 160.3,
+    "italian": 83.2,
+    "thinking": 136.0,
+    "edit": 215.3,
+    "read_12k": 1724.8,
+    "read_40k": 1059.4,
+    "read_90k": 646.9
    }
   },
   {
@@ -382,7 +382,7 @@
    "short": "Qwen3.5 4B|1 card, 8 bits",
    "positions": "131,072",
    "run_before": "qwen35_4-llama",
-   "run_after": "qwen35_4-small-0.3.0",
+   "run_after": "qwen35_4-small-0.6.0",
    "before": {
     "python": 49.6,
     "javascript": 49.2,
@@ -394,14 +394,14 @@
     "read_90k": 402.9
    },
    "after": {
-    "python": 136.1,
-    "javascript": 154.2,
-    "italian": 83.3,
-    "thinking": 135.2,
-    "edit": 191.5,
-    "read_12k": 1621.6,
-    "read_40k": 976.8,
-    "read_90k": 591.2
+    "python": 141.4,
+    "javascript": 165.2,
+    "italian": 84.6,
+    "thinking": 108.9,
+    "edit": 220.0,
+    "read_12k": 1718.9,
+    "read_40k": 1058.5,
+    "read_90k": 648.4
    }
   },
   {
@@ -416,7 +416,7 @@
    "short": "Qwen3.5 2B|1 card, 8 bits",
    "positions": "131,072",
    "run_before": "qwen35_2-llama",
-   "run_after": "qwen35_2-small-0.3.0",
+   "run_after": "qwen35_2-small-0.6.0",
    "before": {
     "python": 98.3,
     "javascript": 95.2,
@@ -428,14 +428,14 @@
     "read_90k": 1049.8
    },
    "after": {
-    "python": 254.3,
-    "javascript": 297.4,
-    "italian": 159.3,
-    "thinking": 258.9,
-    "edit": 420.0,
-    "read_12k": 3873.4,
-    "read_40k": 2411.3,
-    "read_90k": 1485.7
+    "python": 244.9,
+    "javascript": 316.3,
+    "italian": 161.6,
+    "thinking": 242.8,
+    "edit": 424.3,
+    "read_12k": 4119.5,
+    "read_40k": 2647.7,
+    "read_90k": 1652.3
    }
   },
   {
@@ -482,7 +482,7 @@
    "short": "MiniCPM5 15B|1 card, 4 bits",
    "positions": "131,072",
    "run_before": "minicpm5_q4-llama",
-   "run_after": "minicpm5_q4-small-0.4.0",
+   "run_after": "minicpm5_q4-small-0.6.0",
    "before": {
     "python": 72.3,
     "javascript": 72.3,
@@ -493,14 +493,14 @@
     "read_40k": 347.6
    },
    "after": {
-    "python": 102.9,
-    "javascript": 108.6,
-    "italian": 100.6,
-    "thinking": 100.7,
-    "edit": 160.8,
-    "read_12k": 1710.4,
-    "read_40k": 812.1,
-    "read_90k": 421.6
+    "python": 102.3,
+    "javascript": 110.2,
+    "italian": 101.4,
+    "thinking": 105.7,
+    "edit": 215.8,
+    "read_12k": 1566.8,
+    "read_40k": 699.1,
+    "read_90k": 352.2
    }
   },
   {

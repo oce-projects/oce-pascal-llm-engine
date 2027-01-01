@@ -22,12 +22,15 @@ constexpr int RIN = CH + DV + 2 * NVH;                                          
 constexpr int HPG = QH / KVG, VD = 256, ROT = 64, DQ = QH * VD;                                      // attention: 4 heads a group, 256 numbers each
 constexpr int RATT = 2 * DQ + 2 * KVG * VD;                                                         // rows: a head's 256 of q and 256 of its gate, k, v
 constexpr int PG = 2048;                                                                            // positions a page of keys
-constexpr size_t PAGE = (size_t) PG * KVG * 2 * VD;                                                 // numbers a page, a layer
+// a page of keys and values (sm_att.cuh): where a group's key scales, values and their scales begin; 530 bytes a key instead of the 1,024 of 16-bit floats
+constexpr size_t OKS = (size_t) PG * VD, OV = OKS + (size_t) PG * (VD / 16), OVS = OV + (size_t) PG * VD, GBY = OVS + (size_t) PG * 2;
+constexpr size_t PAGE = KVG * GBY / 2;                                                              // a page of a layer, in numbers of 16 bits
+__host__ __device__ constexpr int gate_row(int h) { return h * 2 * VD + VD; }                         // a head's gates in a row of the joined matrix
 constexpr int RW = 12, SS = NVH * HS * HS, LS = SS + RW * CH;                                        // floats a recurrent layer keeps for a chat: the state, the last 12 inputs
 constexpr int RH = 16;                                                                              // positions whose last states a chat keeps, for the draft layer
 constexpr float KSC = 0.0625f, SSC = 0.08838834764831845f;                                          // 1 / sqrt(256), 1 / sqrt(128)
 }  // namespace sm
-#include "sm_kern.cuh"
+#include "sm_att.cuh"
 
 namespace sm {
 static_assert(HPG == 4, "small: four heads a group");
@@ -118,17 +121,14 @@ __global__ void __launch_bounds__(128) k_gdn_out(const Gdn G, const float* __res
     a = v * rsqrtf(block_sum(v * v, red, 4) / HS + EPS) * G.nrm[i] * silu(p[(size_t) blockIdx.y * RIN + CH + c]);
 }
 
-// ------------------------------------------------------------------ attention. Where a page has number d of key k (w 0) or of its value (w 1), group g: tiles of
-// 32 keys, pieces of 8 numbers
-__host__ __device__ __forceinline__ size_t at_kv(int g, int w, int k, int d) {
-    return ((size_t) (g * 2 + w) * PG + (k >> 5) * 32) * VD + (d >> 3) * 256 + (k & 31) * 8 + (d & 7);
-}
-// after the joined product p [T][RATT]: queries and keys to unit mean square times their norm's weights, their first 64 numbers turned to the position; keys and values
-// kept as f16. Grid (QH + 2 KVG, T): a row of 256. kv: p has keys and values only ([T][2 KVG 256], the draft layer's reading)
+// ------------------------------------------------------------------ attention
+// after the joined product p [T][RATT]: queries and keys to unit mean square times their norm's weights, their first 64 numbers turned to the position (time, row and
+// column take turns, as in Qwen's interleaved M-RoPE); all to whole numbers: the queries q [T][QH][256] with a scale every 32 (times 1 / sqrt(256)), keys and values in
+// their page. Grid (QH + 2 KVG, T): a row of 256. kv: p has keys and values only ([T][2 KVG 256], the draft layer's reading)
 __global__ void __launch_bounds__(VD) k_gq_in(const float* __restrict__ p, const Tok* __restrict__ tk, const float* __restrict__ qn, const float* __restrict__ kn, const float2* __restrict__ cs,
-                                              bool kv, float* __restrict__ q, __half* __restrict__ pool) {
+                                              bool kv, int8_t* __restrict__ q, float* __restrict__ qd, __half* __restrict__ pool) {
     __shared__ float v[VD], red[8];
-    const int r = blockIdx.x + (kv ? QH : 0), t = blockIdx.y, i = threadIdx.x, g = r - QH;
+    const int r = blockIdx.x + (kv ? QH : 0), t = blockIdx.y, i = threadIdx.x, lane = i & 31, g = r - QH;
     const Tok T = tk[t];
     float x = p[(size_t) t * (kv ? 2 * KVG * VD : RATT) + (r < QH ? r * 2 * VD : (kv ? 0 : 2 * DQ) + g * VD) + i];
     if (r < QH + KVG) {
@@ -136,90 +136,105 @@ __global__ void __launch_bounds__(VD) k_gq_in(const float* __restrict__ p, const
         v[i] = x;
         __syncthreads();
         if (i < ROT) {
-            const int j = i & (ROT / 2 - 1);
-            const float2 c = cs[(size_t) T.pos * (ROT / 2) + j];
+            const int j = i & (ROT / 2 - 1), w = j % 3;
+            const float2 c = cs[(size_t) (w == 1 ? T.rh : w == 2 ? T.rw : T.rt) * (ROT / 2) + j];   // 11, 11 and 10 of the 32
             x = i < ROT / 2 ? fmaf(v[j], c.x, -v[j + ROT / 2] * c.y) : fmaf(v[j], c.y, v[j + ROT / 2] * c.x);
         }
     }
-    if (r < QH) q[((size_t) t * QH + r) * VD + i] = x;
-    else pool[(size_t) T.page * PAGE + at_kv(g % KVG, g / KVG, T.pos & (PG - 1), i)] = __float2half(x);
+    float m = most(fabsf(x));
+    if (r < QH) {
+        const float sc = scale8(m);
+        q[((size_t) t * QH + r) * VD + i] = (int8_t) (sc > 0.f ? max(-127, min(127, __float2int_rn(x / sc))) : 0);
+        if (lane == 0) qd[((size_t) t * QH + r) * (VD / 32) + (i >> 5)] = __uint_as_float((__float_as_uint(sc * KSC) + 2u) & ~3u);
+        return;
+    }
+    int8_t* P = (int8_t*) (pool + (size_t) T.page * PAGE) + (size_t) (g % KVG) * GBY;
+    const int key = T.pos & (PG - 1);
+    __half h;
+    if (g < KVG) {
+        const float sc = half8(m, h);
+        P[(size_t) (key >> 5) * 32 * VD + (i >> 4) * 512 + (key & 31) * 16 + (i & 15)] = (int8_t) (sc > 0.f ? max(-127, min(127, __float2int_rn(x / sc))) : 0);
+        if (lane == 0) ((__half*) (P + OKS))[key * (VD / 32) + (i >> 5)] = h;
+        return;
+    }
+    if (lane == 0) red[i >> 5] = m;
+    __syncthreads();
+#pragma unroll
+    for (int j = 0; j < 8; ++j) m = fmaxf(m, red[j]);
+    const float sc = half8(m, h);
+    P[OV + ((size_t) (key >> 5) * VD + i) * 32 + (key & 31)] = (int8_t) (sc > 0.f ? max(-127, min(127, __float2int_rn(x / sc))) : 0);
+    if (i == 0) ((__half*) (P + OVS))[key] = h;
 }
-// writing: 256 keys for the 4 heads of a group: their weights e^(score - the best here), the values' sum by these weights a [job][head][256], the weights' sum su and
-// the best score mx [job][head]. A lane has a key whole. Grid (KVG, jobs)
-__global__ void __launch_bounds__(256) k_gq_att(const AJob* __restrict__ J, const float* __restrict__ q, const __half* __restrict__ pool, float* __restrict__ a, float* __restrict__ su, float* __restrict__ mx) {
-    __shared__ float4 Q[HPG][VD / 4], E[AKEYS];
-    __shared__ float red[HPG][8];
+// writing: 256 keys for the 4 heads of a group: the values' sum by the weights e^(score - the best here) a [job][head][256], the weights' sum su and the best score mx
+// [job][head]. Scores: a thread has a key whole. Weights: whole numbers up to 127 a tile of 32 keys, the scale of the key's value in them; what they round to is what
+// is added up in su. Sums: a thread has a number of all the values. Grid (KVG, jobs)
+__global__ void __launch_bounds__(256) k_gq_att(const AJob* __restrict__ J, const int8_t* __restrict__ q, const float* __restrict__ qd, const __half* __restrict__ pool, float* __restrict__ a,
+                                                float* __restrict__ su, float* __restrict__ mx) {
+    __shared__ uint4 Q[HPG][VD / 16], E[HPG][AKEYS / 16];
+    __shared__ float Qd[HPG][VD / 32], Ed[HPG][8], red[HPG][8], rez[HPG][8];
     const int g = blockIdx.x, jb = blockIdx.y, tid = threadIdx.x, lane = tid & 31, wp = tid >> 5;
     const AJob j = J[jb];
-    const __half* P = pool + (size_t) j.page * PAGE;
-    Q[tid >> 6][tid & 63] = __ldg((const float4*) (q + ((size_t) j.t * QH + g * HPG) * VD) + tid);
+    const int8_t* P = (const int8_t*) (pool + (size_t) j.page * PAGE) + (size_t) g * GBY;
+    const size_t h0 = (size_t) j.t * QH + g * HPG;
+    if (tid < HPG * VD / 16) Q[tid / (VD / 16)][tid % (VD / 16)] = __ldg((const uint4*) (q + h0 * VD) + tid);
+    if (tid < HPG * VD / 32) Qd[tid / (VD / 32)][tid % (VD / 32)] = __ldg(qd + h0 * (VD / 32) + tid);
     const bool in = tid < j.n;
-    const uint4* kp = (const uint4*) (P + at_kv(g, 0, j.k0 + wp * 32, 0)) + lane;
-    float s[HPG] = {0.f, 0.f, 0.f, 0.f};
+    const int key = j.k0 + tid;
+    const uint4* kp = (const uint4*) (P + (size_t) ((j.k0 >> 5) + wp) * 32 * VD) + lane;
+    float kd[8], s[HPG] = {0.f, 0.f, 0.f, 0.f};
+    h8(__ldg((const uint4*) (P + OKS) + key), kd);
+    const float sv = in ? h16((const uint16_t*) (P + OVS) + key) : 0.f, vm = most(sv), part = vm > 0.f ? sv / vm : 0.f;
     uint4 w = __ldg(kp), w2 = __ldg(kp + 32);
     __syncthreads();
 #pragma unroll 1
-    for (int c = 0; c < VD / 8; c += 2) {
-        float f[8], e[8];
-        h8(w, f), h8(w2, e);
-        if (c + 2 < VD / 8) w = __ldg(kp + (c + 2) * 32), w2 = __ldg(kp + (c + 3) * 32);
+    for (int b = 0; b < VD / 32; ++b) {
+        const uint4 x = w, y = w2;
+        if (b + 1 < VD / 32) w = __ldg(kp + (2 * b + 2) * 32), w2 = __ldg(kp + (2 * b + 3) * 32);
 #pragma unroll
-        for (int i = 0; i < HPG; ++i) {
-            const float4 x = Q[i][2 * c], y = Q[i][2 * c + 1], z = Q[i][2 * c + 2], u = Q[i][2 * c + 3];
-            s[i] = fmaf(x.w, f[3], fmaf(x.z, f[2], fmaf(x.y, f[1], fmaf(x.x, f[0], s[i]))));
-            s[i] = fmaf(y.w, f[7], fmaf(y.z, f[6], fmaf(y.y, f[5], fmaf(y.x, f[4], s[i]))));
-            s[i] = fmaf(z.w, e[3], fmaf(z.z, e[2], fmaf(z.y, e[1], fmaf(z.x, e[0], s[i]))));
-            s[i] = fmaf(u.w, e[7], fmaf(u.z, e[6], fmaf(u.y, e[5], fmaf(u.x, e[4], s[i]))));
-        }
+        for (int i = 0; i < HPG; ++i) s[i] = fmaf((__int_as_float(dot16(y, Q[i][2 * b + 1], dot16(x, Q[i][2 * b], ZERO8))) - 12582912.f) * Qd[i][b], kd[b], s[i]);
     }
-    float m[HPG];
+    float t[HPG];
 #pragma unroll
     for (int i = 0; i < HPG; ++i) {
-        s[i] = in ? s[i] * KSC : -INFINITY, m[i] = s[i];
-#pragma unroll
-        for (int o = 16; o; o >>= 1) m[i] = fmaxf(m[i], __shfl_xor_sync(0xffffffffu, m[i], o));
-        if (lane == 0) red[i][wp] = m[i];
+        s[i] = in ? s[i] : -1e30f, t[i] = most(s[i]);
+        if (lane == 0) red[i][wp] = t[i];
     }
     __syncthreads();
 #pragma unroll
     for (int i = 0; i < HPG; ++i) {
+        float m = -1e30f;
 #pragma unroll
-        for (int o = 0; o < 8; ++o) m[i] = fmaxf(m[i], red[i][o]);
-        s[i] = in ? expf(s[i] - m[i]) : 0.f;
-    }
-    E[tid] = make_float4(s[0], s[1], s[2], s[3]);
-#pragma unroll
-    for (int i = 0; i < HPG; ++i) {
-        const float z = block_sum(s[i], red[i], 8);
-        if (tid == i) su[((size_t) jb * QH) + g * HPG + i] = z, mx[((size_t) jb * QH) + g * HPG + i] = m[i];
+        for (int o = 0; o < 8; ++o) m = fmaxf(m, red[i][o]);
+        const float c = expf(t[i] - m), e = in ? expf(s[i] - t[i]) : 0.f;
+        const int v = __float2int_rn(e * part * 127.f);
+        ((uint8_t*) E[i])[tid] = (uint8_t) v;
+        const float z = wsum(part > 0.f ? v / (127.f * part) : e) * c;
+        if (lane == 0) Ed[i][wp] = c * vm * (1.f / 127.f), rez[i][wp] = z;
+        if (tid == i) mx[(size_t) jb * QH + g * HPG + i] = m;
     }
     __syncthreads();
-    const uint4* vp = (const uint4*) (P + at_kv(g, 1, j.k0, 0)) + lane;
+    if (tid < HPG) {
+        float z = 0.f;
+#pragma unroll
+        for (int o = 0; o < 8; ++o) z += rez[tid][o];
+        su[(size_t) jb * QH + g * HPG + tid] = z;
+    }
+    const uint4* vp = (const uint4*) (P + OV + ((size_t) (j.k0 >> 5) * VD + tid) * 32);
     const int tiles = (j.n + 31) >> 5;
+    float o[HPG] = {0.f, 0.f, 0.f, 0.f};
 #pragma unroll 1
-    for (int pc = wp; pc < VD / 8; pc += 8) {   // a piece of 8 numbers for the 4 heads; a lane a key of each tile
-        float v[32];
+    for (int t0 = 0; t0 < tiles; t0 += 4) {
+        uint4 b[4][2];
 #pragma unroll
-        for (int i = 0; i < 32; ++i) v[i] = 0.f;
-#pragma unroll 1
-        for (int t0 = 0; t0 < tiles; t0 += 4) {
-            uint4 b[4];
+        for (int k = 0; k < 4; ++k) b[k][0] = __ldg(vp + (size_t) (t0 + k) * VD * 2), b[k][1] = __ldg(vp + (size_t) (t0 + k) * VD * 2 + 1);
 #pragma unroll
-            for (int t = 0; t < 4; ++t) b[t] = __ldg(vp + pc * 32 + (size_t) (t0 + t) * 4 * VD);
+        for (int k = 0; k < 4; ++k)
 #pragma unroll
-            for (int t = 0; t < 4; ++t) {
-                float f[8];
-                h8(b[t], f);
-                const float4 e = E[(t0 + t) * 32 + lane];
-#pragma unroll
-                for (int i = 0; i < HPG; ++i)
-#pragma unroll
-                    for (int d = 0; d < 8; ++d) v[i * 8 + d] = fmaf((&e.x)[i], f[d], v[i * 8 + d]);
-            }
-        }
-        ocr::Butterfly<32, 16>::run(v, lane);
-        a[((size_t) jb * QH + g * HPG + (lane >> 3)) * VD + pc * 8 + (lane & 7)] = v[0];
+            for (int i = 0; i < HPG; ++i)
+                o[i] = fmaf(__int_as_float(dot16(b[k][1], E[i][2 * (t0 + k) + 1], dot16(b[k][0], E[i][2 * (t0 + k)], ZERO8))) - 12582912.f, Ed[i][t0 + k], o[i]);
     }
+#pragma unroll
+    for (int i = 0; i < HPG; ++i) a[((size_t) jb * QH + g * HPG + i) * VD + tid] = o[i];
 }
 // the jobs of a token put together, times the sigmoid of the head's gates: o [w][QH][256]. rg [w]: its jobs (first, past the last); row [w] its row of p (null: w). Grid (QH, tokens)
 __global__ void __launch_bounds__(VD) k_gq_out(const int2* __restrict__ rg, const int* __restrict__ row, const float* __restrict__ a, const float* __restrict__ su, const float* __restrict__ mx,
@@ -233,29 +248,6 @@ __global__ void __launch_bounds__(VD) k_gq_out(const int2* __restrict__ rg, cons
         v = fmaf(__ldg(a + ((size_t) j * QH + h) * VD + i), f, v), s = fmaf(__ldg(su + (size_t) j * QH + h), f, s);
     }
     o[((size_t) w * QH + h) * VD + i] = v / s * sigm(p[(size_t) (row ? row[w] : w) * RATT + h * 2 * VD + VD + i]);
-}
-// ---- reading: n queries at once over the keys piece by piece; the products are cuBLAS's
-// keys and values of a page as floats: [group][key][256]. Grid (keys / 32, 2 KVG), 256 threads
-__global__ void __launch_bounds__(256) k_gq_open(const __half* __restrict__ P, int k0, int nk, float* __restrict__ K, float* __restrict__ V) {
-    const int t = blockIdx.x, g = blockIdx.y >> 1, w = blockIdx.y & 1, lane = threadIdx.x & 31, key = t * 32 + lane;
-    const uint4* u = (const uint4*) (P + at_kv(g, w, k0 + t * 32, 0)) + lane;
-    float* o = (w ? V : K) + ((size_t) g * nk + key) * VD;
-    for (int c = threadIdx.x >> 5; c < VD / 8; c += 8) {
-        float f[8];
-        h8(__ldg(u + c * 32), f);
-        if (key >= nk) continue;
-        ((float4*) (o + c * 8))[0] = make_float4(f[0], f[1], f[2], f[3]), ((float4*) (o + c * 8))[1] = make_float4(f[4], f[5], f[6], f[7]);
-    }
-}
-// q [n][QH][256] -> [QH][n][256]. Grid (QH, n)
-__global__ void __launch_bounds__(VD) k_gq_turn(const float* __restrict__ q, int n, float* __restrict__ o) {
-    o[((size_t) blockIdx.x * n + blockIdx.y) * VD + threadIdx.x] = q[((size_t) blockIdx.y * QH + blockIdx.x) * VD + threadIdx.x];
-}
-// -> o [n][QH][256], divided and times the gate. Grid (QH, n)
-__global__ void __launch_bounds__(VD) k_gq_done(const float* __restrict__ A, const float* __restrict__ SU, int n, const float* __restrict__ p, float* __restrict__ o) {
-    const int h = blockIdx.x, t = blockIdx.y, i = threadIdx.x;
-    const size_t r = (size_t) h * n + t;
-    o[((size_t) t * QH + h) * VD + i] = A[r * VD + i] / SU[r] * sigm(p[(size_t) t * RATT + h * 2 * VD + VD + i]);
 }
 
 // ------------------------------------------------------------------ the draft layer. A pair: a token's embedding e [T][N] and the last state of the token before it, at

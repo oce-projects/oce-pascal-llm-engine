@@ -16,7 +16,7 @@ constexpr int JT = N % 768 == 0 ? 768 : N % 1024 == 0 ? 1024 : 640, JP = N / JT;
 constexpr float EPS = 1e-6f;
 static_assert(JT * JP == N && N % 128 == 0, "small: shape");
 
-struct Tok { int chat, pos, j, page; };   // a token of the step: its chat's place, its position, its number in its segment, the page of its key
+struct Tok { int chat, pos, j, page, rt, rh, rw; };   // a token of the step: its chat's place, its position, its number in its segment, the page of its key; where it turns to: time, row, column (a picture's token; the three are one for a word)
 struct Seg { int chat, t0, n, pos; };     // tokens t0 .. t0 + n - 1 of the step are one chat's, from position pos
 // the sum over a block's W warps, the same on all threads. The first barrier: some warps may still be reading the sum before from red
 __device__ __forceinline__ float block_sum(float v, float* red, int W) { __syncthreads(); return dn::block_sum(v, red, W); }
@@ -30,6 +30,7 @@ __device__ __forceinline__ void sum4(float* r, int lane, bool all) {
 #pragma unroll
     for (int c = 0; c < 4; ++c) r[c] = __shfl_sync(0xffffffffu, v, c * 8);
 }
+__device__ __forceinline__ float scale8(float m) { return __uint_as_float((__float_as_uint(m * (1.f / 127.f)) + 2u) & ~3u); }   // 22 bits: times 1.5 x 2^23 it stays exact
 struct AJob { int t, page, k0, n; };   // writing, attention: the token that asks; the page and its first key here (a multiple of 256); the keys it sees of these
 
 // ------------------------------------------------------------------ a Q8_0 matrix by T = 1 .. 8 vectors: pas::k_prod where the block's rows, vector and place

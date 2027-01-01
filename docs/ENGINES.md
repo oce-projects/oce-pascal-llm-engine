@@ -24,7 +24,7 @@ flowchart TD
 | `engine-q4e` | 0.5.0 | Qwen4-35B-A3B, Qwen3.6-35B-A3B, Qwen3-Next-80B and models of the same shapes | 1 or 2 | the draft layer in the file, copies |
 | `engine-oss` | 0.2.0 | GPT-OSS 20B and 120B | 1 to 3 | a DFlash model, copies |
 | `engine-dense` | 0.4.0 | Qwen3.8-27B; Qwen3.5-2B and 4B, FrogNano-4B, one conversation at a time | 1 to 3 | the draft layer in the file, copies |
-| `engine-small` | 0.5.0 | FrogNano-4B, Qwen3.5-2B and 4B, Ling-3.0-tiny, MiniCPM5-15B-A2.5B, Dory 2.0-4B, **up to 8 conversations together** | 1 | the draft layer in the file, copies |
+| `engine-small` | 0.6.0 | FrogNano-4B, Qwen3.5-2B and 4B (with pictures), Ling-3.0-tiny, MiniCPM5-15B-A2.5B, Dory 2.0-4B, **up to 8 conversations together** | 1 | the draft layer in the file, copies |
 | `engine-ocr` | 0.2.0 | Unlimited-OCR-2 | 1 | none: many pages advance together |
 
 `engine-common` holds the kernels that `engine-oss` and `engine-dense` share: attention, products, exchange, DFlash. It is not a program.

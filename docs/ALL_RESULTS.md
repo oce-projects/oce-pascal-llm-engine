@@ -2,7 +2,7 @@
 
 <!-- written by tools/all_results.py from docs/data/*.json: change those, not this page -->
 
-Every model, every version, every test, side by side: 17 setups on this project's engines and 1 on the original project's, 44 runs of the
+Every model, every version, every test, side by side: 17 setups on this project's engines and 1 on the original project's, 48 runs of the
 speed test, 44 optimizations with their numbers. **In writing Python, 16 setups gained between 1.2 and 4.2 times over llama.cpp.**
 
 Contents: [at a glance](#at-a-glance) · [gains, test by test](#gains-test-by-test) · [writing](#writing) · [reading](#reading) · [real work](#real-work) ·
@@ -25,7 +25,7 @@ Writing a Python module, fastest first:
 
 | Model | Cards | llama.cpp | This project | Times |
 |---|---:|---:|---:|---:|
-| Qwen3.5-2B, one card | 1 | 98.3 | **254.3** | 2.6 |
+| Qwen3.5-2B, one card | 1 | 98.3 | **244.9** | 2.5 |
 | Qwen3.6-35B-A3B | 2 | 55.0 | **225.4** | 4.1 |
 | Groot-19B-A3B | 2 | 56.6 | **196.4** | 3.5 |
 | Ornith 1.5 35B | 2 | 53.6 | **195.2** | 3.6 |
@@ -34,9 +34,9 @@ Writing a Python module, fastest first:
 | Qwen3-Next-80B-A3B | 2 | 45.8 | **149.3** | 3.3 |
 | Qwen3.6-35B-A3B, one card | 1 | 57.6 | **147.7** | 2.6 |
 | Qwen3-Coder-Next | 2 | 43.8 | **143.6** | 3.3 |
-| FrogNano-4B, one card | 1 | 49.4 | **139.2** | 2.8 |
-| Qwen3.5-4B, one card | 1 | 49.6 | **136.1** | 2.7 |
-| MiniCPM5-15B-A2.5B, 4 bits, one card | 1 | 72.3 | **102.9** | 1.4 |
+| Qwen3.5-4B, one card | 1 | 49.6 | **141.4** | 2.9 |
+| FrogNano-4B, one card | 1 | 49.4 | **137.0** | 2.8 |
+| MiniCPM5-15B-A2.5B, 4 bits, one card | 1 | 72.3 | **102.3** | 1.4 |
 | GPT-OSS 120B | 3 | 53.0 | **98.9** | 1.9 |
 | GPT-OSS 20B, one card | 1 | 75.4 | **88.0** | 1.2 |
 | Mistral 5 Nano 95B-A7B | 2 | 33.7 | **76.3** | 2.3 |
@@ -57,8 +57,8 @@ What each one ran on. *Positions*: the longest conversation it had room for. *Va
 | Qwen3-Next-80B-A3B | `engine-q4e` | 65,536 | 12 of 12 |
 | Qwen3.6-35B-A3B, one card | `engine-q4e` | 131,072 | 12 of 12 |
 | Qwen3-Coder-Next | `engine-q4e` | 65,536 | 12 of 12 |
+| Qwen3.5-4B, one card | `engine-small` | 131,072 | 11 of 12 |
 | FrogNano-4B, one card | `engine-small` | 131,072 | 12 of 12 |
-| Qwen3.5-4B, one card | `engine-small` | 131,072 | 12 of 12 |
 | MiniCPM5-15B-A2.5B, 4 bits, one card | `engine-small` | 131,072 | 12 of 12 |
 | GPT-OSS 120B | `engine-oss` | 131,072 | 12 of 12 |
 | GPT-OSS 20B, one card | `engine-oss` | 131,072 | 8 of 12 |
@@ -88,15 +88,15 @@ Writing, times as fast:
 | Groot-19B-A3B | 3.47 | 3.93 | 3.38 | 2.63 | 5.15 |
 | Qwen3-Coder-Next | 3.28 | 3.05 | 2.52 | 2.91 | 4.09 |
 | Qwen3-Next-80B-A3B | 3.26 | 3.69 | 2.63 | 3.16 | 4.07 |
-| FrogNano-4B, one card | 2.82 | 3.24 | 1.69 | 2.90 | 4.35 |
-| Qwen3.5-4B, one card | 2.74 | 3.13 | 1.70 | 2.74 | 3.98 |
-| Qwen3.5-2B, one card | 2.59 | 3.12 | 1.71 | 2.65 | 4.42 |
+| Qwen3.5-4B, one card | 2.85 | 3.36 | 1.72 | 2.21 | 4.57 |
+| FrogNano-4B, one card | 2.77 | 3.26 | 1.68 | 2.76 | 4.41 |
 | Qwen3.6-35B-A3B, one card | 2.56 | 2.49 | 1.64 | 2.01 | 3.38 |
+| Qwen3.5-2B, one card | 2.49 | 3.32 | 1.73 | 2.48 | 4.46 |
 | Mistral 5 Nano 95B-A7B | 2.26 | 2.30 | 2.30 | 2.31 | 3.30 |
 | GPT-OSS 120B | 1.87 | 2.07 | 1.96 | 1.85 | 2.51 |
 | Dory 2.0-4B, 2 loops, one card | 1.81 | 1.88 | 1.70 | 1.87 | 5.04 |
 | Ling-3.0-tiny, one card | 1.76 | 1.74 | 1.69 | 1.61 | 2.83 |
-| MiniCPM5-15B-A2.5B, 4 bits, one card | 1.42 | 1.50 | 1.39 | 1.40 | 2.32 |
+| MiniCPM5-15B-A2.5B, 4 bits, one card | 1.41 | 1.52 | 1.40 | 1.47 | 3.12 |
 | GPT-OSS 20B, one card | 1.17 | 1.25 | 1.15 | 1.11 | 1.85 |
 
 Reading, times as fast, by the tokens of the prompt:
@@ -109,15 +109,15 @@ Reading, times as fast, by the tokens of the prompt:
 | Groot-19B-A3B | 1.63 | 1.67 | 1.68 |
 | Qwen3-Coder-Next | 1.23 | 1.32 | - |
 | Qwen3-Next-80B-A3B | 1.26 | 1.34 | - |
-| FrogNano-4B, one card | 1.18 | 1.35 | 1.46 |
-| Qwen3.5-4B, one card | 1.19 | 1.36 | 1.47 |
-| Qwen3.5-2B, one card | 1.15 | 1.31 | 1.42 |
+| Qwen3.5-4B, one card | 1.26 | 1.48 | 1.61 |
+| FrogNano-4B, one card | 1.26 | 1.47 | 1.60 |
 | Qwen3.6-35B-A3B, one card | 1.52 | - | - |
+| Qwen3.5-2B, one card | 1.23 | 1.44 | 1.57 |
 | Mistral 5 Nano 95B-A7B | 2.10 | 2.73 | - |
 | GPT-OSS 120B | 1.15 | 1.05 | - |
 | Dory 2.0-4B, 2 loops, one card | 1.24 | 1.19 | 1.16 |
 | Ling-3.0-tiny, one card | 3.20 | 4.72 | - |
-| MiniCPM5-15B-A2.5B, 4 bits, one card | 1.94 | 2.34 | - |
+| MiniCPM5-15B-A2.5B, 4 bits, one card | 1.78 | 2.01 | - |
 | GPT-OSS 20B, one card | 1.54 | - | - |
 
 Qwen4's reading was measured before with a prompt of 104,611 tokens and after with one of 129,705.
@@ -136,7 +136,7 @@ At temperature 0:
 
 | Model | Python | JavaScript | Italian | Edit of a file |
 |---|---:|---:|---:|---:|
-| Qwen3.5-2B, one card | 98.3 → **254.3** | 95.2 → **297.4** | 93.4 → **159.3** | 95.1 → **420.0** |
+| Qwen3.5-2B, one card | 98.3 → **244.9** | 95.2 → **316.3** | 93.4 → **161.6** | 95.1 → **424.3** |
 | Qwen3.6-35B-A3B | 55.0 → **225.4** | 55.0 → **225.1** | 55.1 → **150.5** | 54.2 → **278.0** |
 | Groot-19B-A3B | 56.6 → **196.4** | 57.4 → **225.6** | 56.7 → **191.4** | 56.0 → **288.4** |
 | Ornith 1.5 35B | 53.6 → **195.2** | 55.5 → **204.6** | 56.2 → **140.0** | 53.7 → **270.2** |
@@ -144,9 +144,9 @@ At temperature 0:
 | Qwen3-Next-80B-A3B | 45.8 → **149.3** | 45.9 → **169.3** | 45.9 → **120.6** | 45.2 → **183.8** |
 | Qwen3.6-35B-A3B, one card | 57.6 → **147.7** | 57.3 → **142.8** | 57.1 → **93.8** | 56.2 → **189.8** |
 | Qwen3-Coder-Next | 43.8 → **143.6** | 45.5 → **138.9** | 45.6 → **115.0** | 44.7 → **182.8** |
-| FrogNano-4B, one card | 49.4 → **139.2** | 49.1 → **159.3** | 49.4 → **83.6** | 48.8 → **212.2** |
-| Qwen3.5-4B, one card | 49.6 → **136.1** | 49.2 → **154.2** | 49.1 → **83.3** | 48.1 → **191.5** |
-| MiniCPM5-15B-A2.5B, 4 bits, one card | 72.3 → **102.9** | 72.3 → **108.6** | 72.3 → **100.6** | 69.2 → **160.8** |
+| Qwen3.5-4B, one card | 49.6 → **141.4** | 49.2 → **165.2** | 49.1 → **84.6** | 48.1 → **220.0** |
+| FrogNano-4B, one card | 49.4 → **137.0** | 49.1 → **160.3** | 49.4 → **83.2** | 48.8 → **215.3** |
+| MiniCPM5-15B-A2.5B, 4 bits, one card | 72.3 → **102.3** | 72.3 → **110.2** | 72.3 → **101.4** | 69.2 → **215.8** |
 | GPT-OSS 120B | 53.0 → **98.9** | 50.6 → **104.6** | 50.5 → **99.0** | 50.2 → **125.8** |
 | GPT-OSS 20B, one card | 75.4 → **88.0** | 75.1 → **93.6** | 74.9 → **86.4** | 72.7 → **134.3** |
 | Mistral 5 Nano 95B-A7B | 33.7 → **76.3** | 33.8 → **77.6** | 33.8 → **77.8** | 32.1 → **105.8** |
@@ -158,7 +158,7 @@ At temperature 1:
 
 | Model | Python | JavaScript | Italian | Python, thinking |
 |---|---:|---:|---:|---:|
-| Qwen3.5-2B, one card | 98.0 → **217.4** | 97.3 → **286.4** | 95.3 → **152.5** | 97.8 → **258.9** |
+| Qwen3.5-2B, one card | 98.0 → **226.7** | 97.3 → **321.8** | 95.3 → **156.9** | 97.8 → **242.8** |
 | Qwen3.6-35B-A3B | 56.2 → **204.1** | 56.4 → **212.8** | 56.3 → **141.2** | 55.9 → **178.2** |
 | Groot-19B-A3B | 57.3 → **181.4** | 56.7 → **201.9** | 57.4 → **132.0** | 57.1 → **150.0** |
 | Ornith 1.5 35B | 56.0 → **173.6** | 56.5 → **209.1** | 54.9 → **134.7** | 54.0 → **150.5** |
@@ -166,9 +166,9 @@ At temperature 1:
 | Qwen3-Next-80B-A3B | 45.9 → **131.0** | 46.0 → **155.8** | 45.9 → **112.3** | 45.9 → **145.1** |
 | Qwen3.6-35B-A3B, one card | 57.5 → **140.9** | 57.7 → **144.1** | 57.4 → **87.9** | 57.3 → **115.0** |
 | Qwen3-Coder-Next | 43.4 → **120.0** | 46.0 → **135.4** | 45.5 → **102.7** | 45.5 → **132.2** |
-| FrogNano-4B, one card | 49.2 → **126.7** | 49.5 → **141.1** | 49.5 → **78.0** | 49.3 → **142.8** |
-| Qwen3.5-4B, one card | 49.7 → **125.1** | 49.5 → **153.1** | 49.0 → **79.4** | 49.3 → **135.2** |
-| MiniCPM5-15B-A2.5B, 4 bits, one card | 71.2 → **101.0** | 72.5 → **106.9** | 72.3 → **99.9** | 71.7 → **100.7** |
+| Qwen3.5-4B, one card | 49.7 → **131.4** | 49.5 → **158.2** | 49.0 → **83.3** | 49.3 → **108.9** |
+| FrogNano-4B, one card | 49.2 → **135.3** | 49.5 → **151.6** | 49.5 → **80.7** | 49.3 → **136.0** |
+| MiniCPM5-15B-A2.5B, 4 bits, one card | 71.2 → **101.7** | 72.5 → **114.7** | 72.3 → **100.0** | 71.7 → **105.7** |
 | GPT-OSS 120B | 51.1 → **93.8** | 50.8 → **102.5** | 50.7 → **96.1** | 50.6 → **93.4** |
 | GPT-OSS 20B, one card | 75.3 → **83.1** | 75.0 → **85.0** | 75.0 → **82.8** | 74.2 → **82.3** |
 | Mistral 5 Nano 95B-A7B | 33.7 → **77.6** | 33.7 → **77.3** | 33.6 → **76.3** | 33.6 → **77.6** |
@@ -210,7 +210,7 @@ Tokens per second, llama.cpp → this project, by the tokens of the prompt:
 
 | Model | About 20,000 | About 60,000 | About 130,000 |
 |---|---:|---:|---:|
-| Qwen3.5-2B, one card | 3,362 → **3,873** | 1,838 → **2,411** | 1,050 → **1,486** |
+| Qwen3.5-2B, one card | 3,362 → **4,120** | 1,838 → **2,648** | 1,050 → **1,652** |
 | Qwen3.6-35B-A3B | 1,560 → **2,663** | 995 → **1,732** | 604 → **1,045** |
 | Groot-19B-A3B | 1,690 → **2,755** | 1,058 → **1,768** | 628 → **1,058** |
 | Ornith 1.5 35B | 1,527 → **2,658** | 992 → **1,727** | 603 → **1,044** |
@@ -218,9 +218,9 @@ Tokens per second, llama.cpp → this project, by the tokens of the prompt:
 | Qwen3-Next-80B-A3B | 1,245 → **1,571** | 825 → **1,105** | 511 → - |
 | Qwen3.6-35B-A3B, one card | 881 → **1,343** | - → **862** | - → **525** |
 | Qwen3-Coder-Next | 1,210 → **1,493** | 807 → **1,068** | - |
-| FrogNano-4B, one card | 1,366 → **1,610** | 720 → **975** | 403 → **591** |
-| Qwen3.5-4B, one card | 1,360 → **1,622** | 717 → **977** | 403 → **591** |
-| MiniCPM5-15B-A2.5B, 4 bits, one card | 880 → **1,710** | 348 → **812** | - → **422** |
+| Qwen3.5-4B, one card | 1,360 → **1,719** | 717 → **1,058** | 403 → **648** |
+| FrogNano-4B, one card | 1,366 → **1,725** | 720 → **1,059** | 403 → **647** |
+| MiniCPM5-15B-A2.5B, 4 bits, one card | 880 → **1,567** | 348 → **699** | - → **352** |
 | GPT-OSS 120B | 1,024 → **1,177** | 741 → **777** | - → **485** |
 | GPT-OSS 20B, one card | 925 → **1,429** | - → **788** | - → **434** |
 | Mistral 5 Nano 95B-A7B | 512 → **1,075** | 384 → **1,049** | - → **1,052** |
@@ -232,7 +232,7 @@ Seconds until the first token of the answer. *Next turn*: a conversation goes on
 
 | Model | About 20,000 | About 60,000 | About 130,000 | Next turn |
 |---|---:|---:|---:|---:|
-| Qwen3.5-2B, one card | 4.9 → **4.3** | 32.6 → **24.9** | 124.0 → **87.6** | 1.65 → **1.27** |
+| Qwen3.5-2B, one card | 4.9 → **4.0** | 32.6 → **22.6** | 124.0 → **78.8** | 1.65 → **1.10** |
 | Qwen3.6-35B-A3B | 12.1 → **7.6** | 60.0 → **34.4** | 215.0 → **124.0** | 3.56 → **3.11** |
 | Groot-19B-A3B | 12.0 → **7.4** | 56.3 → **33.7** | 206.5 → **122.6** | 3.31 → **2.98** |
 | Ornith 1.5 35B | 13.3 → **7.7** | 60.1 → **34.5** | 215.0 → **124.2** | 3.50 → **1.52** |
@@ -240,9 +240,9 @@ Seconds until the first token of the answer. *Next turn*: a conversation goes on
 | Qwen3-Next-80B-A3B | 15.8 → **12.5** | 69.3 → **51.8** | 243.4 → - | 4.09 → **2.31** |
 | Qwen3.6-35B-A3B, one card | 23.1 → **15.1** | - → **69.1** | - → **246.8** | 4.36 → **5.96** |
 | Qwen3-Coder-Next | 16.2 → **13.1** | 70.9 → **53.5** | - | 4.19 → **2.45** |
-| FrogNano-4B, one card | 12.1 → **10.3** | 83.2 → **61.5** | 322.6 → **220.3** | 3.85 → **2.91** |
-| Qwen3.5-4B, one card | 12.2 → **10.2** | 83.5 → **61.4** | 323.0 → **220.1** | 3.94 → **2.88** |
-| MiniCPM5-15B-A2.5B, 4 bits, one card | 18.0 → **9.2** | 157.9 → **67.6** | - → **292.2** | 6.98 → **3.15** |
+| Qwen3.5-4B, one card | 12.2 → **9.6** | 83.5 → **56.6** | 323.0 → **200.7** | 3.94 → **2.63** |
+| FrogNano-4B, one card | 12.1 → **9.6** | 83.2 → **56.6** | 322.6 → **201.2** | 3.85 → **2.97** |
+| MiniCPM5-15B-A2.5B, 4 bits, one card | 18.0 → **10.1** | 157.9 → **78.5** | - → **349.8** | 6.98 → **3.73** |
 | GPT-OSS 120B | 16.8 → **14.6** | 72.2 → **68.8** | - → **246.0** | 5.46 → **2.97** |
 | GPT-OSS 20B, one card | 18.6 → **12.0** | - → **67.9** | - → **274.6** | 4.28 → **2.86** |
 | Mistral 5 Nano 95B-A7B | 33.7 → **16.1** | 140.5 → **51.5** | - → **114.9** | - → **4.04** |

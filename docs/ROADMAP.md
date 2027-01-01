@@ -95,7 +95,9 @@ What `engine-ocr` still needs:
 | `engine-small`: MiniCPM5's experts in the file's 5 and 6 bits | they go to 8 bits today: about 0.95 GB more on the card, computed from the sizes | not worked on |
 | `engine-small`: Mellum2.1-12B, LFM2.5-8B, Spark-X2.6-4B, gemma-4-E4B | measured with llama.cpp only ([small models](SMALL_MODELS.md)) | none of them beat the six that run |
 | `engine-small`: Dory 2.0 drafting for itself with one loop | NVIDIA does it; here one loop takes 45% of the time of four, so the gain is small: an estimate, not tried | not worked on |
-| `engine-small`: pictures | the Qwen3.5 models can see, the engine reads text only | not worked on |
+| `engine-small`: pictures | the Qwen3.5 models can see | **done** in 0.8.0 for the 2B and the 4B ([how](SMALL_ENGINE.md#pictures)); the eyes of the 9B are wider |
+| `engine-small`: keys in 8 bits for Ling-3.0-tiny and Dory 2.0 | half the memory for what was read, as the others have | not worked on |
+| `engine-small`: MiniCPM5-15B reads long prompts as fast as with keys in 16 bits | 130,000 tokens at 352 tokens/s, they were 422 in 0.7.0 | not solved |
 | Pictures for Qwen4 | an A4 page stops the other requests for about 6 s while the encoder looks at it | in daily use with Strata's encoder ([OCR](OCR.md#pictures-for-qwen4)); not tried with Qwen3.6 |
 | PCIe x16 | the two main cards sit on x8 here | not tested |
 | Tesla V100 32 GB | about 2.6 times the memory bandwidth of a P40 | idea; needs the cards, and kernels of its own |

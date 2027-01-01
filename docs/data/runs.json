@@ -1925,46 +1925,6 @@
    ]
   },
   {
-   "id": "frognano4-llama",
-   "key": "frognano4",
-   "engine": "llama.cpp",
-   "version": "7a7142b",
-   "cards": 1,
-   "write": {
-    "python": 49.4,
-    "python_t1": 49.2,
-    "javascript": 49.1,
-    "javascript_t1": 49.5,
-    "italian": 49.4,
-    "italian_t1": 49.5,
-    "thinking": 49.3,
-    "edit": 48.8
-   },
-   "read": {
-    "read_12k": {
-     "prompt": 16540,
-     "tok_s": 1366.5,
-     "first_s": 12.1
-    },
-    "read_40k": {
-     "prompt": 59924,
-     "tok_s": 719.8,
-     "first_s": 83.25
-    },
-    "read_90k": {
-     "prompt": 130150,
-     "tok_s": 403.4,
-     "first_s": 322.6
-    }
-   },
-   "turn_first_s": 3.85,
-   "json_valid": [
-    12,
-    12
-   ],
-   "note": "four speech programs asleep on the same card"
-  },
-  {
    "id": "frognano4-small-0.3.0",
    "key": "frognano4",
    "engine": "engine-small",
@@ -1998,46 +1958,6 @@
     }
    },
    "turn_first_s": 2.91,
-   "json_valid": [
-    12,
-    12
-   ],
-   "note": "four speech programs asleep on the same card"
-  },
-  {
-   "id": "qwen35_4-llama",
-   "key": "qwen35_4",
-   "engine": "llama.cpp",
-   "version": "7a7142b",
-   "cards": 1,
-   "write": {
-    "python": 49.6,
-    "python_t1": 49.7,
-    "javascript": 49.2,
-    "javascript_t1": 49.5,
-    "italian": 49.1,
-    "italian_t1": 49.0,
-    "thinking": 49.3,
-    "edit": 48.1
-   },
-   "read": {
-    "read_12k": {
-     "prompt": 16541,
-     "tok_s": 1360.3,
-     "first_s": 12.16
-    },
-    "read_40k": {
-     "prompt": 59924,
-     "tok_s": 717.4,
-     "first_s": 83.53
-    },
-    "read_90k": {
-     "prompt": 130150,
-     "tok_s": 402.9,
-     "first_s": 323.01
-    }
-   },
-   "turn_first_s": 3.94,
    "json_valid": [
     12,
     12
@@ -2085,6 +2005,246 @@
    "note": "four speech programs asleep on the same card"
   },
   {
+   "id": "qwen35_2-small-0.3.0",
+   "key": "qwen35_2",
+   "engine": "engine-small",
+   "version": "0.3.0",
+   "cards": 1,
+   "write": {
+    "python": 254.3,
+    "python_t1": 217.4,
+    "javascript": 297.4,
+    "javascript_t1": 286.4,
+    "italian": 159.3,
+    "italian_t1": 152.5,
+    "thinking": 258.9,
+    "edit": 420.0
+   },
+   "read": {
+    "read_12k": {
+     "prompt": 16540,
+     "tok_s": 3873.4,
+     "first_s": 4.27
+    },
+    "read_40k": {
+     "prompt": 59925,
+     "tok_s": 2411.3,
+     "first_s": 24.85
+    },
+    "read_90k": {
+     "prompt": 130150,
+     "tok_s": 1485.7,
+     "first_s": 87.6
+    }
+   },
+   "turn_first_s": 1.27,
+   "json_valid": [
+    12,
+    12
+   ],
+   "note": "four speech programs asleep on the same card"
+  },
+  {
+   "id": "minicpm5_q4-small-0.4.0",
+   "key": "minicpm5_q4",
+   "engine": "engine-small",
+   "version": "0.4.0",
+   "cards": 1,
+   "write": {
+    "python": 102.9,
+    "python_t1": 101.0,
+    "javascript": 108.6,
+    "javascript_t1": 106.9,
+    "italian": 100.6,
+    "italian_t1": 99.9,
+    "thinking": 100.7,
+    "edit": 160.8
+   },
+   "read": {
+    "read_12k": {
+     "prompt": 15823,
+     "tok_s": 1710.4,
+     "first_s": 9.25
+    },
+    "read_40k": {
+     "prompt": 54892,
+     "tok_s": 812.1,
+     "first_s": 67.59
+    },
+    "read_90k": {
+     "prompt": 123198,
+     "tok_s": 421.6,
+     "first_s": 292.19
+    }
+   },
+   "turn_first_s": 3.15,
+   "json_valid": [
+    12,
+    12
+   ],
+   "note": "four speech programs asleep on the same card"
+  },
+  {
+   "id": "frognano4-llama",
+   "key": "frognano4",
+   "engine": "llama.cpp",
+   "version": "7a7142b",
+   "cards": 1,
+   "write": {
+    "python": 49.4,
+    "python_t1": 49.2,
+    "javascript": 49.1,
+    "javascript_t1": 49.5,
+    "italian": 49.4,
+    "italian_t1": 49.5,
+    "thinking": 49.3,
+    "edit": 48.8
+   },
+   "read": {
+    "read_12k": {
+     "prompt": 16540,
+     "tok_s": 1366.5,
+     "first_s": 12.1
+    },
+    "read_40k": {
+     "prompt": 59924,
+     "tok_s": 719.8,
+     "first_s": 83.25
+    },
+    "read_90k": {
+     "prompt": 130150,
+     "tok_s": 403.4,
+     "first_s": 322.6
+    }
+   },
+   "turn_first_s": 3.85,
+   "json_valid": [
+    12,
+    12
+   ],
+   "note": "four speech programs asleep on the same card"
+  },
+  {
+   "id": "frognano4-small-0.6.0",
+   "key": "frognano4",
+   "engine": "engine-small",
+   "version": "0.6.0",
+   "cards": 1,
+   "write": {
+    "python": 137.0,
+    "python_t1": 135.3,
+    "javascript": 160.3,
+    "javascript_t1": 151.6,
+    "italian": 83.2,
+    "italian_t1": 80.7,
+    "thinking": 136.0,
+    "edit": 215.3
+   },
+   "read": {
+    "read_12k": {
+     "prompt": 16541,
+     "tok_s": 1724.8,
+     "first_s": 9.59
+    },
+    "read_40k": {
+     "prompt": 59924,
+     "tok_s": 1059.4,
+     "first_s": 56.57
+    },
+    "read_90k": {
+     "prompt": 130150,
+     "tok_s": 646.9,
+     "first_s": 201.21
+    }
+   },
+   "turn_first_s": 2.97,
+   "json_valid": [
+    12,
+    12
+   ],
+   "note": "four speech programs asleep on the same card"
+  },
+  {
+   "id": "qwen35_4-llama",
+   "key": "qwen35_4",
+   "engine": "llama.cpp",
+   "version": "7a7142b",
+   "cards": 1,
+   "write": {
+    "python": 49.6,
+    "python_t1": 49.7,
+    "javascript": 49.2,
+    "javascript_t1": 49.5,
+    "italian": 49.1,
+    "italian_t1": 49.0,
+    "thinking": 49.3,
+    "edit": 48.1
+   },
+   "read": {
+    "read_12k": {
+     "prompt": 16541,
+     "tok_s": 1360.3,
+     "first_s": 12.16
+    },
+    "read_40k": {
+     "prompt": 59924,
+     "tok_s": 717.4,
+     "first_s": 83.53
+    },
+    "read_90k": {
+     "prompt": 130150,
+     "tok_s": 402.9,
+     "first_s": 323.01
+    }
+   },
+   "turn_first_s": 3.94,
+   "json_valid": [
+    12,
+    12
+   ],
+   "note": "four speech programs asleep on the same card"
+  },
+  {
+   "id": "qwen35_4-small-0.6.0",
+   "key": "qwen35_4",
+   "engine": "engine-small",
+   "version": "0.6.0",
+   "cards": 1,
+   "write": {
+    "python": 141.4,
+    "python_t1": 131.4,
+    "javascript": 165.2,
+    "javascript_t1": 158.2,
+    "italian": 84.6,
+    "italian_t1": 83.3,
+    "thinking": 108.9,
+    "edit": 220.0
+   },
+   "read": {
+    "read_12k": {
+     "prompt": 16541,
+     "tok_s": 1718.9,
+     "first_s": 9.62
+    },
+    "read_40k": {
+     "prompt": 59925,
+     "tok_s": 1058.5,
+     "first_s": 56.61
+    },
+    "read_90k": {
+     "prompt": 130149,
+     "tok_s": 648.4,
+     "first_s": 200.72
+    }
+   },
+   "turn_first_s": 2.63,
+   "json_valid": [
+    11,
+    12
+   ],
+   "note": "four speech programs asleep on the same card"
+  },
+  {
    "id": "qwen35_2-llama",
    "key": "qwen35_2",
    "engine": "llama.cpp",
@@ -2125,39 +2285,39 @@
    "note": "four speech programs asleep on the same card"
   },
   {
-   "id": "qwen35_2-small-0.3.0",
+   "id": "qwen35_2-small-0.6.0",
    "key": "qwen35_2",
    "engine": "engine-small",
-   "version": "0.3.0",
+   "version": "0.6.0",
    "cards": 1,
    "write": {
-    "python": 254.3,
-    "python_t1": 217.4,
-    "javascript": 297.4,
-    "javascript_t1": 286.4,
-    "italian": 159.3,
-    "italian_t1": 152.5,
-    "thinking": 258.9,
-    "edit": 420.0
+    "python": 244.9,
+    "python_t1": 226.7,
+    "javascript": 316.3,
+    "javascript_t1": 321.8,
+    "italian": 161.6,
+    "italian_t1": 156.9,
+    "thinking": 242.8,
+    "edit": 424.3
    },
    "read": {
     "read_12k": {
      "prompt": 16540,
-     "tok_s": 3873.4,
-     "first_s": 4.27
+     "tok_s": 4119.5,
+     "first_s": 4.02
     },
     "read_40k": {
      "prompt": 59925,
-     "tok_s": 2411.3,
-     "first_s": 24.85
+     "tok_s": 2647.7,
+     "first_s": 22.63
     },
     "read_90k": {
      "prompt": 130150,
-     "tok_s": 1485.7,
-     "first_s": 87.6
+     "tok_s": 1652.3,
+     "first_s": 78.77
     }
    },
-   "turn_first_s": 1.27,
+   "turn_first_s": 1.1,
    "json_valid": [
     12,
     12
@@ -2270,39 +2430,39 @@
    "note": "four speech programs asleep on the same card"
   },
   {
-   "id": "minicpm5_q4-small-0.4.0",
+   "id": "minicpm5_q4-small-0.6.0",
    "key": "minicpm5_q4",
    "engine": "engine-small",
-   "version": "0.4.0",
+   "version": "0.6.0",
    "cards": 1,
    "write": {
-    "python": 102.9,
-    "python_t1": 101.0,
-    "javascript": 108.6,
-    "javascript_t1": 106.9,
-    "italian": 100.6,
-    "italian_t1": 99.9,
-    "thinking": 100.7,
-    "edit": 160.8
+    "python": 102.3,
+    "python_t1": 101.7,
+    "javascript": 110.2,
+    "javascript_t1": 114.7,
+    "italian": 101.4,
+    "italian_t1": 100.0,
+    "thinking": 105.7,
+    "edit": 215.8
    },
    "read": {
     "read_12k": {
      "prompt": 15823,
-     "tok_s": 1710.4,
-     "first_s": 9.25
+     "tok_s": 1566.8,
+     "first_s": 10.1
     },
     "read_40k": {
      "prompt": 54892,
-     "tok_s": 812.1,
-     "first_s": 67.59
+     "tok_s": 699.1,
+     "first_s": 78.52
     },
     "read_90k": {
      "prompt": 123198,
-     "tok_s": 421.6,
-     "first_s": 292.19
+     "tok_s": 352.2,
+     "first_s": 349.81
     }
    },
-   "turn_first_s": 3.15,
+   "turn_first_s": 3.73,
    "json_valid": [
     12,
     12

@@ -3,7 +3,7 @@
 [![Buy me a coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-d9342b?logo=buymeacoffee&logoColor=white)](https://buymeacoffee.com/oscarcontatoengineering)
 [![Donate via PayPal](https://img.shields.io/badge/Donate%20via%20PayPal-0070ba?logo=paypal&logoColor=white)](https://www.paypal.biz/OSCARCONTATO94)
 
-![Version](https://img.shields.io/badge/version-0.7.0-blue)
+![Version](https://img.shields.io/badge/version-0.8.0-blue)
 ![CUDA](https://img.shields.io/badge/CUDA-12.x-76b900)
 ![License](https://img.shields.io/badge/license-Apache%202.0-green)
 
@@ -20,7 +20,7 @@ llama.cpp** while writing code, on the same cards. Seventeen setups run, from on
 
 | Model | Kind | P40 | llama.cpp | This project | Times |
 |---|---|---:|---:|---:|---:|
-| **Qwen3.5-2B**, 8 bits | dense | **1** | 98.3 | **254.3** | 2.6 |
+| **Qwen3.5-2B**, 8 bits | dense | **1** | 98.3 | **244.9** | 2.5 |
 | **Qwen3.6-35B-A3B**, 8 bits | experts | 2 | 55.0 | **225.4** | 4.1 |
 | **Groot-19B-A3B**, 8 bits | experts | 2 | 56.6 | **196.4** | 3.5 |
 | **Ornith 1.5 35B**, 8 bits | experts | 2 | 53.6 | **195.2** | 3.6 |
@@ -29,9 +29,9 @@ llama.cpp** while writing code, on the same cards. Seventeen setups run, from on
 | **Qwen3-Next-80B-A3B**, 3 and 4 bits | experts | 2 | 45.8 | **149.3** | 3.3 |
 | **Qwen3.6-35B-A3B**, 3 and 4 bits | experts | **1** | 57.6 | **147.7** | 2.6 |
 | **Qwen3-Coder-Next**, 3 and 4 bits | experts | 2 | 43.8 | **143.6** | 3.3 |
-| **FrogNano-4B**, 8 bits | dense | **1** | 49.4 | **139.2** | 2.8 |
-| **Qwen3.5-4B**, 8 bits | dense | **1** | 49.6 | **136.1** | 2.7 |
-| **MiniCPM5-15B**, 4 bits | experts | **1** | 72.3 | **102.9** | 1.4 |
+| **Qwen3.5-4B**, 8 bits | dense | **1** | 49.6 | **141.4** | 2.9 |
+| **FrogNano-4B**, 8 bits | dense | **1** | 49.4 | **137.0** | 2.8 |
+| **MiniCPM5-15B**, 4 bits | experts | **1** | 72.3 | **102.3** | 1.4 |
 | **GPT-OSS 120B**, MXFP4 | experts | 3 | 53.0 | **98.9** | 1.9 |
 | **GPT-OSS 20B**, MXFP4 | experts | **1** | 75.4 | **88.0** | 1.2 |
 | **Qwen3.8-27B**, 8 bits | dense | 3 | - | **66.5** | - |
@@ -51,16 +51,17 @@ speculative drafts, these engines use them where the model has any.
 other large models have their speed measured, not their quality**; the small ones were compared with llama.cpp on 99 small jobs and 12 searches. Nothing has been tried on another machine.
 
 **Several helpers on one card.** `engine-small` runs a small model for up to 8 conversations at the same time: quick agents that read code and call tools for a bigger model.
+Qwen3.5-2B and 4B **see pictures** too: in six screenshots the 4B found 20 of 24 things to click, in 2.49 s each instead of 4.38 ([how](docs/SMALL_ENGINE.md#pictures)).
 llama.cpp → **this project**:
 
 <!-- HELPERS -->
 | Model | One chat, tok/s | Six chats, in all | Six agents reading 7,500 tokens each | Searches in code right |
 |---|---:|---:|---:|---:|
-| **FrogNano-4B** | 49.4 → **139.2** | 172.6 → **249.2** | 68.9 s → **32.8 s** | 8 of 12, thinking |
-| **Qwen3.5-4B** | 49.6 → **136.1** | 180.6 → **248.4** | 63.1 s → **32.8 s** | 6 of 12 |
-| **Qwen3.5-2B** | 98.3 → **254.3** | 320.4 → **499.3** | 26.8 s → **13.4 s** | 5 of 12, thinking |
+| **FrogNano-4B** | 49.4 → **137.0** | 172.6 → **250.4** | 68.9 s → **28.9 s** | 8 of 12, thinking |
+| **Qwen3.5-4B** | 49.6 → **141.4** | 180.6 → **249.6** | 63.1 s → **32.9 s** | 6 of 12 |
+| **Qwen3.5-2B** | 98.3 → **244.9** | 320.4 → **503.5** | 26.8 s → **12.8 s** | 5 of 12, thinking |
 | **Ling-3.0-tiny** | 95.5 → **168.1** | 178.3 → **421.2** | 106.5 s → **14.7 s** | 7 of 12, thinking |
-| **MiniCPM5-15B** | 72.3 → **102.9** | 187.4 → **289.0** | 113.2 s → **26.9 s** | 11 of 12, thinking |
+| **MiniCPM5-15B** | 72.3 → **102.3** | 187.4 → **286.9** | 113.2 s → **26.8 s** | 11 of 12, thinking |
 | **Dory 2.0-4B, 2 loops** | 30.0 → **54.4** | 141.4 → **221.6** | 54.3 s → **39.2 s** | 9 of 12, thinking |
 <!-- /HELPERS -->
 

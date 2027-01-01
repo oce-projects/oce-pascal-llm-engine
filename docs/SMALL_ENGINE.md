@@ -17,22 +17,22 @@ llama.cpp → **this engine**. Writing, tokens a second:
 
 | Model | Python, one chat | Italian, one chat | Edit of a file | six chats, in all |
 |---|---:|---:|---:|---:|
-| FrogNano-4B | 49.4 → **139.2** | 49.4 → **83.6** | 48.8 → **212.2** | 172.6 → **249.2** |
-| Qwen3.5-4B | 49.6 → **136.1** | 49.1 → **83.3** | 48.1 → **191.5** | 180.6 → **248.4** |
-| Qwen3.5-2B | 98.3 → **254.3** | 93.4 → **159.3** | 95.1 → **420.0** | 320.4 → **499.3** |
+| FrogNano-4B | 49.4 → **137.0** | 49.4 → **83.2** | 48.8 → **215.3** | 172.6 → **250.4** |
+| Qwen3.5-4B | 49.6 → **141.4** | 49.1 → **84.6** | 48.1 → **220.0** | 180.6 → **249.6** |
+| Qwen3.5-2B | 98.3 → **244.9** | 93.4 → **161.6** | 95.1 → **424.3** | 320.4 → **503.5** |
 | Ling-3.0-tiny | 95.5 → **168.1** | 91.3 → **154.1** | 99.4 → **281.4** | 178.3 → **421.2** |
-| MiniCPM5-15B | 72.3 → **102.9** | 72.3 → **100.6** | 69.2 → **160.8** | 187.4 → **289.0** |
+| MiniCPM5-15B | 72.3 → **102.3** | 72.3 → **101.4** | 69.2 → **215.8** | 187.4 → **286.9** |
 | Dory 2.0-4B, 2 loops | 30.0 → **54.4** | 29.0 → **49.3** | 30.4 → **153.1** | 141.4 → **221.6** |
 
 Reading, and the work of agents:
 
 | Model | Reading 17,000 tokens, tok/s | Next turn of an agent, s | Six agents, 7,500 tokens each, s | 12 searches in code, s |
 |---|---:|---:|---:|---:|
-| FrogNano-4B | 1,366 → **1,610** | 3.85 → **2.91** | 68.9 → **32.8** | 184.0 → **77.5** |
-| Qwen3.5-4B | 1,360 → **1,622** | 3.94 → **2.88** | 63.1 → **32.8** | 179.7 → **78.3** |
-| Qwen3.5-2B | 3,362 → **3,873** | 1.65 → **1.27** | 26.8 → **13.4** | 37.3 → **22.2** |
+| FrogNano-4B | 1,366 → **1,725** | 3.85 → **2.97** | 68.9 → **28.9** | 184.0 → **77.5** |
+| Qwen3.5-4B | 1,360 → **1,719** | 3.94 → **2.63** | 63.1 → **32.9** | 179.7 → **78.3** |
+| Qwen3.5-2B | 3,362 → **4,120** | 1.65 → **1.10** | 26.8 → **12.8** | 37.3 → **22.2** |
 | Ling-3.0-tiny | 1,084 → **3,473** | 7.22 → **1.75** | 106.5 → **14.7** | 290.8 → **49.7** |
-| MiniCPM5-15B | 880 → **1,710** | 6.98 → **3.15** | 113.2 → **26.9** | 312.0 → **142.7** |
+| MiniCPM5-15B | 880 → **1,567** | 6.98 → **3.73** | 113.2 → **26.8** | 312.0 → **142.7** |
 | Dory 2.0-4B, 2 loops | 1,020 → **1,261** | 4.01 → **3.43** | 54.3 → **39.2** | - → **-** |
 <!-- /SPEED -->
 
@@ -90,6 +90,9 @@ CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=0 python3 engine-small/serve/s
 | `--ctx` | `131072` | positions a conversation, at most |
 | `--pool` | what fits | positions in all, shared by the chats and by what is kept |
 | `--words` | the file in `engine/data` | the words the draft layer may say; `""`: no draft layer. Qwen3.5 family only |
+| `--eyes` | none | the `mmproj` file of Qwen3.5-2B or 4B: [pictures](#pictures). The server then needs `Pillow` |
+| `--sight` | `2048` | tokens of the largest picture; 32 x 32 points a token. Larger ones are made smaller |
+| `SM_PICS` | `16` | pictures kept in the computer's memory |
 | `SM_KEEP_MIB` | `300` | memory of the card left free |
 | `SM_SNAPS` | `64` (Ling), `32` | places it can come back to, in the computer's memory: 23 MiB each for Ling, 57 MiB for a 4B. MiniCPM5 needs none |
 | `SM_LOOKUP` | `7` | tokens copied from the conversation as drafts, at most; `0`: none |
@@ -109,13 +112,41 @@ CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=0 python3 engine-small/serve/s
 
 | Model | MiB | Positions in all |
 |---|---:|---:|
-| FrogNano-4B | 15,908 | 268,288 |
-| Qwen3.5-4B | 15,908 | 268,288 |
-| Qwen3.5-2B | 13,842 | 786,432 |
+| FrogNano-4B | 15,896 | 542,720 |
+| Qwen3.5-4B | 15,896 | 542,720 |
+| Qwen3.5-2B | 8,428 | 786,432 |
 | Ling-3.0-tiny | 14,914 | 786,432 |
-| MiniCPM5-15B | 15,908 | 161,792 |
+| MiniCPM5-15B | 15,898 | 317,440 |
 | Dory 2.0-4B, 2 loops | 15,573 | 274,432 |
 <!-- /MEMORY -->
+
+## Pictures
+
+The Qwen3.5 models can see. With `--eyes` and the `mmproj` file of Qwen3.5-2B or 4B, `engine-small` reads PNG, JPEG and whatever else Pillow opens, sent as OpenAI's API wants them:
+`{"type": "image_url", "image_url": {"url": "data:image/png;base64,..."}}`. Addresses on the network are refused.
+
+Qwen3.5-4B, 8 bits, on one P40. Six screenshots of a program, 24 things to click named in words; the same files, questions and sizes for both:
+
+| | llama.cpp | `engine-small` |
+|---|---:|---:|
+| Right clicks, pictures of 1920 points | 20 of 24 | 20 of 24 |
+| Right clicks, pictures of 1280 points | 11 of 24 | 13 of 24 |
+| Time of an answer, 1920 points, median | 4.38 s | **2.49 s** |
+| Time of an answer, 1280 points, median | 1.90 s | **1.12 s** |
+| A screenshot described in 160 tokens, median of 6 | 6.87 s | **3.65 s** |
+| A question about two pictures | 7.96 s | **2.53 s** |
+| Three questions on three pictures, all at once | 11.35 s | **7.18 s** |
+| A second question on the same picture | 0.41 s | 0.21 s |
+
+One run each; two or three clicks of difference are chance. The screenshots are private, so they are not here.
+
+- **The eyes cost the card almost nothing.** Their weights stay in the computer's memory and go through the card a layer at a time, while the next layer is already on its way; the room they
+  work in is the one that reading uses. 1920 x 1088 points, 2,040 tokens: 1.06 s on the card.
+- **A picture is looked at once.** Its tokens have a name made from its points, so the next turn finds the conversation where it was.
+- **Where things are:** each token turns to its time, row and column, as Qwen trained it.
+- **Against llama.cpp's own vectors**, made on a processor: mean cosine 0.997 on a large picture, 0.987 on a small one. A check in plain floating point stands as far from llama.cpp (0.992).
+- **Only these eyes:** 24 layers, 1,024 numbers wide. Those of Qwen3.5-9B are wider and are refused. Holo-3.1-9B, of that shape and made for screens, was tried with llama.cpp:
+  21 of 24 at 1920 points in 6.85 s, 17 of 24 at 1280 in 2.56 s. No video.
 
 ## Reasoning, with an end
 
@@ -190,8 +221,32 @@ What the loops are worth on our own work, with reasoning, temperature 1.0 as NVI
 - **NVIDIA's file as it is.** The matrices of its 16-bit file are cut to 8 bits while loading, as `llama-quantize` does. A Q8_0 file works too.
 - **Keys as many as the loops.** Every loop has keys of its own: 12 KiB a token for the layers outside the loops and 12 more a loop. A chat with two loops takes 36 KiB a token, one with
   four 60. `SM_LAST_LOOP=1` keeps only the last loop's, as NVIDIA describes: less memory, slightly other words.
+  Perplexity over four windows of 8,192 tokens, all the loops' keys and the last loop's only: 3.4634 and 3.4465 with two loops, 3.3290 and 3.3540 with four.
 - **No draft layer.** Drafts come from the conversation only. NVIDIA also drafts with the model itself at one loop; here a word with one loop takes 45% of the time of one with four, so there is little to win. Not tried.
 - **Its languages.** NVIDIA's page names English only.
+
+## Keys in 8 bits
+
+The keys and values of what was read are whole numbers of 8 bits for the Qwen3.5 family and MiniCPM5: a scale every 32 numbers of a key, a scale for each value. They were 16-bit floats in 0.7.0.
+
+| | 16 bits (0.7.0) | 8 bits |
+|---|---:|---:|
+| Bytes a position, Qwen3.5-4B, without the draft layer | 32,768 | 16,960 |
+| Bytes a position, MiniCPM5-15B, all layers | 28,672 | 14,896 |
+| Perplexity, FrogNano-4B, 6 windows of 8,192 tokens | 4.2852 | 4.2712 |
+| Perplexity, Qwen3.5-4B, 6 windows of 8,192 tokens | 4.3246 | 4.3146 |
+| Perplexity, Qwen3.5-2B, 6 windows of 8,192 tokens | 4.6223 | 4.6208 |
+| Perplexity, MiniCPM5-15B, 6 windows of 8,192 tokens | 5.7613 | 5.7603 |
+| Mean distance, word by word, from a reading without rounding: FrogNano-4B | 0.0170 | 0.0182 |
+| the same, Qwen3.5-4B | 0.0152 | 0.0189 |
+| the same, Qwen3.5-2B | 0.0116 | 0.0125 |
+| the same, MiniCPM5-15B | 0.0476 | 0.0494 |
+
+- **Written as they are used.** Keys lie in tiles of 32, sixteen numbers of a key together; values lie number by number. A prompt is read straight from the pages: before, every piece
+  of a prompt copied all the keys again.
+- **MiniCPM5-15B: steps faster, reading slower.** After 17,000 tokens a step takes 12.5 ms instead of 14.6, but the prompt is read at 1,522 tokens/s instead of 1,664;
+  one of 130,000 tokens at 352 instead of 422. Its room for what was read doubles; the slower reading is not solved.
+- **The words are not those of 16 bits, letter by letter.** At temperature 0 the two went apart after 12 to 200 words: the distance above, seen from near.
 
 ## Two models on one card
 
@@ -247,8 +302,10 @@ flowchart LR
 | `src/sm_core.hpp`, `src/sm_kern.cuh` | what every model uses: the card, the matrices, the choice of the words |
 | `src/ling_model.hpp`, `src/lg_kern.cuh` | Ling: recurrent layers, compressed attention |
 | `src/minicpm_model.hpp`, `src/mc_kern.cuh` | MiniCPM5: attention, reading with experts in 4 bits |
+| `src/sm_att.cuh` | reading over keys in 8 bits, for the Qwen3.5 family and MiniCPM5 |
 | `src/sm_exp.cuh` | the experts of both: who takes a token, products, sharing |
 | `src/qwen_model.hpp`, `src/qw_kern.cuh` | the Qwen3.5 family: recurrent layers, attention, the draft layer |
+| `src/qwen_eye.hpp`, `src/qw_eye.cuh` | the eyes of Qwen3.5: cutting the picture, 24 layers, the joining of 4 pieces |
 | `src/dory_model.hpp`, `src/dy_kern.cuh` | Dory 2.0: the loops, its recurrent layers, attention without positions |
 | `serve/small_server.py` | the OpenAI API and the four chat formats |
 | `serve/shape.py` | holds a reply to a JSON Schema; its test needs no card: `python3 engine-small/serve/shape.py` |
@@ -271,10 +328,13 @@ It uses kernels of `engine-common`, `engine-dense`, `engine-oss` and `engine-ocr
 | the server did not start with the newest `tokenizers` | 1.0 cuts text with another object than 0.x. Now both work |
 | a prompt almost as long as the context refused, with one chat | one page too many was asked for |
 | a check of "last loop's keys only" that gave the very same number | the text was read in one piece, and a piece does not look at keys of another one. Done again over 8,192 tokens |
+| the eyes right at the first look and wrong at the second (cosine 0.197) | the places after the last piece of a picture held old memory, and its scales were not numbers. Now they are zero, and so are the scales of keys past the last |
+| a second lost twice in every request with a picture | the engine waited for news although lines were already there: the "one word a second" of above, by another door |
 | a JSON reply cut short after `"steps": -` | in a Python pattern `$` also holds before a last new line: "-" and a new line passed for the beginning of a number |
 
 ## Not done
 
 - Other cards, more than one card: not tried. Other file formats: see [above](#start-it).
 - MiniCPM5's experts in Q5_K and Q6_K in the file's own bits: they are read at 8 bits. It would save about 0.95 GB, computed from the sizes, not tried.
-- Images and sound: text only, although the Qwen3.5 models can see.
+- Sound and video. Pictures for the other models: MiniCPM5, Ling and Dory 2.0 read text only.
+- Ling and Dory 2.0 keep their keys in 16 bits.

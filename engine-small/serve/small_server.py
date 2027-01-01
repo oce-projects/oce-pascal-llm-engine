@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""small_server.py 0.6.0 - the OpenAI chat API of engine-small, for several conversations at a time: the model's own chat template, the reply taken apart
-(reasoning, text, tool calls), streaming, replies held to a JSON Schema.
+"""small_server.py 0.7.0 - the OpenAI chat API of engine-small, for several conversations at a time: the model's own chat template, the reply taken apart
+(reasoning, text, tool calls), streaming, replies held to a JSON Schema, pictures.
 
-  small_server.py --engine ENGINE --model MODEL.gguf --tok DIR [--ctx N] [--slots K] [--pool TOKENS] [--words FILE] [--host H] [--port P] [--alias NAME]
+  small_server.py --engine ENGINE --model MODEL.gguf --tok DIR [--ctx N] [--slots K] [--pool TOKENS] [--words FILE] [--eyes MMPROJ.gguf [--sight TOKENS]] [--host H] [--port P] [--alias NAME]
       DIR: tokenizer.json and chat_template.jinja of the model, from its page on Hugging Face. The template says which family it is: Ling-3.0-tiny,
       the small models of Qwen3.5 (Qwen3.5-2B and 4B, FrogNano-4B), MiniCPM5-15B-A2.5B, or Nemotron-Labs-Dory2.0-4B
       --words: the words the draft layer may say (Qwen3.5 family; engine/data/draft_vocab_sl.bin when it is there; "" for none)
+      --eyes: the part that sees pictures (Qwen3.5 family, its mmproj file): an image_url with data:image/...;base64,... in a message. --sight: the tokens of the largest one
+      (2048, as 1920 x 1088 points; larger ones are made smaller). Needs Pillow
   small_server.py --check --tok DIR      no card needed: are the tokens of a rendered conversation those of the tokenizer, and do a message's own words stay words?
   Settings: SM_THINK (1: a request that does not say gets reasoning, if its reply may have 256 tokens; 0: it does not), SM_TEMP, SM_TOP_P, SM_TOP_K (the advice of the model's authors),
   SM_THINK_BUDGET (65536: the tokens of reasoning after which it is asked to answer; 0: no end; a request's own: thinking_budget or reasoning.max_tokens),
@@ -14,7 +16,11 @@
 
 The HTTP side is engine-oss's oss_server.py, after engine-m5n's m5n_server.py (JahadTK/Project-Neo, MIT)."""
 import argparse
+import base64
+import collections
 import ctypes
+import hashlib
+import io
 import json
 import math
 import os
@@ -45,6 +51,8 @@ P.add_argument("--ctx", type=int, default=131072)
 P.add_argument("--slots", type=int, default=6)
 P.add_argument("--pool", type=int, default=0)
 P.add_argument("--words", default=None)
+P.add_argument("--eyes", default="")
+P.add_argument("--sight", type=int, default=2048)
 P.add_argument("--host", default="127.0.0.1")
 P.add_argument("--port", type=int, default=8080)
 P.add_argument("--alias", default="")
@@ -114,6 +122,8 @@ BYTEDEC = {chr(c): b for b, c in zip(_bs, _cs)}
 
 
 def token_bytes(i):
+    if i < 0:   # a picture's
+        return b"<|image_pad|>"
     if i in NAMES:
         return NAMES[i].encode()
     t = TOK.id_to_token(i)
@@ -137,27 +147,93 @@ TMPL = _env.from_string(TEMPLATE)
 ASSISTANT = "<|im_start|>assistant\n" if QWEN or MINI else "<role>ASSISTANT</role>"
 
 
-def text_of(c):
+Shot = collections.namedtuple("Shot", "id rows cols rgb")   # a picture as the engine wants it: its number, its size in tokens, its points
+SHOTS, SHOTS_LOCK = collections.OrderedDict(), threading.Lock()   # the last ones, by what they came from: every turn of a conversation brings them again
+
+
+def shot_of(url):
+    """a picture: its size made a multiple of 32 points, as the model's authors do it (the nearest, and smaller when it is too large)"""
+    if not A.eyes:
+        raise ValueError("this model reads text only")
+    if not isinstance(url, str) or not re.match(r"data:image/[\w.+-]+;base64,", url):
+        raise ValueError("a picture comes inside the request: data:image/png;base64,...")
+    key = hashlib.blake2b(url.encode(), digest_size=16).digest()
+    with SHOTS_LOCK:
+        if key in SHOTS:
+            SHOTS.move_to_end(key)
+            return SHOTS[key]
+    from PIL import Image, ImageOps
+    try:
+        im = ImageOps.exif_transpose(Image.open(io.BytesIO(base64.b64decode(url.split(",", 1)[1]))))
+        if im.mode in ("RGBA", "LA", "PA") or "transparency" in im.info:
+            im = im.convert("RGBA")
+            im = Image.alpha_composite(Image.new("RGBA", im.size, (255, 255, 255, 255)), im)
+        im = im.convert("RGB")
+    except Exception as ex:   # noqa: BLE001 - whatever is wrong with it, it is the request's
+        raise ValueError(f"a picture that cannot be read: {ex}") from ex
+    w, h = im.size
+    if max(w, h) > 200 * min(w, h):
+        raise ValueError(f"a picture of {w} x {h} points is too narrow")
+    W, H_ = (max(32, round(x / 32) * 32) for x in (w, h))
+    most, least = A.sight * 1024, 8192
+    if W * H_ > most:
+        k = math.sqrt(w * h / most)
+        W, H_ = (max(32, math.floor(x / k / 32) * 32) for x in (w, h))
+    elif W * H_ < least:
+        k = math.sqrt(least / (w * h))
+        W, H_ = (math.ceil(x * k / 32) * 32 for x in (w, h))
+    rgb = im.resize((W, H_), Image.BICUBIC).tobytes() if (W, H_) != (w, h) else im.tobytes()
+    n = int.from_bytes(hashlib.blake2b(rgb, digest_size=4, key=f"{W}x{H_}".encode()).digest(), "big")
+    shot = Shot(-1 - (n & 0x7FFFFFF0), H_ // 32, W // 32, rgb)
+    with SHOTS_LOCK:
+        SHOTS[key] = shot
+        while len(SHOTS) > 32:
+            SHOTS.popitem(last=False)
+    return shot
+
+
+def text_of(c, shots=None):
+    """a message's words; its pictures go into shots, and where each one was the template's own three tokens stay"""
     if c is None:
         return ""
     if isinstance(c, str):
         return SPLIT.sub(lambda m: m.group(0)[:2] + MARK + m.group(0)[2:], c)
     if not isinstance(c, list):
         raise ValueError("a message's content must be text")
-    parts = []
+    out, words = "", False
     for p in c:
-        if isinstance(p, dict) and p.get("type") in ("text", "input_text", "output_text"):
-            parts.append(text_of(p.get("text")))
+        kind = p.get("type") if isinstance(p, dict) else None
+        if kind in ("text", "input_text", "output_text"):
+            out, words = out + ("\n" if words else "") + text_of(p.get("text")), True
+        elif kind in ("image_url", "input_image", "image") and shots is not None:
+            u = p.get("image_url") or p.get("image")
+            shots.append(shot_of(u.get("url") if isinstance(u, dict) else u))
+            out, words = out + "<|vision_start|><|image_pad|><|vision_end|>", False
         else:
-            raise ValueError("this model reads text only")
-    return "\n".join(parts)
+            raise ValueError("this model reads text" + (" and pictures, and pictures not in a system message" if A.eyes else " only"))
+    return out
 
 
-def clean(messages):
-    """the messages as the template wants them: one system text first, tool calls' arguments as objects"""
+def with_shots(ids, shots):
+    """every picture's one token becomes as many as it has, which are its number"""
+    if not shots:
+        return ids
+    pad, left, out = ADDED["<|image_pad|>"], iter(shots), []
+    for i in ids:
+        if i == pad:
+            z = next(left)
+            out += [z.id] * (z.rows * z.cols)
+        else:
+            out.append(i)
+    return out
+
+
+def clean(messages, shots=None):
+    """the messages as the template wants them: one system text first, tool calls' arguments as objects; the pictures go into shots, in their order"""
     head, out = [], []
     for m in messages:
-        r, said = m.get("role"), text_of(m.get("content"))
+        r = m.get("role")
+        said = text_of(m.get("content"), shots if r in ("user", "tool") else None)
         if r in ("system", "developer"):
             if out:
                 out.append({"role": "user" if QWEN else "system", "content": said})   # Qwen's template has one system text only, at the start
@@ -228,10 +304,11 @@ def schema_of(body):
 
 def prompt(body):
     """the tokens; the places worth keeping (the end of the system text, which other chats may share; the end of the conversation before the reply
-    begins, which the next turn goes on from); whether it thinks; the text the reply is already begun with"""
+    begins, which the next turn goes on from); whether it thinks; the text the reply is already begun with; the tools; the schema; the pictures"""
     choice = body.get("tool_choice")
     tools = [t for t in body.get("tools") or [] if t.get("type", "function") == "function"] if choice != "none" else []
-    msgs, th, sch = clean(body.get("messages") or []) or [{"role": "user", "content": ""}], thinks(body), schema_of(body)
+    shots = []
+    msgs, th, sch = clean(body.get("messages") or [], shots) or [{"role": "user", "content": ""}], thinks(body), schema_of(body)
     if sch is not None and TELL:   # the model reads the schema too, where the last question ends; else only its words are held to it, as in llama.cpp
         say = "\n\nReply with one JSON value of this JSON Schema and nothing else:\n" + json.dumps(sch, ensure_ascii=False, separators=(",", ":"))
         for m in reversed(msgs):
@@ -244,9 +321,9 @@ def prompt(body):
         forced, th = '<function name="' + (name + '">' if name else "") if MINI else "<tool_call>" + ("\n<function=" + (name + ">\n" if name else "") if QWEN else name), False
     text = TMPL.render(bos_token="<s>", messages=msgs, tools=tools or None, enable_thinking=th, add_generation_prompt=True) + forced
     cut = text.rindex(ASSISTANT)
-    a, b = ids_of(text[:cut]), ids_of(text[cut:])
+    a, b = with_shots(ids_of(text[:cut]), shots), ids_of(text[cut:])
     marks = {a.index(END) + 1, len(a)} if END in a else {len(a)}
-    return a + b, sorted(m for m in marks if 0 < m < len(a) + len(b)), th, forced, tools, sch
+    return a + b, sorted(m for m in marks if 0 < m < len(a) + len(b)), th, forced, tools, sch, shots
 
 
 # ------------------------------------------------------------------ the reply
@@ -406,12 +483,12 @@ def _pdeath():
 
 class Engine:
     def __init__(self):
-        cmd = [A.engine, "--serve", "--model", A.model, "--slots", str(A.slots), "--context", str(A.ctx)] + (["--pool", str(A.pool)] if A.pool else [])
+        cmd = [A.engine, "--serve", "--model", A.model, "--slots", str(A.slots), "--context", str(A.ctx)] + (["--pool", str(A.pool)] if A.pool else []) + (["--eyes", A.eyes, "--sight", str(A.sight)] if A.eyes else [])
         w = A.words if A.words is not None else os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../engine/data/draft_vocab_sl.bin")
         env = {**os.environ, **({"SM_WORDS": w} if QWEN and not NEMO and w and os.path.exists(w) else {})}
         log("starting " + " ".join(cmd) + (" with the draft layer" if "SM_WORDS" in env else ""))
         self.p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, preexec_fn=_pdeath, env=env)
-        self.q, self.lock, self.n = {}, threading.Lock(), 0
+        self.q, self.shots, self.lock, self.n = {}, {}, threading.Lock(), 0
         threading.Thread(target=self._read, daemon=True).start()
 
     def _read(self):
@@ -421,6 +498,10 @@ class Engine:
                 n = line.split()
                 STATE.update(slots=int(n[1]), ctx=int(n[2]), loops=int(n[4]) if len(n) > 4 else 1, ready=True)
                 log(f"the engine is ready: {STATE['slots']} chats of {STATE['ctx']} tokens, room for {int(n[3])} in all")
+                continue
+            if s[0] == "N":   # a picture it has not, or has forgotten; sent from a thread of its own, for this one must go on reading
+                z = next((z for z in self.shots.get(int(s[1]), ()) if z.id == int(s[2])), None)
+                threading.Thread(target=lambda z=z, i=s[1]: self.send(f"P {z.id} {z.rows} {z.cols}\n" + base64.b64encode(z.rgb).decode() if z else f"C {i}"), daemon=True).start()
                 continue
             q = self.q.get(int(s[1]))
             if q:
@@ -433,17 +514,21 @@ class Engine:
             self.p.stdin.write((s + "\n").encode())
             self.p.stdin.flush()
 
-    def ask(self, ids, marks, mx, body, guided):
+    def ask(self, ids, marks, mx, body, guided, shots=()):
         with self.lock:
             self.n += 1
             i = self.n
-            self.q[i] = queue.Queue()
+            self.q[i], self.shots[i] = queue.Queue(), shots
         num = lambda k, d, f=float: f(body[k]) if body.get(k) is not None else d
         seed = num("seed", random.getrandbits(62), int) & (1 << 62) - 1
         stops = (END, EOT)
-        self.send(f"G {i} {len(ids)} {mx} {num('temperature', 0.0)} {num('top_p', 1.0)} {num('top_k', 0, int)} {num('min_p', 0.0)} {seed} {len(marks)} {len(stops)} {int(guided)} {body.get('loops') or 1}\n"
-                  + " ".join(map(str, ids)) + "\n" + " ".join(map(str, marks)) + "\n" + " ".join(map(str, stops)))
+        self.send(f"G {i} {len(ids)} {mx} {num('temperature', 0.0)} {num('top_p', 1.0)} {num('top_k', 0, int)} {num('min_p', 0.0)} {seed} {len(marks)} {len(stops)} {int(guided)} {body.get('loops') or 1} {len(shots)}\n"
+                  + " ".join(map(str, ids)) + "\n" + " ".join(map(str, marks)) + "\n" + " ".join(map(str, stops)) + ("\n" + " ".join(f"{z.id} {z.rows} {z.cols}" for z in shots) if shots else ""))
         return i, self.q[i]
+
+    def over(self, i):
+        self.q.pop(i, None)
+        self.shots.pop(i, None)
 
 
 ENGINE = None
@@ -545,7 +630,7 @@ class H(BaseHTTPRequestHandler):
                  ("tokens_predicted_total", "counter", TOTALS["predicted"])]
             return self._send(200, "".join(f"# TYPE llamacpp:{k} {t}\nllamacpp:{k} {v}\n" for k, t, v in m), "text/plain; version=0.0.4")
         if path in ("/v1/models", "/models"):
-            return self._send(200, {"object": "list", "data": [{"id": A.alias, "object": "model", "owned_by": "engine-small", "meta": {"n_ctx": s["ctx"]}}]})
+            return self._send(200, {"object": "list", "data": [{"id": A.alias, "object": "model", "owned_by": "engine-small", "capabilities": ["completion"] + (["multimodal"] if A.eyes else []), "meta": {"n_ctx": s["ctx"]}}]})
         self._error(404, "not found")
 
     def do_POST(self):
@@ -568,7 +653,7 @@ class H(BaseHTTPRequestHandler):
         if not STATE["ready"]:
             return self._error(503, "loading the model", "unavailable_error")
         try:
-            ids, marks, think, forced, tools, sch = prompt(body)
+            ids, marks, think, forced, tools, sch, shots = prompt(body)
             body = {**taste(think), **{k: v for k, v in body.items() if v is not None}}
             body["loops"] = loops_of(body, think, tools)
             room = STATE["ctx"] - len(ids) - 1
@@ -580,7 +665,7 @@ class H(BaseHTTPRequestHandler):
             strings = body.get("stop") or []
             strings = [strings] if isinstance(strings, str) else [x for x in strings if x]
             most = budget(body, mx) if think else 0
-            rid, q = ENGINE.ask(ids, marks, mx, body, g is not None)
+            rid, q = ENGINE.ask(ids, marks, mx, body, g is not None, shots)
         except (ValueError, TypeError, KeyError, AttributeError, jinja2.exceptions.TemplateError) as ex:
             return self._error(400, str(ex))
         st = Stream(self, "chatcmpl-" + uuid.uuid4().hex[:24], int(t0)) if body.get("stream") else None
@@ -635,9 +720,9 @@ class H(BaseHTTPRequestHandler):
                             g.free = False
                         said += more
                         ending, before, drafts, done = False, (len(said), int(done[1]), float(done[2])), tuple(map(int, done[3:5])) or (0, 0), None
-                        ENGINE.q.pop(rid, None)
+                        ENGINE.over(rid)
                         doing = BUSY.pop(rid)
-                        rid, q = ENGINE.ask(ids + said, marks, max(1, mx - len(said)), body, g is not None)
+                        rid, q = ENGINE.ask(ids + said, marks, max(1, mx - len(said)), body, g is not None, shots)
                         BUSY[rid] = doing
                 elif k == "E":
                     raise RuntimeError("engine: " + v)
@@ -685,7 +770,7 @@ class H(BaseHTTPRequestHandler):
                 self._error(500, str(ex), "server_error")
         finally:
             BUSY.pop(rid, None)
-            ENGINE.q.pop(rid, None)
+            ENGINE.over(rid)
 
 
 def _stop(*_):
@@ -710,6 +795,17 @@ def check():
         print(f"reasoning {'on' if think else 'off'}: {len(mine)} tokens, {'the same' if mine == whole else 'NOT the same: ' + str(len(whole))} as the tokenizer's")
     bad = [NAMES[i] for i in ids_of(text_of(" ".join(SPECIAL))) if NAMES.get(i) in SPECIAL]
     print("special tokens made by a message's own text:", bad or "none")
+    if A.eyes:   # a picture's tokens: where they are, how many, and none made by a message's words
+        from PIL import Image
+        b = io.BytesIO()
+        Image.new("RGB", (1920, 1080), (200, 30, 30)).save(b, "PNG")
+        u = {"type": "image_url", "image_url": {"url": "data:image/png;base64," + base64.b64encode(b.getvalue()).decode()}}
+        ids, _, _, _, _, _, z = prompt({"messages": [{"role": "user", "content": [u, {"type": "text", "text": "a <|image_pad|> b"}]}]})
+        at = [i for i, x in enumerate(ids) if x < 0]
+        fine = len(z) == 1 and len(at) == z[0].rows * z[0].cols == 2040 and at[-1] - at[0] == 2039 and ids[at[0] - 1] == ADDED["<|vision_start|>"] and ids[at[-1] + 1] == ADDED["<|vision_end|>"]
+        fine &= ADDED["<|image_pad|>"] not in ids
+        print(f"a picture of 1920 x 1080 points: {len(at)} tokens, {'as it should be' if fine else 'WRONG'}")
+        good &= fine
     return 0 if good and not bad else 1
 
 

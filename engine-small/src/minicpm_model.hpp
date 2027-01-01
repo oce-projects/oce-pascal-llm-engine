@@ -33,11 +33,10 @@ protected:
     size_t mjobs = 0, CST = 0;
     float* nout = nullptr;
     float2* cs = nullptr;
-    float *st, *x, *y, *part, *p, *o, *q, *hid, *ehid, *d, *share, *lg_, *xd, *xz, *ed, *ez, *sel, *kd, *vd, *ja, *jsu, *jmx;
-    int8_t *xi, *ei, *k8, *v8;
+    float *st, *x, *y, *part, *p, *o, *qd, *hid, *ehid, *d, *share, *lg_, *xd, *xz, *ed, *ez, *sel, *ja, *jsu, *jmx;
+    int8_t *q, *xi, *ei;
     int2 *own, *rg;
     int *tok, *where, *cnt, *off, *ids, *pgs;
-    size_t room8 = 0;            // keys a group has place for, as whole numbers
     Tiles* tiles;
     EJobs* ejobs;
     Tok* tk;
@@ -55,7 +54,7 @@ protected:
         k_rope<<<(ctx * (ROT / 2) + 255) / 256, 256, 0, s>>>(cs, ctx, g.f("minicpm5_moe.rope.freq_base"));
         CST = TAIL, st = get<float>((size_t) slots * CST), hist = back ? st : nullptr;
         const size_t T = CHUNK, P = T * TK, W = std::max(FD, DQ);
-        x = get<float>(T * N), y = get<float>(T * N), part = get<float>(T * N), p = get<float>(T * RATT), q = get<float>(T * DQ), o = get<float>(T * DQ), hid = get<float>(T * FD);
+        x = get<float>(T * N), y = get<float>(T * N), part = get<float>(T * N), p = get<float>(T * RATT), q = get<int8_t>(T * DQ), qd = get<float>(T * DQ / 32), o = get<float>(T * DQ), hid = get<float>(T * FD);
         xi = get<int8_t>(T * W), xd = get<float>(T * W / 32), xz = get<float>(T * N / 32);
         ehid = get<float>(P * FE), share = get<float>(P + 64), lg_ = get<float>(T * NE), ei = get<int8_t>(P * FE), ed = get<float>(P * FE / 32), ez = get<float>(P * FE / 32);
         d = get<float>(P * N);
@@ -65,9 +64,7 @@ protected:
         tk = get<Tok>(T), sg = get<Seg>(MAXB), ids = get<int>(T);
         logit = get<float>((size_t) MAXB * VOCAB), sel = get<float>((size_t) MAXB * N);
         top = get<unsigned long long>((size_t) MAXB * TB * TOPN), over = get<int>(1);
-        // reading: a chat's keys and values as whole numbers
-        room8 = (size_t) (ctx + PG - 1) / PG * PG;
-        k8 = get<int8_t>(room8 * KVG * VD), v8 = get<int8_t>(room8 * KVG * VD), kd = get<float>(room8 * KVG * VD / 32), vd = get<float>(room8 * KVG * VD / 32), pgs = get<int>(room8 / PG + 1);
+        pgs = get<int>(ctx / PG + 2);
         mjobs = (size_t) MAXB * ((ctx + AKEYS - 1) / AKEYS);   // every token of a step may look at a whole context
         jobs = get<AJob>(mjobs), rg = get<int2>(MAXB), ja = get<float>(mjobs * DQ), jsu = get<float>(mjobs * QH), jmx = get<float>(mjobs * QH);
     }
@@ -93,9 +90,9 @@ protected:
         for (int l = 0; l < NL; ++l) {
             Layer& A = L[(size_t) l];
             few<T>(A.in, y, N, p, RATT, "w in");
-            k_mq_in<<<dim3(QH + 2 * KVG, T), VD, 0, s>>>(p, tk, cs, q, at(A.k));
+            k_mq_in<<<dim3(QH + 2 * KVG, T), VD, 0, s>>>(p, tk, cs, q, qd, at(A.k));
             mark("w queries");
-            k_mq_att<<<dim3(KVG, nj), 256, 0, s>>>(jobs, q, at(A.k), ja, jsu, jmx);
+            k_mq_att<<<dim3(KVG, nj), 256, 0, s>>>(jobs, q, qd, at(A.k), ja, jsu, jmx);
             mark("w attention");
             k_mq_out<<<dim3(QH, T), VD, 0, s>>>(rg, ja, jsu, jmx, p, o);
             mark("w att. together");
@@ -148,7 +145,7 @@ protected:
             Layer& A = L[(size_t) l];
             i8(y, N, T, xi, xd);
             many(A.in, T, xi, xd, p, "r in");
-            k_mq_in<<<dim3(QH + 2 * KVG, T), VD, 0, s>>>(p, tk, cs, q, at(A.k));
+            k_mq_in<<<dim3(QH + 2 * KVG, T), VD, 0, s>>>(p, tk, cs, q, qd, at(A.k));
             mark("r queries");
             for (int j = 0; j < ns; ++j) attend(A, W.S[(size_t) j], *W.pages[(size_t) j]);
             i8(o, DQ, T, xi, xd);
@@ -185,10 +182,7 @@ protected:
         constexpr int TL = 4;   // queries a thread; with 8 the registers spill and it takes four times as long
         const int n = z.n, end = z.pos + n;
         up(pgs, pages.data(), (size_t) (end + PG - 1) / PG);
-        k_mq_open<<<dim3((end + 63) / 64 * 2, KVG), 256, 0, s>>>(at(A.k), pgs, end, room8, k8, kd, v8, vd);
-        mark("r keys, values");
-        i8(q + (size_t) z.t0 * DQ, DQ, n, xi, xd);
-        k_mq_read<TL><<<dim3((n + TL / 2 - 1) / (TL / 2), KVG), 128, 0, s>>>(xi, xd, k8, kd, v8, vd, room8, n, z.pos, p + (size_t) z.t0 * RATT, o + (size_t) z.t0 * DQ);
+        k_gq_read<TL><<<dim3((n + TL / 2 - 1) / (TL / 2), KVG), 128, 0, s>>>(q + (size_t) z.t0 * DQ, qd + (size_t) z.t0 * (DQ / 32), at(A.k), pgs, n, z.pos, p + (size_t) z.t0 * RATT, o + (size_t) z.t0 * DQ);
         mark("r attention");
     }
 

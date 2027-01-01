@@ -1,19 +1,24 @@
-// small.cu: engine-small 0.5.0 (1 Jan 2027), small models on one Tesla P40 for several chats at a time: they write together, and the weights are read once for
+// small.cu: engine-small 0.6.0 (1 Jan 2027), small models on one Tesla P40 for several chats at a time: they write together, and the weights are read once for
 // all of them; a prompt is read in chunks between the steps. What a chat has read is kept (its state in the computer's memory, its keys on the card), so a
 // turn reads only what is new, and chats that begin with the same text share it. Built for one model: Ling-3.0-tiny, with SM_QWEN the small
 // Qwen3.5 (4: the 4B and FrogNano-4B; 2: the 2B), all of them in Q8_0, with SM_MINICPM5 MiniCPM5-15B-A2.5B in Q4_K_M, or
 // with SM_DORY Nemotron-Labs-Dory2.0-4B, whose middle layers are gone through 1 to 4 times, as each chat asks.
 //   small --serve --model FILE.gguf [--slots 6] [--context 131072] [--pool TOKENS]
+//     with --eyes MMPROJ.gguf [--sight 2048: the tokens of the largest picture], a model of the Qwen3.5 family sees pictures; --look FILE WIDTH HEIGHT OUT: a check,
+//     the numbers of a picture's tokens (raw RGB bytes in, 32-bit floats out)
 //   small --model FILE.gguf --ids FILE [--greedy N] [--copies K | --together] [--top FILE] | --ids FILE --score N [--windows W] [--each FILE]: the text's
 //   perplexity in windows of N, and the loss of every word.   --loops K: Dory's loops here (2)
 // Settings: SM_CHUNK (2048), SM_KEYS (2048, MiniCPM5 1024: keys a piece when reading), SM_KEEP_MIB (the card's memory left free, 300), SM_SNAPS (places to come back to, in the
 // computer's memory: 64 of 23 MiB for Ling, 32 of 57 MiB for the 4B), SM_LOOKUP (7: the most drafts a step a chat takes from its own text, 0 none), SM_WORDS=FILE
 // (the words of the draft layer, 32-bit numbers; without it there is no draft layer), SM_BETWEEN (4: steps of writing between two chunks of reading), SM_PROF=1
-// (where the time goes), SM_EXACT=1 (a check: prompts are read by the way of writing)
+// (where the time goes), SM_EXACT=1 (a check: prompts are read by the way of writing), SM_PICS (16: pictures whose numbers are remembered)
 // The protocol, a line each way (numbers as text). To the engine:
-//   G id tokens max temperature top_p top_k min_p seed marks stops guided [loops], then three lines: the tokens; the marks (places worth keeping); the stop tokens
+//   G id tokens max temperature top_p top_k min_p seed marks stops guided [loops [pictures]], then three lines: the tokens; the marks (places worth keeping); the stop
+//     tokens; and with pictures a fourth: number rows columns of each. A picture's number is negative and its own (made from its points); each of its rows x columns
+//     tokens is that number. Kept places are so found again with the same picture, and only with it
+//   P number rows columns, then a line: its points, 32 rows x 32 columns x 3 bytes in base64
 //   W id token                           the next token of a guided chat      C id   stop it
-// From it: READY slots context pool loops | R id tokens kept ms (the prompt is read) | T id token | K id token:value .. (a guided chat: the 64 best, choose) |
+// From it: READY slots context pool loops sight | N id number (that picture is needed) | R id tokens kept ms (the prompt is read) | T id token | K id token:value .. (a guided chat: the 64 best, choose) |
 // D id reason written ms drafted held (stop, length, cancelled, full, error) | E id text
 #include <poll.h>
 #include <unistd.h>
@@ -40,8 +45,18 @@ struct Snap {   // what was read up to a place: the tokens, the state (in the co
     long used = 0;
     int seen_by = 0, loops = 1;
 };
+struct Shot { int id, rows, cols; };                     // a picture of a request: its number, its size in tokens
+struct Spread { int at, rows, cols, from, id; };            // and in a chat: its first token, and where it turns from
+struct Sight {   // what is known of a picture: its points until it is looked at, then its tokens' numbers
+    int rows = 0, cols = 0;
+    std::vector<uint8_t> rgb;
+    std::vector<float> e;
+    long used = 0;
+};
 struct Ask {
     long id = 0;
+    std::vector<Shot> shots;
+    bool told = false;     // the picture it lacks was asked for
     std::vector<int> toks, marks, stops;
     int max = 0, top_k = 20, loops = 2;   // loops: of a model whose layers loop
     float temp = 1.f, top_p = 1.f, min_p = 0.f;
@@ -53,6 +68,7 @@ struct Chat {
     bool on = false, reading = false, waiting = false;   // waiting: for the choice of a token
     Ask a;
     std::vector<int> toks, pages;   // all its tokens; the pages of its keys
+    std::vector<Spread> runs;          // its pictures
     int fed = 0, wrote = 0, kept = 0, last_mark = 0, drafted = 0, held = 0;
     int seen_by = 0;                // the draft layer has the keys of the tokens before this one
     std::mt19937_64 rng;
@@ -84,13 +100,14 @@ public:
     double t_read = 0, t_write = 0;
     long n_read = 0, n_write = 0, n_steps = 0, n_draft = 0, n_held = 0;
 
-    Engine(const std::string& path, int slots_, int ctx_, long pool_tokens) : Model(path), slots(slots_), ctx(ctx_) {
+    Engine(const std::string& path, int slots_, int ctx_, long pool_tokens, const std::string& eyes = "", int sight = 2048) : Model(path), slots(slots_), ctx(ctx_) {
         const auto t0 = Clock::now();
         CHUNK = std::min(2048, std::max(64, env_i("SM_CHUNK", 2048))) / 64 * 64;
         KEYS = std::min(PG, std::max(256, env_i("SM_KEYS", Model::KEYS0))) / 32 * 32;
         if (slots < 1 || slots > MAXB) throw std::runtime_error("small: 1 to 8 slots");
         check();
         load();
+        if (!eyes.empty()) open_eyes(eyes, sight);
         memory(slots, ctx, lookup > 0 || DRAFTS);
         for (int k = 1; k <= Model::LOOPS; ++k)
             for (int t = 0; t <= MAXB; ++t) costs[k][t] = Model::guess(k, t);
@@ -108,12 +125,15 @@ public:
         for (int i = pool_pages - 1; i >= 0; --i) freep.push_back(i);
         chats.resize((size_t) slots);
         max_snaps = std::max(2, env_i("SM_SNAPS", CST > (8u << 20) ? 32 : 64));
-        fprintf(stderr, "small 0.5.0: %s, %d chats, %d positions each, room for %d in all; %.0f MiB on the card; ready in %.1f s\n", NAME, slots, ctx, positions(), used / 1048576., ms(t0) / 1000);
+        fprintf(stderr, "small 0.6.0: %s, %d chats, %d positions each, room for %d in all; %.0f MiB on the card; ready in %.1f s\n", NAME, slots, ctx, positions(), used / 1048576., ms(t0) / 1000);
     }
 
     int positions() const { return pool_pages / Model::per(2) * PG; }   // in all; of a model that loops, with two loops
 
     std::vector<Chat> chats;
+    std::map<int, Sight> sights;
+    bool lacks = false;                                                   // the request that was not admitted waits for a picture
+    std::function<void(long, int)> on_need;                               // a request needs a picture
     std::function<void(const Chat&, int)> on_token;                       // a word
     std::function<void(const Chat&, int)> on_choice;                      // a guided chat's best words are in this row
     std::function<void(const Chat&, double)> on_read;                     // the prompt is read, in ms
@@ -133,6 +153,7 @@ public:
         const int n = (int) a.toks.size();
         a.loops = std::min(Model::LOOPS, std::max(1, a.loops));
         if (n < 1 || n >= ctx) throw std::runtime_error("the prompt has " + std::to_string(n) + " tokens, the context is " + std::to_string(ctx));
+        std::vector<Spread> runs = pictures(a);
         const int per = Model::per(a.loops);   // pages for every PG positions
         const int all = std::min((n + PG) / PG + 1, (ctx + PG - 1) / PG);   // blocks of PG positions: for the prompt and a beginning of the reply
         if (all * per > pool_pages) throw std::runtime_error("no room for a prompt of " + std::to_string(n) + " tokens");
@@ -144,11 +165,20 @@ public:
             if (m > from && (Model::FREE || m == (int) z.toks.size())) b = &z, from = m;
         }
         if (b) b->used = ++tick;
+        lacks = false;
+        for (const Spread& r : runs) {
+            const auto z = sights.find(r.id);
+            if (z != sights.end()) { z->second.used = ++tick; continue; }
+            if (r.at + r.rows * r.cols <= from) continue;   // read before
+            lacks = true;
+            if (!a.told && on_need) on_need(a.id, r.id);
+        }
+        if (lacks) { a.told = true; return false; }
         const int whole = from / PG, need = (all - whole) * per;
         if (!room(need, b)) return false;
         Chat& c = chats[(size_t) i];
         c = Chat();
-        c.a = std::move(a), c.toks = c.a.toks, c.on = c.reading = true, c.fed = c.kept = c.last_mark = from, c.seen_by = b ? b->seen_by : 0, c.rng.seed(c.a.seed), c.t1 = Clock::now();
+        c.a = std::move(a), c.toks = c.a.toks, c.runs = std::move(runs), c.on = c.reading = true, c.fed = c.kept = c.last_mark = from, c.seen_by = b ? b->seen_by : 0, c.rng.seed(c.a.seed), c.t1 = Clock::now();
         float* mine = st + (size_t) i * CST;
         if (b) {
             for (int j = 0; j < whole * per; ++j) c.pages.push_back(b->pages[(size_t) j]), ++ref[(size_t) c.pages.back()];
@@ -183,6 +213,7 @@ public:
             room_ -= n;
         }
         if (S.empty()) return false;
+        see(S);
         const auto t0 = Clock::now();
         if (exact) {   // a check: the prompt by the way of writing, whose numbers are not rounded to 8 bits
             Chat& c = chats[(size_t) S[0].chat];
@@ -237,6 +268,7 @@ public:
             R.push_back(Row{i, n, 0, {c.toks.begin() + c.fed, c.toks.begin() + c.fed + n}}), left -= n;
         }
         if (R.empty()) return false;
+        see(R);
         catch_up(7);
         const auto t0 = Clock::now();
         if (Model::LOOPS > 1) {   // a step takes as long as its chat with the most loops
@@ -294,6 +326,21 @@ public:
         }
         return true;
     }
+    // a picture's points; the pictures that nobody reads now are forgotten, the oldest first, when there are too many
+    void show(int id, Sight&& z) {
+        if (sights.count(id)) return;
+        const size_t most = (size_t) std::max(1, env_i("SM_PICS", 16));
+        while (sights.size() >= most) {
+            auto b = sights.end();
+            for (auto k = sights.begin(); k != sights.end(); ++k) {
+                const bool needed = std::any_of(chats.begin(), chats.end(), [&](const Chat& c) { return c.on && std::any_of(c.runs.begin(), c.runs.end(), [&](const Spread& r) { return r.id == k->first; }); });
+                if (!needed && (b == sights.end() || k->second.used < b->second.used)) b = k;
+            }
+            if (b == sights.end()) break;
+            sights.erase(b);
+        }
+        z.used = ++tick, sights.emplace(id, std::move(z));
+    }
     // the token a guided chat was waiting for
     void choose(long id, int w) {
         for (int i = 0; i < slots; ++i) {
@@ -342,6 +389,21 @@ public:
             fprintf(stderr, "window %d: perplexity so far %.4f (%ld words)\n", w + 1, std::exp(sum / cnt_), cnt_);
         }
     }
+    // a check: the numbers of a picture's tokens, and how long they take
+    int look_at(const std::string& file, int width, int height, const std::string& to, int times) {
+        std::ifstream f(file, std::ios::binary);
+        std::vector<uint8_t> v((size_t) width * (size_t) height * 3);
+        if (!f.read((char*) v.data(), (std::streamsize) v.size())) throw std::runtime_error("small: " + file + " has not " + std::to_string(v.size()) + " bytes");
+        std::vector<float> e;
+        for (int i = 0; i < times; ++i) {
+            const auto t0 = Clock::now();
+            e = look(v.data(), height / 16, width / 16);
+            fprintf(stderr, "looked at %d x %d: %zu tokens in %.1f ms\n", width, height, e.size() / N, ms(t0));
+        }
+        std::ofstream(to, std::ios::binary).write((const char*) e.data(), (std::streamsize) (e.size() * 4));
+        report();
+        return 0;
+    }
     void report() {
         fprintf(stderr, "drafts %ld of %ld held, %ld passes of the draft layer; ", n_held, n_draft, n_pass);
         fprintf(stderr, "read %ld tokens, %.1f tok/s; wrote %ld tokens in %ld steps, %.1f tok/s, %.3f ms a step\n", n_read, n_read / std::max(1e-9, t_read) * 1e3, n_write, n_steps,
@@ -371,6 +433,48 @@ private:
     std::list<Snap> snaps;
     bool pinned = true;            // the states' places can still be had in locked memory
     std::vector<float*> spare;
+
+    // ---- pictures
+    std::vector<Spread> pictures(const Ask& a) const {   // where a request's pictures are
+        std::vector<Spread> r;
+        int less = 0;   // a picture of r x c tokens goes on by max(r, c) places
+        for (size_t i = 0; i < a.toks.size();) {
+            if (a.toks[i] >= 0) { ++i; continue; }
+            const auto z = std::find_if(a.shots.begin(), a.shots.end(), [&](const Shot& k) { return k.id == a.toks[i]; });
+            const size_t n = z == a.shots.end() ? 0 : (size_t) z->rows * (size_t) z->cols;
+            if (!n || i + n > a.toks.size() || std::any_of(a.toks.begin() + (long) i, a.toks.begin() + (long) (i + n), [&](int t) { return t != a.toks[i]; }) || !SEES || (long) n > see_most)
+                throw std::runtime_error("a picture that does not add up");
+            r.push_back(Spread{(int) i, z->rows, z->cols, (int) i - less, z->id});
+            less += (int) n - std::max(z->rows, z->cols), i += n;
+        }
+        return r;
+    }
+    static Tok turned(const Chat& c, int chat, int pos, int j, int pg) {
+        int p = pos;
+        for (const Spread& r : c.runs) {
+            if (pos < r.at) break;
+            const int n = r.rows * r.cols, i = pos - r.at;
+            if (i < n) return Tok{chat, pos, j, pg, r.from, r.from + i / r.cols, r.from + i % r.cols};
+            p -= n - std::max(r.rows, r.cols);
+        }
+        return Tok{chat, pos, j, pg, p, p, p};
+    }
+    const float* face(const Chat& c, int pos) const {   // the numbers of a picture's token
+        for (const Spread& r : c.runs)
+            if (pos >= r.at && pos < r.at + r.rows * r.cols) {
+                const auto z = sights.find(r.id);
+                return z == sights.end() || z->second.e.empty() ? nullptr : z->second.e.data() + (size_t) (pos - r.at) * N;
+            }
+        return nullptr;
+    }
+    void see(const std::vector<Row>& R) {   // the pictures these rows are about to read are looked at
+        for (const Row& r : R)
+            for (int t : r.t) {
+                if (t >= 0) continue;
+                Sight& z = sights.at(t);
+                if (z.e.empty()) z.e = look(z.rgb.data(), z.rows * 2, z.cols * 2), std::vector<uint8_t>().swap(z.rgb);
+            }
+    }
 
     // ---- the keys' pages and the places to come back to
     int page() {
@@ -482,7 +586,7 @@ private:
             if (e && most > 0) {
                 const double* h_ = chance[kind(z.same)], p = h_[0] / h_[1];
                 double q = p;
-                for (int i = 0; i < most; ++i, q *= p) z.t.push_back(c.toks[(size_t) (e + i)]), z.p.push_back(q);
+                for (int i = 0; i < most && c.toks[(size_t) (e + i)] >= 0; ++i, q *= p) z.t.push_back(c.toks[(size_t) (e + i)]), z.p.push_back(q);
             }
             if (drafts_on() && room_ > 0 && (z.t.empty() || z.p[0] < 0.8)) z = Can(), z.layer = true;
         }
@@ -506,7 +610,8 @@ private:
     }
     Pair pair(int i, int pos, int w, const float* from_, bool want) const {
         const Chat& c = chats[(size_t) i];
-        return Pair{i, pos, w, c.pages[(size_t) (pos / PG * Model::per(c.a.loops))], from_, &c.pages, want};
+        const int pg = c.pages[(size_t) (pos / PG * Model::per(c.a.loops))];
+        return Pair{i, pos, w, pg, from_, &c.pages, want, turned(c, i, pos, 0, pg), w < 0 ? face(c, pos) : nullptr};
     }
     // the draft layer's words for the chats of C that want them: a pass gives one to each; it goes on while the next are worth their time
     void guesses(const std::vector<Row>& R, std::vector<Can>& C, int writers, int left, double rate) {
@@ -600,7 +705,8 @@ private:
             w.S.push_back(Seg{r.chat, (int) w.K.size(), r.n, c.fed}), w.many |= r.n > 1, w.pages.push_back(&c.pages);
             for (int j = 0; j < r.n; ++j) {
                 const int pos = c.fed + j, t = (int) w.K.size(), a = (int) w.J.size();
-                w.K.push_back(Tok{r.chat, pos, j, c.pages[(size_t) (pos / PG * Model::per(c.a.loops))]}), w.I.push_back(r.t[(size_t) j]);
+                w.K.push_back(turned(c, r.chat, pos, j, c.pages[(size_t) (pos / PG * Model::per(c.a.loops))])), w.I.push_back(std::max(0, r.t[(size_t) j]));
+                if (r.t[(size_t) j] < 0) w.E.resize((size_t) t + 1, nullptr), w.E[(size_t) t] = face(c, pos);
                 if (Model::LOOPS > 1) w.L.push_back(c.a.loops), w.P.push_back(c.pages.data());
                 if (!jobs_) continue;
                 for (int k = 0; k <= pos; k += AKEYS) w.J.push_back(AJob{t, c.pages[(size_t) (k / PG * Model::per(c.a.loops))], k % PG, std::min(AKEYS, pos + 1 - k)});
@@ -622,6 +728,26 @@ static std::vector<int> numbers(const std::string& l) {
     }
     return v;
 }
+static bool points(const std::string& l, std::vector<uint8_t>& o) {   // base64; o has the size it must have
+    static const std::vector<int8_t> V = [] {
+        std::vector<int8_t> v(256, -1);
+        const char* a = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+        for (int i = 0; i < 64; ++i) v[(size_t) (uint8_t) a[i]] = (int8_t) i;
+        return v;
+    }();
+    size_t n = 0;
+    uint32_t w = 0;
+    int b = 0;
+    for (char c : l) {
+        const int v = V[(size_t) (uint8_t) c];
+        if (v < 0) break;
+        w = w << 6 | (uint32_t) v, b += 6;
+        if (b < 8) continue;
+        if (n == o.size()) return false;
+        o[n++] = (uint8_t) (w >> (b -= 8));
+    }
+    return n == o.size();
+}
 static int serve(Engine& E) {
     const int between = std::max(1, env_i("SM_BETWEEN", 4));
     auto say = [](const std::string& t) {
@@ -641,20 +767,24 @@ static int serve(Engine& E) {
     };
     E.on_read = [&](const Chat& c, double t) { out += "R " + std::to_string(c.a.id) + " " + std::to_string(c.a.toks.size()) + " " + std::to_string(c.kept) + " " + std::to_string(t) + "\n"; };
     E.on_done = [&](const Chat& c, const char* why, double t) { out += "D " + std::to_string(c.a.id) + " " + why + " " + std::to_string(c.wrote) + " " + std::to_string(t) + " " + std::to_string(c.drafted) + " " + std::to_string(c.held) + "\n"; };
-    say("READY " + std::to_string(E.slots) + " " + std::to_string(E.ctx) + " " + std::to_string(E.positions()) + " " + std::to_string(Model::LOOPS) + "\n");
+    E.on_need = [&](long id, int p) { out += "N " + std::to_string(id) + " " + std::to_string(p) + "\n"; };
+    say("READY " + std::to_string(E.slots) + " " + std::to_string(E.ctx) + " " + std::to_string(E.positions()) + " " + std::to_string(Model::LOOPS) + " " + std::to_string(E.see_most) + "\n");
     std::list<Ask> wait;
     std::vector<std::string> lines;
     bool open = true;
+    size_t looked = 0;   // of what came in: no end of a line before this
     while (open || E.busy() || !wait.empty()) {
         // what came in
         while (open) {
             pollfd f{0, POLLIN, 0};
-            if (::poll(&f, 1, E.active() || !wait.empty() || !lines.empty() ? 0 : 1000) <= 0) break;
+            if (::poll(&f, 1, E.active() || !lines.empty() || (!wait.empty() && !E.lacks) ? 0 : 1000) <= 0) break;
             char b[65536];
             const ssize_t n = ::read(0, b, sizeof b);
             if (n <= 0) { open = false; break; }
             in.append(b, (size_t) n);
-            for (size_t e; (e = in.find('\n')) != std::string::npos; in.erase(0, e + 1)) lines.push_back(in.substr(0, e));
+            size_t from = 0;
+            for (size_t e; (e = in.find('\n', std::max(from, looked))) != std::string::npos; from = e + 1) lines.push_back(in.substr(from, e - from));
+            in.erase(0, from), looked = in.size();
         }
         size_t at = 0;
         while (at < lines.size()) {
@@ -664,6 +794,7 @@ static int serve(Engine& E) {
             if (what == "C") {
                 long id;
                 z >> id;
+                E.lacks = false;   // the one that waited for a picture may be gone
                 wait.remove_if([&](const Ask& a) { if (a.id == id) out += "D " + std::to_string(id) + " cancelled 0 0\n"; return a.id == id; });
                 for (int i = 0; i < E.slots; ++i)
                     if (E.chats[(size_t) i].on && E.chats[(size_t) i].a.id == id) E.finish(i, "cancelled");
@@ -673,16 +804,34 @@ static int serve(Engine& E) {
                 int w;
                 if (z >> id >> w) E.choose(id, w);
                 ++at;
+            } else if (what == "P") {
+                if (at + 2 > lines.size()) break;
+                int id = 0;
+                Sight v;
+                z >> id >> v.rows >> v.cols;
+                if (id < 0 && v.rows > 0 && v.cols > 0 && (long) v.rows * v.cols <= E.see_most) {
+                    v.rgb.resize((size_t) v.rows * (size_t) v.cols * 32 * 32 * 3);
+                    if (points(lines[at + 1], v.rgb)) E.show(id, std::move(v));
+                    else if (E.lacks && !wait.empty()) out += "E " + std::to_string(wait.front().id) + " a picture without all its points\n", wait.pop_front(), E.lacks = false;
+                }
+                at += 2;
             } else if (what == "G") {
                 if (at + 4 > lines.size()) break;
                 Ask a;
-                size_t n, m, k;
+                size_t n, m, k, shots = 0;
                 z >> a.id >> n >> a.max >> a.temp >> a.top_p >> a.top_k >> a.min_p >> a.seed >> m >> k >> a.guided;
                 if (int l; z >> l) a.loops = l;
+                if (size_t l; z >> l) shots = l;
+                if (shots && at + 5 > lines.size()) break;
+                if (shots) {
+                    const std::vector<int> v = numbers(lines[at + 4]);
+                    for (size_t i = 0; i + 3 <= v.size(); i += 3) a.shots.push_back(Shot{v[i], v[i + 1], v[i + 2]});
+                }
                 a.toks = numbers(lines[at + 1]), a.marks = numbers(lines[at + 2]), a.stops = numbers(lines[at + 3]), a.t0 = Clock::now();
-                const bool bad = a.toks.size() != n || a.marks.size() != m || a.stops.size() != k || std::any_of(a.toks.begin(), a.toks.end(), [](int t) { return t < 0 || t >= VOCAB; });
+                const bool bad = a.toks.size() != n || a.marks.size() != m || a.stops.size() != k || a.shots.size() != shots ||
+                                 std::any_of(a.toks.begin(), a.toks.end(), [&](int t) { return t >= VOCAB || (t < 0 && !shots); });
                 if (bad) out += "E " + std::to_string(a.id) + " a request that does not add up\n"; else wait.push_back(std::move(a));
-                at += 4;
+                at += shots ? 5 : 4;
             } else ++at;
         }
         lines.erase(lines.begin(), lines.begin() + (long) at);
@@ -690,7 +839,7 @@ static int serve(Engine& E) {
             const long id = wait.front().id;
             try {
                 if (!E.admit(wait.front())) {
-                    if (!E.busy()) throw std::runtime_error("no room");
+                    if (!E.busy() && !E.lacks) throw std::runtime_error("no room");
                     break;
                 }
             } catch (const std::exception& e) { out += "E " + std::to_string(id) + " " + e.what() + "\n"; }
@@ -706,7 +855,8 @@ static int serve(Engine& E) {
 }  // namespace sm
 
 int main(int argc, char** argv) try {
-    std::string model, ids, top, each;
+    std::string model, ids, top, each, eyes, shot, seen;
+    int width = 0, height = 0, sight = 2048;
     int slots = 0, ctx = 131072, greedy = 64, copies = 1, score = 0, windows = 8, loops = 2;
     long pool = 0;
     bool srv = false, together = false;   // together: the file's prompts at once, a chat each
@@ -727,6 +877,9 @@ int main(int argc, char** argv) try {
         else if (a == "--windows") windows = std::stoi(v());
         else if (a == "--each") each = v();
         else if (a == "--loops") loops = std::stoi(v());
+        else if (a == "--eyes") eyes = v();
+        else if (a == "--sight") sight = std::stoi(v());
+        else if (a == "--look") shot = v(), width = std::stoi(v()), height = std::stoi(v()), seen = v();
         else throw std::runtime_error("small: what is " + a);
     }
     if (model.empty()) throw std::runtime_error("small --serve --model FILE.gguf | --model FILE.gguf --ids FILE [--greedy N]");
@@ -734,10 +887,12 @@ int main(int argc, char** argv) try {
     std::vector<std::vector<int>> P;   // a line a prompt
     for (std::string l; std::getline(f, l);)
         if (auto v = sm::numbers(l); !v.empty()) P.push_back(v);
-    if (P.empty() && !srv) throw std::runtime_error("small: no tokens in " + ids);
+    if (P.empty() && !srv && shot.empty()) throw std::runtime_error("small: no tokens in " + ids);
     if (together) copies = (int) P.size();
-    sm::Engine E(model, slots ? slots : srv ? 6 : copies, ctx, pool);
+    if (!eyes.empty() && !sm::Engine::SEES) throw std::runtime_error("small: this model has no eyes");
+    sm::Engine E(model, slots ? slots : srv ? 6 : copies, ctx, pool, eyes, sight);
     if (srv) return sm::serve(E);
+    if (!shot.empty()) return E.look_at(shot, width, height, seen, copies);
     if (score) {
         E.score(P[0], score, windows, each, loops);
         return 0;

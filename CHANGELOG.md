@@ -1,11 +1,22 @@
 # Changelog
 
+## 0.8.0 - 2027-01-01
+
+**The small engine sees pictures, and remembers twice as much.** `engine-small` 0.6.0 and its server 0.7.0; the other engines are those of 0.7.0.
+
+- **Pictures for Qwen3.5-2B and 4B** (`--eyes`): screenshots in, text or places to click out. On 24 things to click in six screenshots of 1920 points: 20 right, llama.cpp 20; an answer in
+  2.49 s instead of 4.38. The eyes' weights stay in the computer's memory. [More](docs/SMALL_ENGINE.md#pictures)
+- **Keys in 8 bits** for the Qwen3.5 family and MiniCPM5: about half the memory for what was read, the same perplexity. [More](docs/SMALL_ENGINE.md#keys-in-8-bits)
+  Six chats of Qwen3.5-4B share 542,720 positions instead of 268,288 in the same 15.5 GiB; those of Qwen3.5-2B take 8,428 MiB instead of 13,842.
+- **Long prompts read faster** by the Qwen3.5 family: 130,000 tokens at 648 tokens/s instead of 591 with the 4B, at 1,652 instead of 1,486 with the 2B.
+- **Errors corrected:** old numbers in memory after the last key of a page; a second of waiting before a request that had already come.
+- **Known limits:** MiniCPM5-15B reads long prompts 8 to 17% slower than in 0.7.0; the eyes of Qwen3.5-9B are wider and are refused; no video; pictures were tried on one machine, one run each.
+
 ## 0.7.0 - 2027-01-01
 
 **Small helpers, several at a time, on one card.** A new engine, `engine-small` 0.5.0, writes for up to 8 conversations together on one Tesla P40. Six models run on it, and twelve
 small models were measured. The engines of 0.6.0 for larger models are unchanged, except `engine-dense` (below).
 
-<!-- HELPERS -->
 llama.cpp → **`engine-small`**:
 
 | Model | One chat, tok/s | Six chats, in all | Six agents reading 7,500 tokens each | Searches in code right |
@@ -16,7 +27,6 @@ llama.cpp → **`engine-small`**:
 | **Ling-3.0-tiny** | 95.5 → **168.1** | 178.3 → **421.2** | 106.5 s → **14.7 s** | 7 of 12, thinking |
 | **MiniCPM5-15B** | 72.3 → **102.9** | 187.4 → **289.0** | 113.2 s → **26.9 s** | 11 of 12, thinking |
 | **Dory 2.0-4B, 2 loops** | 30.0 → **54.4** | 141.4 → **221.6** | 54.3 s → **39.2 s** | 9 of 12, thinking |
-<!-- /HELPERS -->
 
 - **One step for all the chats.** The weights are read once for up to 8 tokens, of one chat or of eight. FrogNano-4B: 16.4 ms a step with one chat, 22.8 ms with six.
 - **Nothing is read twice.** The state of every chat is kept in the computer's memory, its keys on the card in pages that chats can share. llama.cpp often read these models'

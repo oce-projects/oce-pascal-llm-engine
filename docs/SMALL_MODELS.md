@@ -41,13 +41,13 @@ Tokens a second, temperature 0.
 |---|---:|---:|---:|---:|
 | Qwen3.5-2B, Q8_0 | 98.3 | 95.2 | 93.4 | 95.1 |
 | Qwen3.5-2B, Q8_0, **engine-dense** | 239.9 | 283.8 | 150.8 | 430.8 |
-| Qwen3.5-2B, Q8_0, **engine-small** | 254.3 | 297.4 | 159.3 | 420.0 |
+| Qwen3.5-2B, Q8_0, **engine-small** | 244.9 | 316.3 | 161.6 | 424.3 |
 | Qwen3.5-4B, Q8_0 | 49.6 | 49.2 | 49.1 | 48.1 |
 | Qwen3.5-4B, Q8_0, **engine-dense** | 132.7 | 149.9 | 81.7 | 216.8 |
-| Qwen3.5-4B, Q8_0, **engine-small** | 136.1 | 154.2 | 83.3 | 191.5 |
+| Qwen3.5-4B, Q8_0, **engine-small** | 141.4 | 165.2 | 84.6 | 220.0 |
 | FrogNano-4B-2609, Q8_0 | 49.4 | 49.1 | 49.4 | 48.8 |
 | FrogNano-4B-2609, Q8_0, **engine-dense** | 138.8 | 151.2 | 82.9 | 222.0 |
-| FrogNano-4B-2609, Q8_0, **engine-small** | 139.2 | 159.3 | 83.6 | 212.2 |
+| FrogNano-4B-2609, Q8_0, **engine-small** | 137.0 | 160.3 | 83.2 | 215.3 |
 | Ling-3.0-tiny, Q8_0 | 95.5 | 102.2 | 91.3 | 99.4 |
 | Ling-3.0-tiny, Q8_0, **engine-small** | 168.1 | 177.5 | 154.1 | 281.4 |
 | LFM2.5-8B-A1B, Q8_0 | 115.7 | 115.7 | 115.5 | 113.6 |
@@ -56,7 +56,7 @@ Tokens a second, temperature 0.
 | Spark-X2.6-4B, Q8_0 | 47.2 | 45.4 | 43.7 | 44.2 |
 | Mellum2.1-12B-A2.5B-Instruct, Q8_0 | 76.2 | 76.4 | 76.4 | 73.1 |
 | MiniCPM5-15B-A2.5B, Q4_K_M | 72.3 | 72.3 | 72.3 | 69.2 |
-| MiniCPM5-15B-A2.5B, Q4_K_M, **engine-small** | 102.9 | 108.6 | 100.6 | 160.8 |
+| MiniCPM5-15B-A2.5B, Q4_K_M, **engine-small** | 102.3 | 110.2 | 101.4 | 215.8 |
 | Nemotron-Labs-Dory2.0-4B, Q8_0, **llama.cpp, NVIDIA's branch** | 30.0 | 30.9 | 29.0 | 30.4 |
 | Nemotron-Labs-Dory2.0-4B, Q8_0, **engine-small** | 54.4 | 58.0 | 49.3 | 153.1 |
 | Villanova2-15B-A3B, Q6_K | 56.5 | 56.0 | 56.4 | 55.8 |
@@ -69,18 +69,18 @@ Tokens a second; between brackets the seconds before the first word. The same te
 |---|---:|---:|---:|---:|
 | Qwen3.5-2B, Q8_0 | 3,362 (4.9 s) | 1,838 (32.6 s) | 1,050 (124.0 s) | 1.65 |
 | Qwen3.5-2B, Q8_0, **engine-dense** | 4,072 (4.1 s) | 2,416 (24.8 s) | 1,443 (90.2 s) | 1.11 |
-| Qwen3.5-2B, Q8_0, **engine-small** | 3,873 (4.3 s) | 2,411 (24.9 s) | 1,486 (87.6 s) | 1.27 |
+| Qwen3.5-2B, Q8_0, **engine-small** | 4,120 (4.0 s) | 2,648 (22.6 s) | 1,652 (78.8 s) | 1.10 |
 | Qwen3.5-4B, Q8_0 | 1,360 (12.2 s) | 717 (83.5 s) | 403 (323.0 s) | 3.94 |
 | Qwen3.5-4B, Q8_0, **engine-dense** | 1,594 (10.4 s) | 932 (64.3 s) | 557 (233.8 s) | 2.82 |
-| Qwen3.5-4B, Q8_0, **engine-small** | 1,622 (10.2 s) | 977 (61.4 s) | 591 (220.1 s) | 2.88 |
+| Qwen3.5-4B, Q8_0, **engine-small** | 1,719 (9.6 s) | 1,058 (56.6 s) | 648 (200.7 s) | 2.63 |
 | FrogNano-4B-2609, Q8_0 | 1,366 (12.1 s) | 720 (83.2 s) | 403 (322.6 s) | 3.85 |
-| FrogNano-4B-2609, Q8_0, **engine-small** | 1,610 (10.3 s) | 975 (61.5 s) | 591 (220.3 s) | 2.91 |
+| FrogNano-4B-2609, Q8_0, **engine-small** | 1,725 (9.6 s) | 1,059 (56.6 s) | 647 (201.2 s) | 2.97 |
 | Ling-3.0-tiny, Q8_0 | 1,084 (15.5 s) | 369 (164.5 s) | - | 7.22 |
 | Ling-3.0-tiny, Q8_0, **engine-small** | 3,473 (4.8 s) | 1,741 (34.9 s) | - | 1.75 |
 | LFM2.5-8B-A1B, Q8_0 | 3,449 (4.6 s) * | 1,880 (29.3 s) * | 1,027 (120.5 s) * | 1.42 |
 | Spark-X2.6-4B, Q8_0 | 1,079 (15.9 s) | 595 (103.6 s) | 339 (397.3 s) | 4.95 |
 | MiniCPM5-15B-A2.5B, Q4_K_M | 880 (18.0 s) | 348 (157.9 s) | - | 6.98 |
-| MiniCPM5-15B-A2.5B, Q4_K_M, **engine-small** | 1,710 (9.2 s) | 812 (67.6 s) | 422 (292.2 s) | 3.15 |
+| MiniCPM5-15B-A2.5B, Q4_K_M, **engine-small** | 1,567 (10.1 s) | 699 (78.5 s) | 352 (349.8 s) | 3.73 |
 | Nemotron-Labs-Dory2.0-4B, Q8_0, **llama.cpp, NVIDIA's branch** | 1,020 (16.0 s) | 677 (87.3 s) | 431 (298.8 s) | 4.01 |
 | Nemotron-Labs-Dory2.0-4B, Q8_0, **engine-small** | 1,261 (12.9 s) | 802 (73.6 s) | 502 (256.5 s) | 3.43 |
 
@@ -94,13 +94,13 @@ Writing only, 400 tokens each: tokens a second of all the chats together.
 |---|---:|---:|---:|---:|
 | Qwen3.5-2B, Q8_0 | 95.0 | 170.4 | 268.3 | 320.4 |
 | Qwen3.5-2B, Q8_0, **engine-dense** | 149.3 | 156.9 | 153.3 | 155.1 |
-| Qwen3.5-2B, Q8_0, **engine-small** | 152.2 | 252.2 | 407.6 | 499.3 |
+| Qwen3.5-2B, Q8_0, **engine-small** | 161.2 | 264.5 | 415.9 | 503.5 |
 | Qwen3.5-4B, Q8_0 | 48.9 | 89.2 | 134.2 | 180.6 |
 | Qwen3.5-4B, Q8_0, **engine-dense** | 79.5 | 79.6 | 79.5 | 79.9 |
-| Qwen3.5-4B, Q8_0, **engine-small** | 79.7 | 138.9 | 209.9 | 248.4 |
+| Qwen3.5-4B, Q8_0, **engine-small** | 77.3 | 135.2 | 213.1 | 249.6 |
 | FrogNano-4B-2609, Q8_0 | 48.1 | 88.7 | 142.7 | 172.6 |
 | FrogNano-4B-2609, Q8_0, **engine-dense** | 75.5 | 78.3 | 80.7 | 80.6 |
-| FrogNano-4B-2609, Q8_0, **engine-small** | 77.0 | 136.2 | 206.2 | 249.2 |
+| FrogNano-4B-2609, Q8_0, **engine-small** | 78.3 | 137.7 | 211.3 | 250.4 |
 | Ling-3.0-tiny, Q8_0 | 76.3 | 128.5 | 192.8 | 178.3 |
 | Ling-3.0-tiny, Q8_0, **engine-small** | 155.9 | 232.0 | 346.8 | 421.2 |
 | LFM2.5-8B-A1B, Q8_0 | 112.8 | 163.3 | 208.2 | 206.6 |
@@ -109,7 +109,7 @@ Writing only, 400 tokens each: tokens a second of all the chats together.
 | Spark-X2.6-4B, Q8_0 | 51.7 | 97.4 | 165.3 | 214.5 |
 | Mellum2.1-12B-A2.5B-Instruct, Q8_0 | 74.7 | 110.3 | 138.6 | 185.7 |
 | MiniCPM5-15B-A2.5B, Q4_K_M | 67.6 | 117.7 | 159.5 | 187.4 |
-| MiniCPM5-15B-A2.5B, Q4_K_M, **engine-small** | 98.6 | 154.5 | 234.6 | 289.0 |
+| MiniCPM5-15B-A2.5B, Q4_K_M, **engine-small** | 100.0 | 154.9 | 234.8 | 286.9 |
 | Nemotron-Labs-Dory2.0-4B, Q8_0, **llama.cpp, NVIDIA's branch** | 32.0 | 63.2 | 108.9 | 141.4 |
 | Nemotron-Labs-Dory2.0-4B, Q8_0, **engine-small** | 49.2 | 93.8 | 170.3 | 221.6 |
 | Villanova2-15B-A3B, Q6_K | 53.3 | 78.7 | 98.8 | 107.0 |
@@ -120,13 +120,13 @@ Each chat with about 7,000 tokens of its own to read and 300 to write: seconds u
 |---|---:|---:|---:|---:|
 | Qwen3.5-2B, Q8_0 | 5.2 | 8.9 | 17.6 | 26.8 |
 | Qwen3.5-2B, Q8_0, **engine-dense** | 3.5 | 7.0 | 13.8 | 20.2 |
-| Qwen3.5-2B, Q8_0, **engine-small** | 3.4 | 5.6 | 10.1 | 13.4 |
+| Qwen3.5-2B, Q8_0, **engine-small** | 3.3 | 5.4 | 9.7 | 12.8 |
 | Qwen3.5-4B, Q8_0 | 10.7 | 19.1 | 40.4 | 63.1 |
 | Qwen3.5-4B, Q8_0, **engine-dense** | 7.6 | 15.5 | 30.4 | 44.9 |
-| Qwen3.5-4B, Q8_0, **engine-small** | 7.5 | 12.0 | 23.4 | 32.8 |
+| Qwen3.5-4B, Q8_0, **engine-small** | 7.6 | 13.3 | 22.9 | 32.9 |
 | FrogNano-4B-2609, Q8_0 | 10.9 | 18.2 | 40.4 | 68.9 |
 | FrogNano-4B-2609, Q8_0, **engine-dense** | 7.8 | 15.0 | 31.9 | 45.9 |
-| FrogNano-4B-2609, Q8_0, **engine-small** | 7.2 | 12.5 | 23.9 | 32.8 |
+| FrogNano-4B-2609, Q8_0, **engine-small** | 7.4 | 12.1 | 22.2 | 28.9 |
 | Ling-3.0-tiny, Q8_0 | 7.9 | 17.7 | 54.1 | 106.5 |
 | Ling-3.0-tiny, Q8_0, **engine-small** | 3.6 | 6.3 | 10.9 | 14.7 |
 | LFM2.5-8B-A1B, Q8_0 | 4.6 | 8.0 | 18.2 | 30.1 |
@@ -135,7 +135,7 @@ Each chat with about 7,000 tokens of its own to read and 300 to write: seconds u
 | Spark-X2.6-4B, Q8_0 | 15.5 | 24.9 | 53.1 | 81.8 |
 | Mellum2.1-12B-A2.5B-Instruct, Q8_0 | 10.2 | 21.0 | 45.5 | 72.2 |
 | MiniCPM5-15B-A2.5B, Q4_K_M | 10.3 | 22.4 | 60.7 | 113.2 |
-| MiniCPM5-15B-A2.5B, Q4_K_M, **engine-small** | 6.4 | 11.2 | 19.6 | 26.9 |
+| MiniCPM5-15B-A2.5B, Q4_K_M, **engine-small** | 6.4 | 11.2 | 19.5 | 26.8 |
 | Nemotron-Labs-Dory2.0-4B, Q8_0, **llama.cpp, NVIDIA's branch** | 15.8 | 33.7 | 57.2 | 54.3 |
 | Nemotron-Labs-Dory2.0-4B, Q8_0, **engine-small** | 11.0 | 17.5 | 29.2 | 39.2 |
 | Villanova2-15B-A3B, Q6_K | 12.0 | 21.5 | 42.6 | 54.4 |
@@ -216,13 +216,13 @@ Twelve questions whose answer is one value in one file (a limit, a default, a na
 |---|---:|---:|---:|
 | Qwen3.5-2B, Q8_0 | 262,144 | 1 | 5,732 |
 | Qwen3.5-2B, Q8_0, **engine-dense** | 262,144 | 1 | 5,716 |
-| Qwen3.5-2B, Q8_0, **engine-small** | 131,072 | 6 | 13,842 |
+| Qwen3.5-2B, Q8_0, **engine-small** | 131,072 | 6 | 8,428 |
 | Qwen3.5-4B, Q8_0 | 262,144 | 1 | 13,328 |
 | Qwen3.5-4B, Q8_0, **engine-dense** | 262,144 | 1 | 14,800 |
-| Qwen3.5-4B, Q8_0, **engine-small** | 131,072 | 6 | 15,908 |
+| Qwen3.5-4B, Q8_0, **engine-small** | 131,072 | 6 | 15,896 |
 | FrogNano-4B-2609, Q8_0 | 131,072 | 6 | 9,708 |
 | FrogNano-4B-2609, Q8_0, **engine-dense** | 131,072 | 1 | 10,160 |
-| FrogNano-4B-2609, Q8_0, **engine-small** | 131,072 | 6 | 15,908 |
+| FrogNano-4B-2609, Q8_0, **engine-small** | 131,072 | 6 | 15,896 |
 | Ling-3.0-tiny, Q8_0 | 131,072 | 6 | 9,824 |
 | Ling-3.0-tiny, Q8_0, **engine-small** | 131,072 | 6 | 14,914 |
 | LFM2.5-8B-A1B, Q8_0 | 131,072 | 6 | 11,094 |
@@ -231,17 +231,20 @@ Twelve questions whose answer is one value in one file (a limit, a default, a na
 | Spark-X2.6-4B, Q8_0 | 131,072 | 6 | 10,414 |
 | Mellum2.1-12B-A2.5B-Instruct, Q8_0 | 65,536 | 6 | 14,224 |
 | MiniCPM5-15B-A2.5B, Q4_K_M | 131,072 | 6 | 13,900 |
-| MiniCPM5-15B-A2.5B, Q4_K_M, **engine-small** | 131,072 | 6 | 15,908 |
+| MiniCPM5-15B-A2.5B, Q4_K_M, **engine-small** | 131,072 | 6 | 15,898 |
 | Nemotron-Labs-Dory2.0-4B, Q8_0, **llama.cpp, NVIDIA's branch** | 98,304 | 6 | 8,244 |
 | Nemotron-Labs-Dory2.0-4B, Q8_0, **engine-small** | 131,072 | 6 | 15,573 |
 | Villanova2-15B-A3B, Q6_K | 98,304 | 6 | 16,764 |
 
 ## Notes
 
+- **Qwen3.5-2B, Q8_0, engine-small:** speeds of 0.6.0; its small jobs and its searches were done with 0.3.0. Again with 0.6.0, all with reasoning: 68 of 99 small jobs, 5 of 12 searches.
+- **Qwen3.5-4B, Q8_0, engine-small:** speeds of 0.6.0; its small jobs and its searches were done with 0.3.0. Again with 0.6.0, all with reasoning: 88 of 99 small jobs, 4 of 12 searches.
+- **FrogNano-4B-2609, Q8_0, engine-small:** speeds of 0.6.0; its small jobs and its searches were done with 0.3.0. Again with 0.6.0, all with reasoning: 88 of 99 small jobs, 11 of 12 searches.
 - **LFM2.5-8B-A1B, Q8_0:** it reasons before every answer: all its small jobs were done with reasoning on.
 - **Spark-X2.6-4B, Q8_0:** its reasoning, where it was on, was set to low effort.
 - **MiniCPM5-15B-A2.5B, Q4_K_M:** a file of 4 bits: with 8 it does not fit beside the other programs on the card. Its searches were done one at a time: six together, in one shared context, wrote less than a word a second each.
-- **MiniCPM5-15B-A2.5B, Q4_K_M, engine-small:** 62 of its 81 expert matrices stay in the file's 4-bit numbers, the rest goes to 8 bits; the speech programs were on the card.
+- **MiniCPM5-15B-A2.5B, Q4_K_M, engine-small:** speeds of 0.6.0; its small jobs and its searches were done with 0.4.0. 62 of its 81 expert matrices stay in the file's 4-bit numbers, the rest goes to 8 bits; the speech programs were on the card.
 - **Nemotron-Labs-Dory2.0-4B, Q8_0, llama.cpp, NVIDIA's branch:** with 2 loops; NVIDIA's branch of llama.cpp: the main one does not know this model yet.
 - **Nemotron-Labs-Dory2.0-4B, Q8_0, engine-small:** with 2 loops; its small jobs were done with reasoning, at most 4,096 tokens of it. With 1 and 4 loops: [its section](SMALL_ENGINE.md#dory-20-more-loops-for-hard-work-fewer-for-easy-work).
 - **Villanova2-15B-A3B, Q6_K:** with reasoning its small jobs go much better: 79 of 99 right, and 20 of the 24 invoices; but it gives up early when it searches.

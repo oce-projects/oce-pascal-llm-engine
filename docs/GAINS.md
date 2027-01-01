@@ -20,15 +20,15 @@ A Python module of 900 tokens, temperature 0.
 | Groot-19B-A3B | 2 | 56.6 | **196.4** | **3.5 times** |
 | Qwen3-Coder-Next | 2 | 43.8 | **143.6** | **3.3 times** |
 | Qwen3-Next-80B-A3B | 2 | 45.8 | **149.3** | **3.3 times** |
-| FrogNano-4B, one card | 1 | 49.4 | **139.2** | **2.8 times** |
-| Qwen3.5-4B, one card | 1 | 49.6 | **136.1** | **2.7 times** |
-| Qwen3.5-2B, one card | 1 | 98.3 | **254.3** | **2.6 times** |
+| Qwen3.5-4B, one card | 1 | 49.6 | **141.4** | **2.9 times** |
+| FrogNano-4B, one card | 1 | 49.4 | **137.0** | **2.8 times** |
 | Qwen3.6-35B-A3B, one card | 1 | 57.6 | **147.7** | **2.6 times** |
+| Qwen3.5-2B, one card | 1 | 98.3 | **244.9** | **2.5 times** |
 | Mistral 5 Nano 95B-A7B | 3, then 2 | 33.7 | **76.3** | **2.3 times** |
 | GPT-OSS 120B | 3 | 53.0 | **98.9** | **1.9 times** |
 | Dory 2.0-4B, 2 loops, one card | 1 | 30.0 | **54.4** | **1.8 times** |
 | Ling-3.0-tiny, one card | 1 | 95.5 | **168.1** | **1.8 times** |
-| MiniCPM5-15B-A2.5B, 4 bits, one card | 1 | 72.3 | **102.9** | **1.4 times** |
+| MiniCPM5-15B-A2.5B, 4 bits, one card | 1 | 72.3 | **102.3** | **1.4 times** |
 | GPT-OSS 20B, one card | 1 | 75.4 | **88.0** | **1.2 times** |
 | Qwen3.8-27B | 2 | - | **57.4** | - |
 | Qwen3.8-27B, three cards | 3 | - | **66.5** | - |
@@ -45,15 +45,15 @@ A new prompt, none of it in the cache.
 | Groot-19B-A3B | 1,690 | **2,755** | 1,058 | **1,768** |
 | Qwen3-Coder-Next | 1,210 | **1,493** | 807 | **1,068** |
 | Qwen3-Next-80B-A3B | 1,245 | **1,571** | 825 | **1,105** |
-| FrogNano-4B, one card | 1,366 | **1,610** | 720 | **975** |
-| Qwen3.5-4B, one card | 1,360 | **1,622** | 717 | **977** |
-| Qwen3.5-2B, one card | 3,362 | **3,873** | 1,838 | **2,411** |
+| Qwen3.5-4B, one card | 1,360 | **1,719** | 717 | **1,058** |
+| FrogNano-4B, one card | 1,366 | **1,725** | 720 | **1,059** |
 | Qwen3.6-35B-A3B, one card | 881 | **1,343** | - | **862** |
+| Qwen3.5-2B, one card | 3,362 | **4,120** | 1,838 | **2,648** |
 | Mistral 5 Nano 95B-A7B | 512 | **1,075** | 384 | **1,049** |
 | GPT-OSS 120B | 1,024 | **1,177** | 741 | **777** |
 | Dory 2.0-4B, 2 loops, one card | 1,020 | **1,261** | 677 | **802** |
 | Ling-3.0-tiny, one card | 1,084 | **3,473** | 369 | **1,741** |
-| MiniCPM5-15B-A2.5B, 4 bits, one card | 880 | **1,710** | 348 | **812** |
+| MiniCPM5-15B-A2.5B, 4 bits, one card | 880 | **1,567** | 348 | **699** |
 | GPT-OSS 20B, one card | 925 | **1,429** | - | **788** |
 | Qwen3.8-27B | - | **580** | - | **433** |
 | Qwen3.8-27B, three cards | - | **696** | - | **496** |
@@ -183,23 +183,6 @@ Recurrent layers, attention heads, rows of every expert and output words are all
 | Prompt of 60,000 tokens | 825.2 | 1,104.6 | **1.3 times** |
 | Prompt of 130,000 tokens | 510.6 | - | - |
 
-### FrogNano-4B, one card
-
-Q8_0, 4.6 GB. dense; 24 recurrent layers, 8 of attention; a fine-tune of Qwen3.5-4B by Microsoft, listed as a model of its own. Engine: engine-small. State: works; perplexity as llama.cpp, [small jobs](SMALL_MODELS.md) checked, the 270 questions not run.
-
-Nothing to divide. Alone, the gain comes from the draft layer in the file; with several chats, from reading the weights once for all of them: six chats write 249 tokens/s together, 173 with llama.cpp ([small models](SMALL_MODELS.md)).
-
-| | Before | After | Gain |
-|---|---:|---:|---:|
-| Python module | 49.4 | 139.2 | **2.8 times** |
-| JavaScript | 49.1 | 159.3 | **3.2 times** |
-| Italian text | 49.4 | 83.6 | **1.7 times** |
-| Python, thinking first | 49.3 | 142.8 | **2.9 times** |
-| Edit of a file | 48.8 | 212.2 | **4.3 times** |
-| Prompt of 20,000 tokens | 1,366.5 | 1,610.5 | **1.2 times** |
-| Prompt of 60,000 tokens | 719.8 | 975.0 | **1.4 times** |
-| Prompt of 130,000 tokens | 403.4 | 590.8 | **1.5 times** |
-
 ### Qwen3.5-4B, one card
 
 Q8_0, 4.5 GB. dense; 24 recurrent layers, 8 of attention. Engine: engine-small. State: works; [small jobs](SMALL_MODELS.md) checked, the 270 questions not run.
@@ -208,31 +191,31 @@ The same program as FrogNano-4B.
 
 | | Before | After | Gain |
 |---|---:|---:|---:|
-| Python module | 49.6 | 136.1 | **2.7 times** |
-| JavaScript | 49.2 | 154.2 | **3.1 times** |
-| Italian text | 49.1 | 83.3 | **1.7 times** |
-| Python, thinking first | 49.3 | 135.2 | **2.7 times** |
-| Edit of a file | 48.1 | 191.5 | **4.0 times** |
-| Prompt of 20,000 tokens | 1,360.3 | 1,621.6 | **1.2 times** |
-| Prompt of 60,000 tokens | 717.4 | 976.8 | **1.4 times** |
-| Prompt of 130,000 tokens | 402.9 | 591.2 | **1.5 times** |
+| Python module | 49.6 | 141.4 | **2.9 times** |
+| JavaScript | 49.2 | 165.2 | **3.4 times** |
+| Italian text | 49.1 | 84.6 | **1.7 times** |
+| Python, thinking first | 49.3 | 108.9 | **2.2 times** |
+| Edit of a file | 48.1 | 220.0 | **4.6 times** |
+| Prompt of 20,000 tokens | 1,360.3 | 1,718.9 | **1.3 times** |
+| Prompt of 60,000 tokens | 717.4 | 1,058.5 | **1.5 times** |
+| Prompt of 130,000 tokens | 402.9 | 648.4 | **1.6 times** |
 
-### Qwen3.5-2B, one card
+### FrogNano-4B, one card
 
-Q8_0, 2.0 GB. dense; 18 recurrent layers, 6 of attention. Engine: engine-small. State: works; [small jobs](SMALL_MODELS.md) checked, the 270 questions not run.
+Q8_0, 4.6 GB. dense; 24 recurrent layers, 8 of attention; a fine-tune of Qwen3.5-4B by Microsoft, listed as a model of its own. Engine: engine-small. State: works; perplexity as llama.cpp, [small jobs](SMALL_MODELS.md) checked, the 270 questions not run.
 
-The same engine with a smaller shape.
+Nothing to divide. Alone, the gain comes from the draft layer in the file; with several chats, from reading the weights once for all of them: six chats write 250 tokens/s together, 173 with llama.cpp ([small models](SMALL_MODELS.md)).
 
 | | Before | After | Gain |
 |---|---:|---:|---:|
-| Python module | 98.3 | 254.3 | **2.6 times** |
-| JavaScript | 95.2 | 297.4 | **3.1 times** |
-| Italian text | 93.4 | 159.3 | **1.7 times** |
-| Python, thinking first | 97.8 | 258.9 | **2.6 times** |
-| Edit of a file | 95.1 | 420.0 | **4.4 times** |
-| Prompt of 20,000 tokens | 3,361.7 | 3,873.4 | **1.2 times** |
-| Prompt of 60,000 tokens | 1,838.5 | 2,411.3 | **1.3 times** |
-| Prompt of 130,000 tokens | 1,049.8 | 1,485.7 | **1.4 times** |
+| Python module | 49.4 | 137.0 | **2.8 times** |
+| JavaScript | 49.1 | 160.3 | **3.3 times** |
+| Italian text | 49.4 | 83.2 | **1.7 times** |
+| Python, thinking first | 49.3 | 136.0 | **2.8 times** |
+| Edit of a file | 48.8 | 215.3 | **4.4 times** |
+| Prompt of 20,000 tokens | 1,366.5 | 1,724.8 | **1.3 times** |
+| Prompt of 60,000 tokens | 719.8 | 1,059.4 | **1.5 times** |
+| Prompt of 130,000 tokens | 403.4 | 646.9 | **1.6 times** |
 
 ### Qwen3.6-35B-A3B, one card
 
@@ -250,6 +233,23 @@ Nothing to divide between cards. Both halves of the engine run on one card, in o
 | Prompt of 20,000 tokens | 880.8 | 1,343.0 | **1.5 times** |
 | Prompt of 60,000 tokens | - | 862.3 | - |
 | Prompt of 130,000 tokens | - | 525.3 | - |
+
+### Qwen3.5-2B, one card
+
+Q8_0, 2.0 GB. dense; 18 recurrent layers, 6 of attention. Engine: engine-small. State: works; [small jobs](SMALL_MODELS.md) checked, the 270 questions not run.
+
+The same engine with a smaller shape.
+
+| | Before | After | Gain |
+|---|---:|---:|---:|
+| Python module | 98.3 | 244.9 | **2.5 times** |
+| JavaScript | 95.2 | 316.3 | **3.3 times** |
+| Italian text | 93.4 | 161.6 | **1.7 times** |
+| Python, thinking first | 97.8 | 242.8 | **2.5 times** |
+| Edit of a file | 95.1 | 424.3 | **4.5 times** |
+| Prompt of 20,000 tokens | 3,361.7 | 4,119.5 | **1.2 times** |
+| Prompt of 60,000 tokens | 1,838.5 | 2,647.7 | **1.4 times** |
+| Prompt of 130,000 tokens | 1,049.8 | 1,652.3 | **1.6 times** |
 
 ### Mistral 5 Nano 95B-A7B
 
@@ -329,14 +329,14 @@ Nothing to divide. 62 of its 81 expert matrices are used in the 4-bit numbers of
 
 | | Before | After | Gain |
 |---|---:|---:|---:|
-| Python module | 72.3 | 102.9 | **1.4 times** |
-| JavaScript | 72.3 | 108.6 | **1.5 times** |
-| Italian text | 72.3 | 100.6 | **1.4 times** |
-| Python, thinking first | 71.7 | 100.7 | **1.4 times** |
-| Edit of a file | 69.2 | 160.8 | **2.3 times** |
-| Prompt of 20,000 tokens | 880.1 | 1,710.4 | **1.9 times** |
-| Prompt of 60,000 tokens | 347.6 | 812.1 | **2.3 times** |
-| Prompt of 130,000 tokens | - | 421.6 | - |
+| Python module | 72.3 | 102.3 | **1.4 times** |
+| JavaScript | 72.3 | 110.2 | **1.5 times** |
+| Italian text | 72.3 | 101.4 | **1.4 times** |
+| Python, thinking first | 71.7 | 105.7 | **1.5 times** |
+| Edit of a file | 69.2 | 215.8 | **3.1 times** |
+| Prompt of 20,000 tokens | 880.1 | 1,566.8 | **1.8 times** |
+| Prompt of 60,000 tokens | 347.6 | 699.1 | **2.0 times** |
+| Prompt of 130,000 tokens | - | 352.2 | - |
 
 ### GPT-OSS 20B, one card
 

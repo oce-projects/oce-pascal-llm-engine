@@ -19,11 +19,11 @@ Memory is what the engine took on each card, other programs taken off. It includ
 |---|---|---:|---:|
 | one P40 | Qwen3.6-35B-A3B, 3 and 4 bits | 147.7 | 22.9 |
 | one P40 | GPT-OSS 20B | 88.0 | 14.6 |
-| one P40 | Qwen3.5-2B, 8 bits, six chats at a time | 254.3 | 13.5 |
+| one P40 | Qwen3.5-2B, 8 bits, six chats at a time | 244.9 | 8.2 |
 | one P40 | Ling-3.0-tiny, 8 bits, six chats at a time | 168.1 | 14.6 |
-| one P40 | FrogNano-4B, 8 bits, six chats at a time | 139.2 | 15.5 |
-| one P40 | Qwen3.5-4B, 8 bits, six chats at a time | 136.1 | 15.5 |
-| one P40 | MiniCPM5-15B, 4 bits, six chats at a time | 102.9 | 15.5 |
+| one P40 | Qwen3.5-4B, 8 bits, six chats at a time | 141.4 | 15.5 |
+| one P40 | FrogNano-4B, 8 bits, six chats at a time | 137.0 | 15.5 |
+| one P40 | MiniCPM5-15B, 4 bits, six chats at a time | 102.3 | 15.5 |
 | one P40 | Dory 2.0-4B, 2 loops, 8 bits, six chats at a time | 54.4 | 15.2 |
 | one P40 | Unlimited-OCR-2, reading pages | [0.44 to 3.3 s a page](OCR.md) | 12.3 |
 | two P40 | Qwen3.6-35B-A3B, 8 bits | 225 | 21.5 + 21.5 |

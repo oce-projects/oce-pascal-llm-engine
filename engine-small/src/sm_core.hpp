@@ -63,6 +63,7 @@ struct Work {   // tokens for the card: of one chat or of several, each chat's o
     std::vector<int2> R;
     bool many = false;      // a chat has more than one token here
     std::vector<const std::vector<int>*> pages;   // each segment's chat's pages of keys
+    std::vector<const float*> E;   // where the numbers of a picture's tokens are (null: a word); empty when there is no picture
 };
 
 struct Pair {   // for the draft layer: token w at pos of a chat, and where the last state of the token before it is
@@ -70,6 +71,8 @@ struct Pair {   // for the draft layer: token w at pos of a chat, and where the 
     const float* from;
     const std::vector<int>* pages;
     bool want;   // the next word, too; else keys and values only
+    Tok at;            // its place on the card, and where it turns to
+    const float* e;    // a picture's token: its numbers
 };
 struct Guess {
     int chat = 0, w = 0;
@@ -80,6 +83,8 @@ class Core {
 public:
     const bool prof = env_i("SM_PROF", 0) != 0, exact = env_i("SM_EXACT", 0) != 0;
     int pool_pages = 0;
+    static constexpr bool SEES = false;   // a model with eyes says so (qwen_eye.hpp)
+    static constexpr int see_most = 0;
     static constexpr int TB = 8, TOPN = 64;   // the card's lists of a row: 8, each the best 64 of its eighth of the words
     explicit Core(const std::string& path) : g(path) {
         CU(cudaSetDevice(0));
@@ -98,6 +103,8 @@ public:
 
 protected:
     static constexpr size_t UP = 8u << 20;
+    void open_eyes(const std::string&, int) {}
+    std::vector<float> look(const uint8_t*, int, int) { throw std::runtime_error("small: this model has no eyes"); }
     GgufMin g;
     cudaStream_t s = nullptr;
     cublasHandle_t h = nullptr;

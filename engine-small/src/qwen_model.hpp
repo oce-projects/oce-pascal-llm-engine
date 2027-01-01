@@ -1,8 +1,7 @@
 // qwen_model.hpp: the small models of the Qwen3.5 family (GGUF architecture qwen35, all matrices Q8_0) for engine-small: the file, the memory, a step of
 // writing, a chunk of reading, and the draft layer that the file holds
 #pragma once
-#include "qw_kern.cuh"
-#include "sm_core.hpp"
+#include "qwen_eye.hpp"
 
 namespace sm {
 struct Layer {
@@ -12,7 +11,7 @@ struct Layer {
     float *n1 = nullptr, *n2 = nullptr, *qn = nullptr, *kn = nullptr;
     Gdn G{};
 };
-class Model : public Core {
+class Model : public Eyes {
 public:
 #if SM_QWEN == 4
     static constexpr const char *NAME = "Qwen3.5-4B's shape", *ARCH = "qwen35";
@@ -25,7 +24,7 @@ public:
     static constexpr double COST[MAXB + 1] = {0, 9.5, 10., 10.5, 11., 11.5, 12., 13., 14.};
 #endif
     static constexpr bool FREE = false;                   // a chat can go back only to where its recurrent states were kept
-    static constexpr int KEYS0 = 2048;                    // keys a piece when reading, unless SM_KEYS says otherwise
+    static constexpr int KEYS0 = 2048;                    // not used: reading goes over all the keys at once
     static constexpr bool DRAFTS = true;
     static constexpr int LOOPS = 1;                       // every layer once
     static constexpr int per(int) { return 1; }           // pages for every PG positions
@@ -33,7 +32,7 @@ public:
     static constexpr size_t TAIL = (size_t) RH * N;   // floats a chat keeps besides its recurrent layers': the last states of its last 16 tokens
 
 protected:
-    using Core::Core;
+    using Eyes::Eyes;
     std::vector<Layer> L;
     Layer M;                       // the draft layer
     Q8 eh, mkv, dhead;             // its joint of a pair; its rows of keys and values alone; the words it may say
@@ -43,11 +42,11 @@ protected:
     size_t mjobs = 0, CST = 0;     // CST: floats a chat keeps
     float* nout = nullptr;
     float2 *cs = nullptr, *gb = nullptr;
-    float *st, *x, *y, *part, *p, *f1, *f2, *f3, *o, *q, *hid, *xd, *sel, *bq, *bk, *bv, *bs, *bo, *ba, *bm, *bz, *bM, *bZ, *ja, *jsu, *jmx, *my = nullptr, *ml = nullptr;
+    float *st, *x, *y, *part, *p, *f1, *f2, *f3, *o, *qd, *hid, *xd, *sel, *ja, *jsu, *jmx, *my = nullptr, *ml = nullptr;
     float* hist = nullptr;         // the recurrent layers' states after every token of a step
-    int8_t* xi;
+    int8_t *xi, *q;
     int2* rg;
-    int *ids, *row;
+    int *ids, *row, *pgs;
     Tok* tk;
     Seg* sg;
     AJob* jobs;
@@ -56,6 +55,13 @@ protected:
     int np = 0;
 
     bool drafts_on() const { return !dvoc.empty(); }
+    std::vector<const float*> pe;   // as Work::E, of the draft layer's pairs
+    void faces(const std::vector<const float*>& E) {   // a picture's tokens: their numbers in the place of a word's
+        for (size_t a = 0, b; a < E.size(); a = b) {
+            for (b = a + 1; b < E.size() && E[a] && E[b] == E[b - 1] + N; ++b) {}
+            if (E[a]) CU(cudaMemcpyAsync(x + a * N, E[a], (b - a) * N * 4, cudaMemcpyHostToDevice, s));
+        }
+    }
     // the last state of a chat's token at pos
     float* last(int chat, int pos) const { return st + (size_t) chat * CST + (size_t) nrec * LS + (size_t) ((pos + RH) % RH) * N; }
 
@@ -69,17 +75,25 @@ protected:
         for (Layer& l : L)
             if (l.rec) l.G.st = st + (size_t) l.k * LS, l.G.cs = CST;
         const size_t T = CHUNK, W = std::max({FD, 2 * N, DV, DQ});
-        x = get<float>(T * N), y = get<float>(T * N), part = get<float>(T * N), p = get<float>(T * std::max(RIN, RATT));
-        f1 = get<float>(T * DK), f2 = get<float>(T * DK), f3 = get<float>(T * DV), gb = get<float2>(T * NVH), o = get<float>(T * std::max(DV, DQ));
-        q = get<float>(T * DQ), hid = get<float>(T * FD), xi = get<int8_t>(T * W), xd = get<float>(T * W / 32);
+        mjobs = (size_t) MAXB * ((ctx + AKEYS - 1) / AKEYS);   // every token of a step may look at a whole context
+        auto share = [&](char* base) {   // what is empty between two steps: the eyes work there, too
+            size_t n = 0;
+            auto take = [&](auto*& t, size_t k) { t = (std::remove_reference_t<decltype(t)>) (base + n), n = up256(n + k * sizeof(*t)); };
+            take(x, T * N), take(y, T * N), take(part, T * N), take(f1, T * DK), take(f2, T * DK), take(f3, T * DV), take(gb, T * NVH), take(o, T * std::max(DV, DQ));
+            take(q, T * DQ), take(qd, T * DQ / 32), take(hid, T * FD), take(xi, T * W), take(xd, T * W / 32);
+            const size_t a = n, R = std::max(RIN, RATT);
+            take(p, T * R);
+            const size_t end = n;
+            n = up256(a + MAXB * R * 4);   // a step has no more than 8 rows of p: after them, what each of its jobs found
+            take(ja, mjobs * DQ), take(jsu, mjobs * QH), take(jmx, mjobs * QH);
+            return std::max(n, end);
+        };
+        arena_bytes = std::max(share(nullptr), see_most ? plan(4 * see_most).bytes : 0), arena = get<char>(arena_bytes), share(arena);
         tk = get<Tok>(T), sg = get<Seg>(MAXB), ids = get<int>(T), row = get<int>(MAXB), from = get<const float*>(T);
         logit = get<float>((size_t) MAXB * VOCAB), sel = get<float>((size_t) MAXB * N);
         top = get<unsigned long long>((size_t) MAXB * TB * TOPN), over = get<int>(1);
-        // reading: a piece of KEYS keys for a whole chunk
-        bq = get<float>(T * DQ), bk = get<float>((size_t) KEYS * KVG * VD), bv = get<float>((size_t) KEYS * KVG * VD), bs = get<float>((size_t) KEYS * QH * T);
-        bo = get<float>(T * DQ), ba = get<float>(T * DQ), bm = get<float>(T * QH), bz = get<float>(T * QH), bM = get<float>(T * QH), bZ = get<float>(T * QH);
-        mjobs = (size_t) MAXB * ((ctx + AKEYS - 1) / AKEYS);   // every token of a step may look at a whole context
-        jobs = get<AJob>(mjobs), rg = get<int2>(MAXB), ja = get<float>(mjobs * DQ), jsu = get<float>(mjobs * QH), jmx = get<float>(mjobs * QH);
+        pgs = get<int>((size_t) MAXB * ((ctx + PG - 1) / PG + 1));
+        jobs = get<AJob>(mjobs), rg = get<int2>(MAXB);
         if (!drafts_on()) return;
         np = ((int) dvoc.size() + 1023) / 1024;
         my = get<float>((size_t) MAXB * N), ml = get<float>((size_t) MAXB * dvoc.size()), pc = get<dn::Piece>((size_t) MAXB * np);
@@ -100,6 +114,7 @@ protected:
         const int nj = (int) W.J.size(), ns_ = (int) W.S.size();
         mark("");
         k_embed<<<T, JT, 0, s>>>(emb.q, emb.s, ids, x);
+        faces(W.E);
         k_join<false><<<T, JT, 0, s>>>(nullptr, nullptr, nullptr, nullptr, x, L[0].n1, y);
         mark("w start");
         for (int l = 0; l < NL; ++l) {
@@ -114,9 +129,9 @@ protected:
                 mark("w norm");
             } else {
                 few<T>(A.in, y, N, p, RATT, "w in, attention");
-                k_gq_in<<<dim3(QH + 2 * KVG, T), VD, 0, s>>>(p, tk, A.qn, A.kn, cs, false, q, at(A.k));
+                k_gq_in<<<dim3(QH + 2 * KVG, T), VD, 0, s>>>(p, tk, A.qn, A.kn, cs, false, q, qd, at(A.k));
                 mark("w queries");
-                k_gq_att<<<dim3(KVG, nj), 256, 0, s>>>(jobs, q, at(A.k), ja, jsu, jmx);
+                k_gq_att<<<dim3(KVG, nj), 256, 0, s>>>(jobs, q, qd, at(A.k), ja, jsu, jmx);
                 mark("w attention");
                 k_gq_out<<<dim3(QH, T), VD, 0, s>>>(rg, nullptr, ja, jsu, jmx, p, o);
                 mark("w att. together");
@@ -135,8 +150,12 @@ protected:
         const int T = (int) W.K.size(), ns_ = (int) W.S.size();
         hat = 0;
         up(tk, W.K.data(), W.K.size()), up(sg, W.S.data(), W.S.size()), up(ids, W.I.data(), W.I.size());
+        std::vector<int> all, from_;   // the segments' pages, one after the other
+        for (const std::vector<int>* v : W.pages) from_.push_back((int) all.size()), all.insert(all.end(), v->begin(), v->end());
+        up(pgs, all.data(), all.size());
         mark("");
         k_embed<<<T, JT, 0, s>>>(emb.q, emb.s, ids, x);
+        faces(W.E);
         k_join<false><<<T, JT, 0, s>>>(nullptr, nullptr, nullptr, nullptr, x, L[0].n1, y);
         mark("r start");
         for (int l = 0; l < NL; ++l) {
@@ -153,9 +172,14 @@ protected:
                 mark("r norm");
             } else {
                 many(A.in, T, xi, xd, p, "r in, attention");
-                k_gq_in<<<dim3(QH + 2 * KVG, T), VD, 0, s>>>(p, tk, A.qn, A.kn, cs, false, q, at(A.k));
+                k_gq_in<<<dim3(QH + 2 * KVG, T), VD, 0, s>>>(p, tk, A.qn, A.kn, cs, false, q, qd, at(A.k));
                 mark("r queries");
-                for (int j = 0; j < ns_; ++j) attend(A, W.S[(size_t) j], *W.pages[(size_t) j]);
+                for (int j = 0; j < ns_; ++j) {
+                    const Seg& z = W.S[(size_t) j];
+                    const size_t t0 = (size_t) z.t0;
+                    k_gq_read<2><<<dim3((z.n + 3) / 4, KVG), 128, 0, s>>>(q + t0 * DQ, qd + t0 * (DQ / 32), at(A.k), pgs + from_[(size_t) j], z.n, z.pos, p + t0 * RATT, o + t0 * DQ);
+                }
+                mark("r attention");
             }
             i8(o, A.out.cols, T, xi, xd);
             many(A.out, T, xi, xd, part, "r back");
@@ -174,34 +198,16 @@ protected:
         for (const Tok& t : W.K) F.push_back(t.j ? y + (F.size() - 1) * N : last(t.chat, t.pos - 1));
         up(from, F.data(), F.size());
         k_embed<<<T, JT, 0, s>>>(emb.q, emb.s, ids, x);
+        faces(W.E);
         k_pair<<<dim3(T, 2), JT, 0, s>>>(x, from, ne, nh, p);
         i8(p, 2 * N, T, xi, xd);
         many(eh, T, xi, xd, x, "r draft layer");
         k_join<false><<<T, JT, 0, s>>>(nullptr, nullptr, nullptr, nullptr, x, M.n1, part);
         i8(part, N, T, xi, xd);
         many(mkv, T, xi, xd, p, "r draft layer");
-        k_gq_in<<<dim3(2 * KVG, T), VD, 0, s>>>(p, tk, M.qn, M.kn, cs, true, nullptr, at(M.k));
+        k_gq_in<<<dim3(2 * KVG, T), VD, 0, s>>>(p, tk, M.qn, M.kn, cs, true, nullptr, nullptr, at(M.k));
         for (const Seg& z : W.S) CU(cudaMemcpyAsync(last(z.chat, z.pos + z.n - 1), y + (size_t) (z.t0 + z.n - 1) * N, N * 4, cudaMemcpyDeviceToDevice, s));
         mark("r draft layer");
-    }
-    // the attention of a segment over all the keys up to its own, KEYS at a time
-    void attend(Layer& A, const Seg& z, const std::vector<int>& pages) {
-        const float one = 1.f, zero = 0.f, *p_ = p + (size_t) z.t0 * RATT, scale = KSC;
-        const int n = z.n, end = z.pos + n;
-        k_gq_turn<<<dim3(QH, n), VD, 0, s>>>(q + (size_t) z.t0 * DQ, n, bq);
-        for (int k0 = 0; k0 < end; k0 += KEYS) {
-            const int nk = std::min(KEYS, end - k0);
-            k_gq_open<<<dim3((nk + 31) / 32, 2 * KVG), 256, 0, s>>>(at(A.k) + pages[(size_t) (k0 / PG)] * PAGE, k0 % PG, nk, bk, bv);
-            mark("r keys, values");
-            CB(cublasSgemmStridedBatched(h, CUBLAS_OP_T, CUBLAS_OP_N, nk, HPG * n, VD, &scale, bk, VD, (long long) nk * VD, bq, VD, (long long) HPG * n * VD, &zero, bs, nk, (long long) HPG * n * nk, KVG));
-            mark("r scores");
-            k_soft<<<QH * n, 256, 0, s>>>(bs, n, nk, k0, z.pos, bm, bz);
-            mark("r weights");
-            CB(cublasSgemmStridedBatched(h, CUBLAS_OP_N, CUBLAS_OP_N, VD, HPG * n, nk, &one, bv, VD, (long long) nk * VD, bs, nk, (long long) HPG * n * nk, &zero, bo, VD, (long long) HPG * n * VD, KVG));
-            k_acc<<<QH * n, VD, 0, s>>>(bo, bm, bz, k0 == 0, ba, bM, bZ);
-            mark("r values");
-        }
-        k_gq_done<<<dim3(QH, n), VD, 0, s>>>(ba, bZ, n, p_, o + (size_t) z.t0 * DQ);
     }
 
     // ---- the draft layer, up to 8 pairs: their keys and values, and the next words of those that want them (the best of its words, and its chance)
@@ -212,9 +218,11 @@ protected:
         std::vector<AJob> J;
         std::vector<int2> R;
         std::vector<Guess> G;
+        pe.clear();
         for (const Pair& a : P) {
             const int t = (int) K.size(), j0 = (int) J.size();
-            K.push_back(Tok{a.chat, a.pos, 0, a.page}), I.push_back(a.w), F.push_back(a.from);
+            K.push_back(a.at), I.push_back(std::max(0, a.w)), F.push_back(a.from);
+            if (a.e) pe.resize((size_t) t + 1, nullptr), pe[(size_t) t] = a.e;
             if (!a.want) continue;
             for (int k = 0; k <= a.pos; k += AKEYS) J.push_back(AJob{t, (*a.pages)[(size_t) (k / PG)], k % PG, std::min(AKEYS, a.pos + 1 - k)});
             R.push_back(make_int2(j0, (int) J.size())), Rw.push_back(t), G.push_back(Guess{a.chat});
@@ -234,7 +242,7 @@ protected:
             default: first<8>(!G.empty());
         }
         if (!G.empty()) {
-            k_gq_att<<<dim3(KVG, (int) J.size()), 256, 0, s>>>(jobs, q, at(M.k), ja, jsu, jmx);
+            k_gq_att<<<dim3(KVG, (int) J.size()), 256, 0, s>>>(jobs, q, qd, at(M.k), ja, jsu, jmx);
             k_gq_out<<<dim3(QH, (int) G.size()), VD, 0, s>>>(rg, row, ja, jsu, jmx, p, o);
             for (size_t i = 0; i < G.size(); ++i)
                 if ((int) i != Rw[i]) CU(cudaMemcpyAsync(x + i * N, x + (size_t) Rw[i] * N, N * 4, cudaMemcpyDeviceToDevice, s));
@@ -273,11 +281,12 @@ protected:
     template <int T>
     void first(bool want) {
         k_embed<<<T, JT, 0, s>>>(emb.q, emb.s, ids, x);
+        faces(pe);
         k_pair<<<dim3(T, 2), JT, 0, s>>>(x, from, ne, nh, p);
         few<T>(eh, p, 2 * N, x, N, "d pair");
         k_join<false><<<T, JT, 0, s>>>(nullptr, nullptr, nullptr, nullptr, x, M.n1, y);
         few<T>(want ? M.in : mkv, y, N, p, want ? RATT : 2 * KVG * VD, "d in");
-        k_gq_in<<<dim3(want ? QH + 2 * KVG : 2 * KVG, T), VD, 0, s>>>(p, tk, M.qn, M.kn, cs, !want, q, at(M.k));
+        k_gq_in<<<dim3(want ? QH + 2 * KVG : 2 * KVG, T), VD, 0, s>>>(p, tk, M.qn, M.kn, cs, !want, q, qd, at(M.k));
         mark("d in");
     }
     template <int T>

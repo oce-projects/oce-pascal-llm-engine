@@ -19,12 +19,12 @@ encoder on the second card ([how](OCR.md#pictures-for-qwen4)). All the others re
 | **Qwen3-Coder-Next**, 3 and 4 bits | experts | `engine-q4e` | 43.8 | **143.6** | not run |
 | **GPT-OSS 120B**, MXFP4, three cards | experts | `engine-oss` | 53.0 | **98.9** | not run |
 | **GPT-OSS 20B**, MXFP4, one card | experts | `engine-oss` | 75.4 | **88.0** | not run |
-| **Qwen3.5-2B**, Q8_0, one card | dense | `engine-small` | 98.3 | **254.3** | not run |
+| **Qwen3.5-2B**, Q8_0, one card | dense | `engine-small` | 98.3 | **244.9** | not run |
 | **Ling-3.0-tiny**, Q8_0, one card | experts | `engine-small` | 95.5 | **168.1** | not run |
-| **MiniCPM5-15B**, Q4_K_M, one card | experts | `engine-small` | 72.3 | **102.9** | not run |
-| **FrogNano-4B**, Q8_0, one card | dense | `engine-small` | 49.4 | **139.2** | not run |
+| **MiniCPM5-15B**, Q4_K_M, one card | experts | `engine-small` | 72.3 | **102.3** | not run |
+| **FrogNano-4B**, Q8_0, one card | dense | `engine-small` | 49.4 | **137.0** | not run |
 | **Dory 2.0-4B, 2 loops**, NVIDIA's 16 bits cut to 8, one card | dense, looped | `engine-small` | 30.0 | **54.4** | not run |
-| **Qwen3.5-4B**, Q8_0, one card | dense | `engine-small` | 49.6 | **136.1** | not run |
+| **Qwen3.5-4B**, Q8_0, one card | dense | `engine-small` | 49.6 | **141.4** | not run |
 | **Qwen3.8-27B**, Q8_0, two cards | dense | `engine-dense` | - | **57.4** | not run |
 | Qwen3.8-27B, Q8_0, three cards | dense | `engine-dense` | - | **66.5** | not run |
 | Mistral 5 Nano 95B-A7B, MXFP4 | experts | another one, [below](#mistral-5-nano-the-original-projects-engine) | 33.7 | 76.3 | not run |
