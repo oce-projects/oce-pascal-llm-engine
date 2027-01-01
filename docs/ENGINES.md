@@ -7,7 +7,7 @@ flowchart TD
   M{Your model} -->|Qwen4, Qwen3.6, Qwen3-Next, Coder-Next, Ornith, Groot| Q[engine-q4e]
   M -->|GPT-OSS 20B, 120B| O[engine-oss]
   M -->|Qwen3.8-27B, dense| D[engine-dense]
-  M -->|FrogNano-4B, Qwen3.5 2B and 4B, Ling-3.0-tiny, MiniCPM5-15B, Dory 2.0-4B| L[engine-small]
+  M -->|FrogNano-4B, OpenFrogNano, OCC, Qwen3.5 2B and 4B, Ling-3.0-tiny, MiniCPM5-15B, Dory 2.0-4B| L[engine-small]
   M -->|Unlimited-OCR-2, pages| R[engine-ocr]
   C[engine-common: shared kernels] --> O
   C --> D
@@ -24,7 +24,7 @@ flowchart TD
 | `engine-q4e` | 0.5.0 | Qwen4-35B-A3B, Qwen3.6-35B-A3B, Qwen3-Next-80B and models of the same shapes | 1 or 2 | the draft layer in the file, copies |
 | `engine-oss` | 0.2.0 | GPT-OSS 20B and 120B | 1 to 3 | a DFlash model, copies |
 | `engine-dense` | 0.4.0 | Qwen3.8-27B; Qwen3.5-2B and 4B, FrogNano-4B, one conversation at a time | 1 to 3 | the draft layer in the file, copies |
-| `engine-small` | 0.6.0 | FrogNano-4B, Qwen3.5-2B and 4B (with pictures), Ling-3.0-tiny, MiniCPM5-15B-A2.5B, Dory 2.0-4B, **up to 8 conversations together** | 1 | the draft layer in the file, copies |
+| `engine-small` | 0.6.2 | FrogNano-4B, OpenFrogNano-4B, OCC-4B, Qwen3.5-2B and 4B (with pictures), Holo-3.1-9B, Ling-3.0-tiny, MiniCPM5-15B-A2.5B, Dory 2.0-4B, **up to 8 conversations together** | 1 | the draft layer in the file, copies |
 | `engine-ocr` | 0.2.0 | Unlimited-OCR-2 | 1 | none: many pages advance together |
 
 `engine-common` holds the kernels that `engine-oss` and `engine-dense` share: attention, products, exchange, DFlash. It is not a program.
@@ -43,7 +43,7 @@ One command each, in the image of [SETUP](SETUP.md), with `ARCH=sm_61` for a P40
 | Qwen3-Next-80B-A3B | `Q4E_NVFLAGS=-DQ4E_QWEN3NEXT B=$PWD/engine-q4e/build-qwen3-next bash engine-q4e/build.sh` | `p40-2x-qwen3-next-iq3s.json` |
 | Qwen3-Coder-Next | the same build | `p40-2x-qwen3-coder-next-iq3s.json` |
 | Qwen3.8-27B | `bash engine-dense/build.sh` | `p40-2x-qwen38-q8.json`, `p40-3x-qwen38-q8.json` |
-| FrogNano-4B, Qwen3.5-2B and 4B, Ling-3.0-tiny, MiniCPM5-15B-A2.5B, Dory 2.0-4B | `bash engine-small/build.sh` | options of its server: [engine-small](SMALL_ENGINE.md#start-it) |
+| FrogNano-4B, OpenFrogNano-4B, OCC-4B, Qwen3.5-2B and 4B, Holo-3.1-9B, Ling-3.0-tiny, MiniCPM5-15B-A2.5B, Dory 2.0-4B | `bash engine-small/build.sh` | options of its server: [engine-small](SMALL_ENGINE.md#start-it) |
 | Qwen3.5-4B with `engine-dense` | `DN_NVFLAGS="-DDN_N=2560 -DDN_FF=9216 -DDN_NVH=32 -DDN_QH=16 -DDN_KVG=4 -DDN_NL=32 -DDN_VOCAB=248320" B=$PWD/engine-dense/build-qwen35-4b bash engine-dense/build.sh` | `p40-1x-qwen35-4b-q8.json` |
 | Qwen3.5-2B with `engine-dense` | `DN_NVFLAGS="-DDN_N=2048 -DDN_FF=6144 -DDN_NVH=16 -DDN_QH=8 -DDN_KVG=2 -DDN_NL=24 -DDN_VOCAB=248320" B=$PWD/engine-dense/build-qwen35-2b bash engine-dense/build.sh` | `p40-1x-qwen35-2b-q8.json` |
 | GPT-OSS 20B and 120B | `bash engine-oss/build.sh` | options of its server, below |

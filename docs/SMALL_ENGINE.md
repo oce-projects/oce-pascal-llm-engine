@@ -8,6 +8,9 @@ call tools and answer a bigger model. Measured on 1 January 2027 on one machine,
 | [FrogNano-4B](https://huggingface.co/microsoft/FrogNano-4B-2609) | Apache 2.0 | dense, 3 layers of 4 recurrent | `build/qwen4b` |
 | [Qwen3.5-4B](https://huggingface.co/Qwen/Qwen3.5-4B) | Apache 2.0 | the same shape | `build/qwen4b` |
 | [Qwen3.5-2B](https://huggingface.co/Qwen/Qwen3.5-2B) | Apache 2.0 | the same shape, smaller | `build/qwen2b` |
+| [OpenFrogNano-4B](https://huggingface.co/Tiiny/OpenFrogNano-4B) | Apache 2.0 | the same shape; its file has no draft layer | `build/qwen4b` |
+| [OCC-4B](https://huggingface.co/occ-ai/OCC-4B) | Apache 2.0 | the same shape | `build/qwen4b` |
+| [Holo-3.1-9B](https://huggingface.co/Hcompany/Holo-3.1-9B) | Apache 2.0 | the shape of Qwen3.5-9B; no draft layer; not advised, [why](SMALL_MODELS.md#notes) | `build/qwen9b` |
 | [Ling-3.0-tiny](https://huggingface.co/inclusionAI/Ling-3.0-tiny) | MIT | experts, 3 layers of 4 recurrent | `build/ling` |
 | [MiniCPM5-15B-A2.5B](https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B) | Apache 2.0 | experts, attention in every layer; a file of 4 bits | `build/minicpm5` |
 | [Nemotron-Labs-Dory2.0-4B](https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-GGUF) | OpenMDW 1.1 | dense, 23 recurrent layers and 6 of attention; 24 of its 52 sub-layers can be gone through up to 4 times | `build/dory` |
@@ -36,6 +39,8 @@ Reading, and the work of agents:
 | Dory 2.0-4B, 2 loops | 1,020 → **1,261** | 4.01 → **3.43** | 54.3 → **39.2** | - → **-** |
 <!-- /SPEED -->
 
+OpenFrogNano-4B, OCC-4B and Holo-3.1-9B are in the tables of [small models](SMALL_MODELS.md).
+
 Which of them to trust for what: [small models](SMALL_MODELS.md).
 
 - **Why such a distance with several agents.** In the first four models most layers carry a state that cannot be wound back. llama.cpp keeps few of those states, so a chat that
@@ -50,6 +55,9 @@ The perplexity of one text (this repository's own documents and sources), counte
 |---|---|---:|---:|
 | FrogNano-4B | 8 of 2,048 tokens | 3.1045 ± 0.0692 | 3.1003 |
 | FrogNano-4B | 6 of 8,192 tokens | 4.2760 ± 0.0637 | 4.2852 |
+| OpenFrogNano-4B | 8 of 2,048 tokens | 3.1043 ± 0.0694 | 3.1113 |
+| Holo-3.1-9B | 8 of 2,048 tokens | 3.1484 ± 0.0722 | 3.1439 |
+| Holo-3.1-9B | 6 of 8,192 tokens | 3.9193 ± 0.0553 | 3.9104 |
 | Ling-3.0-tiny | 8 of 2,048 tokens | 3.5999 ± 0.0866 | 3.6014 |
 | Ling-3.0-tiny | 6 of 8,192 tokens | 4.9318 ± 0.0778 | 4.9622 |
 | MiniCPM5-15B | 8 of 2,048 tokens | 4.2426 ± 0.1113 | 4.2453 |
@@ -65,7 +73,7 @@ The perplexity of one text (this repository's own documents and sources), counte
 
 Both engines round while they read, by about the same amount. MiniCPM5 feels it more than the others: a small change can pick other experts.
 
-**Its words do not depend on company.** Six different chats together gave the words that each gives alone, 150 of 150, with FrogNano-4B, Qwen3.5-2B and Ling-3.0-tiny; drafts change nothing either.
+**Its words do not depend on company.** Six different chats together gave the words that each gives alone, 150 of 150, with FrogNano-4B, Qwen3.5-2B, Holo-3.1-9B and Ling-3.0-tiny; drafts change nothing either.
 With MiniCPM5 company changes nothing (3 chats, 60 words of 60), but a chat that is taken up again from words already read may go on with other words, because the rounding of a
 piece of text depends on what was read with it.
 
@@ -78,7 +86,7 @@ CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=0 python3 engine-small/serve/s
 ```
 
 - **The model file:** a GGUF with every matrix at 8 bits (Q8_0); for MiniCPM5 the `Q4_K_M` file. Matrices in Q4_K, Q5_K and Q6_K are turned into 8 bits while loading, which was
-  tried with MiniCPM5 only. For drafts, a file that holds the draft layer: FrogNano's has it.
+  tried with MiniCPM5 only. For drafts, a file that holds the draft layer: FrogNano's has it. `tools/graft_draft.py` puts that of Qwen3.5-4B into a file without one.
 - **`--tok`:** a folder with `tokenizer.json` and `chat_template.jinja` from the model's own page. The server sees from the template which family it is.
 - **Python** needs `tokenizers` (0.22 and 1.0.1 tried: the same tokens) and `jinja2`.
 - **The API** is OpenAI's: `/v1/chat/completions` with streaming, tools, `tool_choice`, `response_format` and `stop`; reasoning comes apart from the text.
@@ -98,6 +106,7 @@ CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=0 python3 engine-small/serve/s
 | `SM_LOOKUP` | `7` | tokens copied from the conversation as drafts, at most; `0`: none |
 | `SM_BETWEEN` | `4` | steps of writing between two chunks of reading |
 | `SM_CHUNK`, `SM_KEYS` | `2048` (MiniCPM5: `1024` keys) | tokens read at once; keys looked at in one piece |
+| `SM_TELL=1` | - | after every reply, what the engine believes a step of 1 to 8 tokens costs |
 | `SM_PROF=1`, `SM_EXACT=1` | - | where the time goes; prompts read without rounding, slowly, as a check |
 | `SM_THINK` | `1` | reasoning, when a request does not say and its reply may have 256 tokens or more. Small models need it; `reasoning_effort: none` or `enable_thinking: false` in a request turns it off |
 | `SM_THINK_BUDGET` | `65536` | the most tokens of reasoning; then it is asked to answer, and there is always room left for the answer. A request can set its own: `thinking_budget`, or `reasoning.max_tokens`. `0`: no end |
@@ -165,7 +174,13 @@ The small jobs of [SMALL_MODELS.md](SMALL_MODELS.md), one in two, six at a time,
 |---|---:|---:|---:|---:|---:|
 | FrogNano-4B | 1,024 | 44 of 50 | 920 | 3,001 | 24.6 s |
 | FrogNano-4B | 65,536 | 44 of 50 | 3,249 | 24,729 | 83.8 s |
+| MiniCPM5-15B | 1,024 | 45 of 50 | 859 | 2,908 | 20.5 s |
+| MiniCPM5-15B | 65,536 | 46 of 50 | 1,592 | 6,822 | 39.1 s |
+| Ling-3.0-tiny | 1,024 | 43 of 50 | 674 | 2,873 | 10.1 s |
+| Ling-3.0-tiny | 65,536 | 43 of 50 | 1,657 | 20,540 | 20.3 s |
 <!-- /BUDGET -->
+
+**For small jobs 1,024 tokens are enough**: as many right as with 65,536, give or take one, and for the 4B in less than a third of the time. Searches and long work were not tried with so low a limit.
 
 ## Dory 2.0: more loops for hard work, fewer for easy work
 
@@ -217,6 +232,17 @@ What the loops are worth on our own work, with reasoning, temperature 1.0 as NVI
 | 2 | 39 of 50 | 2,362 | 79.4 s | 9 of 12 | 2,745 | 336.5 s |
 | 4 | 42 of 50 | 2,369 | 125.3 s | 6 of 12 | 2,586 | 461.6 s |
 <!-- /DORY WORK -->
+
+The twelve searches were done twice more: **one round says little.**
+
+| Loops | Searches right, three rounds | In all | Time for the twelve, mean |
+|---:|---:|---:|---:|
+| 1 | 7, 6, 4 | 17 of 36 | 204.4 s |
+| 2 | 9, 7, 8 | 24 of 36 | 326.7 s |
+| 4 | 6, 6, 8 | 20 of 36 | 420.1 s |
+
+These differences can still be chance (Fisher's test, 2 loops against 4: p = 0.47; against 1: p = 0.15). What is sure is the time: four loops take longer and did not find more.
+In the small jobs they got 42 of 50 right, two loops 39. The server's own choice for requests with tools, 4 loops, follows NVIDIA's advice for hard work, not these searches: `SM_LOOPS=2` changes it.
 
 - **NVIDIA's file as it is.** The matrices of its 16-bit file are cut to 8 bits while loading, as `llama-quantize` does. A Q8_0 file works too.
 - **Keys as many as the loops.** Every loop has keys of its own: 12 KiB a token for the layers outside the loops and 12 more a loop. A chat with two loops takes 36 KiB a token, one with
@@ -282,11 +308,31 @@ flowchart LR
 - **A step reads the weights once for all the chats.** Memory is what a P40 lacks, not arithmetic. On FrogNano a step takes 16.5 ms for one chat and 22.9 ms for six.
 - **Drafts only where they pay.** The engine measures what one more token adds to a step and how often drafts hold. Alone, a chat writes up to three times as fast with them; with
   six chats they mostly stay off.
+- **The price of a step is learned while it writes**: [below](#the-price-of-a-step).
 - **A wrong draft costs nothing later.** The recurrent state after every token of a step is written aside; the right one is copied back.
 - **Keys in pages** of 2,048 or 4,096 positions, shared between chats that begin the same way.
 - **Reading** goes in whole numbers of 8 bits (`dp4a`), like the other engines here.
 - **An expert is read once.** In the two models with experts, chats often choose the same one in the same step. A step of six different chats with MiniCPM5 asks 96 times for an
   expert and reads 54. The card first lists who wants what, then multiplies each expert by up to four vectors together.
+
+### The price of a step
+
+A draft is worth writing if what it may bring is more than what one more token adds to the step. So the engine keeps the time of a step of 1, 2, ... 8 tokens, and corrects it at every step.
+
+Until 0.6.1 it corrected only the size just used. A size that once looked dear was never used again, so its price never came down, and a chat alone wrote without drafts from then on.
+Since 0.6.2 a pause counts three times the usual step at most, and the sizes not used go slowly back to the first guess, moved by as much as the one in use.
+
+OpenFrogNano-4B, one chat, tokens/s. Both rules were told at the start that steps of 2 to 8 tokens cost four times what they do:
+
+| | Python | JavaScript | Edit of a file |
+|---|---:|---:|---:|
+| old rule, first replies | 59.9 | 60.2 | 60.1 |
+| old rule, again | 60.5 | 60.2 | 60.3 |
+| **new rule**, first replies | 84.0 | 164.2 | 186.7 |
+| **new rule**, again | 132.7 | 166.9 | 195.1 |
+| 0.6.2 with the right prices | 132.1 | 166.9 | 194.1 |
+
+The words are the same with both. The stop seen in a real run was not made to happen again without the wrong prices.
 
 ### MiniCPM5: a model of 15 billion parameters beside other programs
 
@@ -330,6 +376,8 @@ It uses kernels of `engine-common`, `engine-dense`, `engine-oss` and `engine-ocr
 | a check of "last loop's keys only" that gave the very same number | the text was read in one piece, and a piece does not look at keys of another one. Done again over 8,192 tokens |
 | the eyes right at the first look and wrong at the second (cosine 0.197) | the places after the last piece of a picture held old memory, and its scales were not numbers. Now they are zero, and so are the scales of keys past the last |
 | a second lost twice in every request with a picture | the engine waited for news although lines were already there: the "one word a second" of above, by another door |
+| a chat alone at 87.8 tokens/s, it had written at 132.4 | a step with drafts once looked too dear, and was not tried again: [the price of a step](#the-price-of-a-step) |
+| "no tensor blk.0.attn_qkv.weight" with a new file | newer files join four matrices in two. Now both forms are read |
 | a JSON reply cut short after `"steps": -` | in a Python pattern `$` also holds before a last new line: "-" and a new line passed for the beginning of a number |
 
 ## Not done

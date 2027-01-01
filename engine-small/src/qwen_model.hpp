@@ -328,7 +328,9 @@ protected:
             A.rec = (l + 1) % 4 != 0, A.k = A.rec ? nrec++ : natt++;
             rest(A, b);
             if (!A.rec) continue;
-            A.in = mat({b + "attn_qkv.weight", b + "attn_gate.weight", b + "ssm_beta.weight", b + "ssm_alpha.weight"}), A.out = mat({b + "ssm_out.weight"});
+            const bool joined = g.find(b + "attn_qkv_gate.weight") != nullptr;   // newer files: the same rows in two matrices instead of four
+            A.in = joined ? mat({b + "attn_qkv_gate.weight", b + "ssm_beta_alpha.weight"}) : mat({b + "attn_qkv.weight", b + "attn_gate.weight", b + "ssm_beta.weight", b + "ssm_alpha.weight"});
+            A.out = mat({b + "ssm_out.weight"});
             A.G.conv = floats(b + "ssm_conv1d.weight", (size_t) CH * 4), A.G.a = floats(b + "ssm_a", NVH), A.G.dt = floats(b + "ssm_dt.bias", NVH), A.G.nrm = floats(b + "ssm_norm.weight", HS);
         }
         emb = mat({"token_embd.weight"}), head = g.find("output.weight") ? mat({"output.weight"}) : emb, nout = floats("output_norm.weight", N);

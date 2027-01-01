@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.8.1 - 2027-01-01
+
+**Three more small models, and drafts that no longer stop.** `engine-small` 0.6.2; its server and the other engines are those of 0.8.0.
+
+- **OpenFrogNano-4B, OCC-4B and Holo-3.1-9B** run on `engine-small` and were measured with the others: [small models](docs/SMALL_MODELS.md). OpenFrogNano is as quick as FrogNano and as good
+  at small jobs. Holo puts Chinese, Korean and Russian words in Italian answers, on llama.cpp too: it is not advised as a helper.
+- **Error corrected: a chat alone could fall to the speed without drafts, and stay there.** Seen once: OpenFrogNano wrote Python at 87.8 tokens/s, after 132.4 at the start of the same run.
+  The engine learns what a step of 1 to 8 tokens costs; a size that once looked dear was not tried again, and its price never changed. [More](docs/SMALL_ENGINE.md#the-price-of-a-step)
+- **Newer GGUF files of the Qwen3.5 family** are read: those that join `attn_qkv` with `attn_gate`, and `ssm_beta` with `ssm_alpha`. Before, the engine closed with "no tensor".
+- **`tools/graft_draft.py`** puts the draft layer of one file into another file of the same shape: OpenFrogNano's file has none, and drafts with Qwen3.5-4B's.
+- **Dory 2.0: the twelve searches done three times.** 17, 24 and 20 right of 36 with 1, 2 and 4 loops; four loops take longest. [More](docs/SMALL_ENGINE.md#dory-20-more-loops-for-hard-work-fewer-for-easy-work)
+- **A limit of 1,024 tokens of reasoning** is enough for the small jobs: with FrogNano-4B, MiniCPM5-15B and Ling-3.0-tiny as many right as with 65,536, give or take one.
+- **The other models were run again** with this version: Qwen3.5-2B, FrogNano-4B, Ling-3.0-tiny, MiniCPM5-15B and Dory 2.0 write the same words as before, at the same speed within 2% or faster.
+- **Known limits:** those of 0.8.0. The stop of the drafts was not made to happen again by itself: the correction was proved by giving the engine wrong prices.
+
 ## 0.8.0 - 2027-01-01
 
 **The small engine sees pictures, and remembers twice as much.** `engine-small` 0.6.0 and its server 0.7.0; the other engines are those of 0.7.0.

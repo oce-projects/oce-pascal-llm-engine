@@ -643,6 +643,18 @@
    "date": "1 Jan",
    "what": "small models on one card for several chats at a time: a new engine, `engine-small`, and eleven models measured ([small models](SMALL_MODELS.md))",
    "numbers": "FrogNano-4B, six chats: 172.6 (llama.cpp) → 249.2 tok/s in all"
+  },
+  {
+   "version": "0.8.0",
+   "date": "1 Jan",
+   "what": "`engine-small` sees pictures, and keeps keys in 8 bits ([more](SMALL_ENGINE.md#pictures))",
+   "numbers": "Qwen3.5-4B, six chats: room for 268,288 → 542,720 positions in the same memory"
+  },
+  {
+   "version": "0.8.1",
+   "date": "1 Jan",
+   "what": "three more small models on `engine-small`; drafts that do not stop any more ([more](SMALL_ENGINE.md#the-price-of-a-step))",
+   "numbers": "OpenFrogNano-4B, six chats: 250.8 tok/s in all"
   }
  ]
 }

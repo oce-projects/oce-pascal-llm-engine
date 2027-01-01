@@ -93,9 +93,10 @@ What `engine-ocr` still needs:
 | Several conversations at once on Qwen4 | the same, on the model in daily use | the base engine has it (`--batch N`), this project runs it with 1. To do: measure 2 and 4 on two P40, write its short kernels for several rows, find the memory: today the long context and the picture encoder take it |
 | `engine-small`: experts asked for by two chats | reading them once, not once a chat | **done**, Ling-3.0-tiny and MiniCPM5-15B |
 | `engine-small`: MiniCPM5's experts in the file's 5 and 6 bits | they go to 8 bits today: about 0.95 GB more on the card, computed from the sizes | not worked on |
-| `engine-small`: Mellum2.1-12B, LFM2.5-8B, Spark-X2.6-4B, gemma-4-E4B | measured with llama.cpp only ([small models](SMALL_MODELS.md)) | none of them beat the six that run |
+| `engine-small`: Mellum2.1-12B, LFM2.5-8B, Spark-X2.6-4B, gemma-4-E4B | measured with llama.cpp only ([small models](SMALL_MODELS.md)) | none of them beat the models that run |
 | `engine-small`: Dory 2.0 drafting for itself with one loop | NVIDIA does it; here one loop takes 45% of the time of four, so the gain is small: an estimate, not tried | not worked on |
 | `engine-small`: pictures | the Qwen3.5 models can see | **done** in 0.8.0 for the 2B and the 4B ([how](SMALL_ENGINE.md#pictures)); the eyes of the 9B are wider |
+| `engine-small`: Inkling-2-Mini (26 billion parameters, experts) | tried on one P40 with [Scream-P100](https://github.com/Megla123/Scream-P100)'s engine for it: Python 33.7 tokens/s, one chat at a time, 32,768 positions, 17.1 GiB | no port planned: the 4B models here are quicker and serve six chats |
 | `engine-small`: keys in 8 bits for Ling-3.0-tiny and Dory 2.0 | half the memory for what was read, as the others have | not worked on |
 | `engine-small`: MiniCPM5-15B reads long prompts as fast as with keys in 16 bits | 130,000 tokens at 352 tokens/s, they were 422 in 0.7.0 | not solved |
 | Pictures for Qwen4 | an A4 page stops the other requests for about 6 s while the encoder looks at it | in daily use with Strata's encoder ([OCR](OCR.md#pictures-for-qwen4)); not tried with Qwen3.6 |

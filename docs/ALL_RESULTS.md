@@ -433,6 +433,8 @@ What each release brought, and the number that shows it.
 | **0.5.2** | 30 Dec | the models that read documents, measured and listed ([OCR](OCR.md)) | no change of speed |
 | **0.6.0** | 30 Dec | a new engine that reads pages, `engine-ocr`: Unlimited-OCR-2 on one card ([OCR](OCR.md)) | 0.93 s a page in detailed mode, 0.44 in base mode, 144 pages together; 102 with the official code |
 | **0.7.0** | 1 Jan | small models on one card for several chats at a time: a new engine, `engine-small`, and eleven models measured ([small models](SMALL_MODELS.md)) | FrogNano-4B, six chats: 172.6 (llama.cpp) → 249.2 tok/s in all |
+| **0.8.0** | 1 Jan | `engine-small` sees pictures, and keeps keys in 8 bits ([more](SMALL_ENGINE.md#pictures)) | Qwen3.5-4B, six chats: room for 268,288 → 542,720 positions in the same memory |
+| **0.8.1** | 1 Jan | three more small models on `engine-small`; drafts that do not stop any more ([more](SMALL_ENGINE.md#the-price-of-a-step)) | OpenFrogNano-4B, six chats: 250.8 tok/s in all |
 
 Qwen4, from llama.cpp to 0.2.0:
 

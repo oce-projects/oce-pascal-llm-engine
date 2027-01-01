@@ -2,13 +2,13 @@
 
 <!-- written by tools/small_models.py from docs/data/small_models.json: do not edit by hand -->
 
-Which small model can help a bigger one from a single Tesla P40: read code, call tools, do small text jobs, for several chats at a time? Twelve were measured on 1 January 2027,
+Which small model can help a bigger one from a single Tesla P40: read code, call tools, do small text jobs, for several chats at a time? Fifteen were measured on 1 January 2027,
 on one machine, with four speech programs asleep on the same card. The rows without a name in bold are llama.cpp, commit `7a7142b`; `engine-small` and `engine-dense` are this project's.
 
 - **The most reliable is MiniCPM5-15B-A2.5B.** Thinking, it found 11 of 12 values in a large repository; all its small jobs were right, but for the renames in code.
 - **The quickest with experts is Ling-3.0-tiny**, the quickest of all Qwen3.5-2B, which sorts messages and fills in fields less well.
-- **FrogNano-4B and Qwen3.5-4B** stand between: almost every small job right, half of the searches or a little more.
-- **None of them can rename safely in code**: 7 right of 16 at best.
+- **FrogNano-4B, OpenFrogNano-4B, OCC-4B and Qwen3.5-4B** stand between: almost every small job right, half of the searches or more. FrogNano searches best: 8 to 11 right of 12 in four rounds, thinking.
+- **None of them can rename safely in code**: 8 right of 16 at best.
 - **A bigger model still does better.** Qwen4-35B-A3B on two cards found 12 of 12 in 59 seconds, in the same test.
 
 How `engine-small` works and how to start it: [its page](SMALL_ENGINE.md).
@@ -20,6 +20,9 @@ How `engine-small` works and how to start it: [its page](SMALL_ENGINE.md).
 | [Qwen3.5-2B](https://huggingface.co/Qwen/Qwen3.5-2B) | dense | 2.00 | 2.00 | Apache 2.0 |
 | [Qwen3.5-4B](https://huggingface.co/Qwen/Qwen3.5-4B) | dense | 4.47 | 4.47 | Apache 2.0 |
 | [FrogNano-4B-2609](https://huggingface.co/microsoft/FrogNano-4B-2609) | dense, from Qwen3.5-4B | 4.61 | 4.48 | Apache 2.0 |
+| [OpenFrogNano-4B](https://huggingface.co/Tiiny/OpenFrogNano-4B) | dense, from Qwen3.5-4B | 4.61 | 4.48 | Apache 2.0 |
+| [OCC-4B](https://huggingface.co/occ-ai/OCC-4B) | dense, from Qwen3.5-4B | 4.61 | 4.48 | Apache 2.0 |
+| [Holo-3.1-9B](https://huggingface.co/Hcompany/Holo-3.1-9B) | dense, from Qwen3.5-9B | 9.53 | 9.53 | Apache 2.0 |
 | [Ling-3.0-tiny](https://huggingface.co/inclusionAI/Ling-3.0-tiny) | experts | 8.40 | 1.23 | MIT |
 | [LFM2.5-8B-A1B](https://huggingface.co/LiquidAI/LFM2.5-8B-A1B) | experts | 9.00 | 1.80 | LFM 1.0 |
 | [LFM3-1.7B](https://huggingface.co/LiquidAI/LFM3-1.7B) | dense | 1.84 | 1.84 | LFM 1.0 |
@@ -48,6 +51,10 @@ Tokens a second, temperature 0.
 | FrogNano-4B-2609, Q8_0 | 49.4 | 49.1 | 49.4 | 48.8 |
 | FrogNano-4B-2609, Q8_0, **engine-dense** | 138.8 | 151.2 | 82.9 | 222.0 |
 | FrogNano-4B-2609, Q8_0, **engine-small** | 137.0 | 160.3 | 83.2 | 215.3 |
+| OpenFrogNano-4B, Q8_0, **engine-small** | 133.0 | 168.3 | 83.8 | 202.6 |
+| OCC-4B, Q8_0, **engine-small** | 129.6 | 135.5 | 81.9 | 148.9 |
+| Holo-3.1-9B, Q8_0 | 29.6 | 29.7 | 29.7 | 29.3 |
+| Holo-3.1-9B, Q8_0, **engine-small** | 38.3 | 42.4 | 38.0 | 113.8 |
 | Ling-3.0-tiny, Q8_0 | 95.5 | 102.2 | 91.3 | 99.4 |
 | Ling-3.0-tiny, Q8_0, **engine-small** | 168.1 | 177.5 | 154.1 | 281.4 |
 | LFM2.5-8B-A1B, Q8_0 | 115.7 | 115.7 | 115.5 | 113.6 |
@@ -75,6 +82,10 @@ Tokens a second; between brackets the seconds before the first word. The same te
 | Qwen3.5-4B, Q8_0, **engine-small** | 1,719 (9.6 s) | 1,058 (56.6 s) | 648 (200.7 s) | 2.63 |
 | FrogNano-4B-2609, Q8_0 | 1,366 (12.1 s) | 720 (83.2 s) | 403 (322.6 s) | 3.85 |
 | FrogNano-4B-2609, Q8_0, **engine-small** | 1,725 (9.6 s) | 1,059 (56.6 s) | 647 (201.2 s) | 2.97 |
+| OpenFrogNano-4B, Q8_0, **engine-small** | 1,711 (9.7 s) | 1,056 (56.7 s) | 648 (200.7 s) | 2.63 |
+| OCC-4B, Q8_0, **engine-small** | 1,621 (10.2 s) | 974 (61.5 s) | 589 (220.8 s) | 2.96 |
+| Holo-3.1-9B, Q8_0 | 950 (17.4 s) | 585 (102.5 s) | 358 (363.7 s) | 4.80 |
+| Holo-3.1-9B, Q8_0, **engine-small** | 1,069 (15.5 s) | 745 (80.4 s) | 498 (261.4 s) | 3.74 |
 | Ling-3.0-tiny, Q8_0 | 1,084 (15.5 s) | 369 (164.5 s) | - | 7.22 |
 | Ling-3.0-tiny, Q8_0, **engine-small** | 3,473 (4.8 s) | 1,741 (34.9 s) | - | 1.75 |
 | LFM2.5-8B-A1B, Q8_0 | 3,449 (4.6 s) * | 1,880 (29.3 s) * | 1,027 (120.5 s) * | 1.42 |
@@ -101,6 +112,10 @@ Writing only, 400 tokens each: tokens a second of all the chats together.
 | FrogNano-4B-2609, Q8_0 | 48.1 | 88.7 | 142.7 | 172.6 |
 | FrogNano-4B-2609, Q8_0, **engine-dense** | 75.5 | 78.3 | 80.7 | 80.6 |
 | FrogNano-4B-2609, Q8_0, **engine-small** | 78.3 | 137.7 | 211.3 | 250.4 |
+| OpenFrogNano-4B, Q8_0, **engine-small** | 81.2 | 139.1 | 211.2 | 250.8 |
+| OCC-4B, Q8_0, **engine-small** | 75.6 | 131.9 | 202.6 | 245.9 |
+| Holo-3.1-9B, Q8_0 | 28.7 | 55.6 | 96.2 | 112.4 |
+| Holo-3.1-9B, Q8_0, **engine-small** | 38.0 | 71.2 | 117.6 | 156.1 |
 | Ling-3.0-tiny, Q8_0 | 76.3 | 128.5 | 192.8 | 178.3 |
 | Ling-3.0-tiny, Q8_0, **engine-small** | 155.9 | 232.0 | 346.8 | 421.2 |
 | LFM2.5-8B-A1B, Q8_0 | 112.8 | 163.3 | 208.2 | 206.6 |
@@ -127,6 +142,10 @@ Each chat with about 7,000 tokens of its own to read and 300 to write: seconds u
 | FrogNano-4B-2609, Q8_0 | 10.9 | 18.2 | 40.4 | 68.9 |
 | FrogNano-4B-2609, Q8_0, **engine-dense** | 7.8 | 15.0 | 31.9 | 45.9 |
 | FrogNano-4B-2609, Q8_0, **engine-small** | 7.4 | 12.1 | 22.2 | 28.9 |
+| OpenFrogNano-4B, Q8_0, **engine-small** | 7.4 | 13.4 | 21.9 | 28.9 |
+| OCC-4B, Q8_0, **engine-small** | 7.7 | 12.9 | 23.3 | 30.9 |
+| Holo-3.1-9B, Q8_0 | 17.1 | 27.6 | 50.6 | 78.4 |
+| Holo-3.1-9B, Q8_0, **engine-small** | 14.4 | 23.0 | 31.9 | 47.5 |
 | Ling-3.0-tiny, Q8_0 | 7.9 | 17.7 | 54.1 | 106.5 |
 | Ling-3.0-tiny, Q8_0, **engine-small** | 3.6 | 6.3 | 10.9 | 14.7 |
 | LFM2.5-8B-A1B, Q8_0 | 4.6 | 8.0 | 18.2 | 30.1 |
@@ -155,6 +174,10 @@ Right answers, checked by a program.
 | FrogNano-4B-2609, Q8_0 | 22 of 24 | 23 of 24 | 5 of 16 | 20 of 20 | 12 of 12 |
 | FrogNano-4B-2609, Q8_0, **engine-dense** | 13 of 24 | 23 of 24 | 5 of 16 | 20 of 20 | 12 of 12 |
 | FrogNano-4B-2609, Q8_0, **engine-small** | 22 of 24 | 23 of 24 | 5 of 16 | 20 of 20 | 12 of 12 |
+| OpenFrogNano-4B, Q8_0, **engine-small** | 23 of 24 | 24 of 24 | 8 of 16 | 20 of 20 | 12 of 12 |
+| OCC-4B, Q8_0, **engine-small** | 22 of 24 | 24 of 24 | 6 of 16 | 20 of 20 | 12 of 12 |
+| Holo-3.1-9B, Q8_0 | 21 of 24 | 24 of 24 | 7 of 16 | 18 of 20 | 12 of 12 |
+| Holo-3.1-9B, Q8_0, **engine-small** | 18 of 24 | 24 of 24 | 7 of 16 | 18 of 20 | 12 of 12 |
 | Ling-3.0-tiny, Q8_0 | 21 of 24 | 21 of 24 | 1 of 16 | 20 of 20 | 12 of 12 |
 | Ling-3.0-tiny, Q8_0, **engine-small** | 21 of 24 | 21 of 24 | 1 of 16 | 20 of 20 | 12 of 12 |
 | LFM2.5-8B-A1B, Q8_0 | 14 of 24 | 21 of 24 | 2 of 16 | 18 of 20 | 12 of 12 |
@@ -190,6 +213,10 @@ Twelve questions whose answer is one value in one file (a limit, a default, a na
 | FrogNano-4B-2609, Q8_0, **engine-dense**, thinking | 9 of 12 | 10 of 12 | 328 |
 | FrogNano-4B-2609, Q8_0, **engine-small** | 6 of 12 | 6 of 12 | 78 |
 | FrogNano-4B-2609, Q8_0, **engine-small**, thinking | 8 of 12 | 10 of 12 | 108 |
+| OpenFrogNano-4B, Q8_0, **engine-small**, thinking | 8 of 12 | 10 of 12 | 161 |
+| OCC-4B, Q8_0, **engine-small**, thinking | 7 of 12 | 7 of 12 | 163 |
+| Holo-3.1-9B, Q8_0, thinking | 4 of 12 | 6 of 12 | 354 |
+| Holo-3.1-9B, Q8_0, **engine-small**, thinking | 4 of 12 | 6 of 12 | 153 |
 | Ling-3.0-tiny, Q8_0 | 8 of 12 | 8 of 12 | 291 |
 | Ling-3.0-tiny, Q8_0, thinking | 5 of 12 | 5 of 12 | 850 |
 | Ling-3.0-tiny, Q8_0, **engine-small** | 7 of 12 | 8 of 12 | 50 |
@@ -223,6 +250,10 @@ Twelve questions whose answer is one value in one file (a limit, a default, a na
 | FrogNano-4B-2609, Q8_0 | 131,072 | 6 | 9,708 |
 | FrogNano-4B-2609, Q8_0, **engine-dense** | 131,072 | 1 | 10,160 |
 | FrogNano-4B-2609, Q8_0, **engine-small** | 131,072 | 6 | 15,896 |
+| OpenFrogNano-4B, Q8_0, **engine-small** | 131,072 | 6 | 15,896 |
+| OCC-4B, Q8_0, **engine-small** | 131,072 | 6 | 15,908 |
+| Holo-3.1-9B, Q8_0 | 131,072 | 6 | 13,664 |
+| Holo-3.1-9B, Q8_0, **engine-small** | 131,072 | 6 | 15,870 |
 | Ling-3.0-tiny, Q8_0 | 131,072 | 6 | 9,824 |
 | Ling-3.0-tiny, Q8_0, **engine-small** | 131,072 | 6 | 14,914 |
 | LFM2.5-8B-A1B, Q8_0 | 131,072 | 6 | 11,094 |
@@ -241,6 +272,10 @@ Twelve questions whose answer is one value in one file (a limit, a default, a na
 - **Qwen3.5-2B, Q8_0, engine-small:** speeds of 0.6.0; its small jobs and its searches were done with 0.3.0. Again with 0.6.0, all with reasoning: 68 of 99 small jobs, 5 of 12 searches.
 - **Qwen3.5-4B, Q8_0, engine-small:** speeds of 0.6.0; its small jobs and its searches were done with 0.3.0. Again with 0.6.0, all with reasoning: 88 of 99 small jobs, 4 of 12 searches.
 - **FrogNano-4B-2609, Q8_0, engine-small:** speeds of 0.6.0; its small jobs and its searches were done with 0.3.0. Again with 0.6.0, all with reasoning: 88 of 99 small jobs, 11 of 12 searches.
+- **OpenFrogNano-4B, Q8_0, engine-small:** its small jobs were done with reasoning, at most 4,096 tokens of it. Its file has no draft layer: it drafts with the one of Qwen3.5-4B. The speed test for one chat is that of 0.6.2.
+- **OCC-4B, Q8_0, engine-small:** its small jobs were done with reasoning, at most 4,096 tokens of it.
+- **Holo-3.1-9B, Q8_0:** its small jobs were done with reasoning, at most 4,096 tokens of it.
+- **Holo-3.1-9B, Q8_0, engine-small:** its small jobs were done with reasoning, at most 4,096 tokens of it. It puts Chinese, Korean and Russian words in Italian answers, on llama.cpp too.
 - **LFM2.5-8B-A1B, Q8_0:** it reasons before every answer: all its small jobs were done with reasoning on.
 - **Spark-X2.6-4B, Q8_0:** its reasoning, where it was on, was set to low effort.
 - **MiniCPM5-15B-A2.5B, Q4_K_M:** a file of 4 bits: with 8 it does not fit beside the other programs on the card. Its searches were done one at a time: six together, in one shared context, wrote less than a word a second each.

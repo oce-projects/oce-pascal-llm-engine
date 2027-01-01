@@ -24,6 +24,30 @@
    "active_gb": 4.48,
    "licence": "Apache 2.0"
   },
+  "openfrognano-4b": {
+   "name": "OpenFrogNano-4B",
+   "url": "https://huggingface.co/Tiiny/OpenFrogNano-4B",
+   "kind": "dense, from Qwen3.5-4B",
+   "gb": 4.61,
+   "active_gb": 4.48,
+   "licence": "Apache 2.0"
+  },
+  "occ-4b": {
+   "name": "OCC-4B",
+   "url": "https://huggingface.co/occ-ai/OCC-4B",
+   "kind": "dense, from Qwen3.5-4B",
+   "gb": 4.61,
+   "active_gb": 4.48,
+   "licence": "Apache 2.0"
+  },
+  "holo-9b": {
+   "name": "Holo-3.1-9B",
+   "url": "https://huggingface.co/Hcompany/Holo-3.1-9B",
+   "kind": "dense, from Qwen3.5-9B",
+   "gb": 9.53,
+   "active_gb": 9.53,
+   "licence": "Apache 2.0"
+  },
   "ling-3-tiny": {
    "name": "Ling-3.0-tiny",
    "url": "https://huggingface.co/inclusionAI/Ling-3.0-tiny",
@@ -1727,6 +1751,430 @@
    "note": "with reasoning its small jobs go much better: 79 of 99 right, and 20 of the 24 invoices; but it gives up early when it searches."
   },
   {
+   "id": "openfrognano-4b-small",
+   "model": "openfrognano-4b",
+   "engine": "engine-small",
+   "version": "0.6.1",
+   "file": "Q8_0",
+   "speed": {
+    "write": {
+     "python": 132.4,
+     "italian": 83.5,
+     "javascript": 167.6,
+     "edit": 186.6
+    },
+    "read": [
+     [
+      2177,
+      2041.1,
+      1.12
+     ],
+     [
+      10493,
+      1904.8,
+      5.59
+     ]
+    ]
+   },
+   "together": {
+    "1": 81.2,
+    "2": 139.1,
+    "4": 211.2,
+    "6": 250.8
+   },
+   "agents": {
+    "1": 7.41,
+    "2": 13.37,
+    "4": 21.85,
+    "6": 28.85
+   },
+   "tasks": {
+    "extract": [
+     23,
+     24,
+     420.4
+    ],
+    "classify": [
+     24,
+     24,
+     49.4
+    ],
+    "rename": [
+     8,
+     16,
+     589.5
+    ],
+    "tools": [
+     20,
+     20,
+     8.6
+    ],
+    "translate": [
+     12,
+     12,
+     156.3
+    ]
+   },
+   "explore_think": {
+    "right": 8,
+    "value": 10,
+    "of": 12,
+    "s": 160.9
+   },
+   "bench": {
+    "write": {
+     "python": 133.0,
+     "italian": 83.8,
+     "javascript": 168.3,
+     "thinking": 139.3,
+     "edit": 202.6
+    },
+    "read": [
+     [
+      16540,
+      1710.6,
+      9.67,
+      true
+     ],
+     [
+      59925,
+      1056.5,
+      56.72,
+      true
+     ],
+     [
+      130149,
+      648.5,
+      200.7,
+      true
+     ]
+    ],
+    "turn_first_s": 2.63,
+    "json_valid": [
+     12,
+     12
+    ]
+   },
+   "memory": 15896,
+   "positions": 131072,
+   "chats": 6,
+   "pool": 542720,
+   "note": "its small jobs were done with reasoning, at most 4,096 tokens of it. Its file has no draft layer: it drafts with the one of Qwen3.5-4B. The speed test for one chat is that of 0.6.2."
+  },
+  {
+   "id": "occ-4b-small",
+   "model": "occ-4b",
+   "engine": "engine-small",
+   "version": "0.5.0",
+   "file": "Q8_0",
+   "speed": {
+    "write": {
+     "python": 130.0,
+     "italian": 81.7,
+     "javascript": 149.5,
+     "edit": 181.1
+    },
+    "read": [
+     [
+      2177,
+      1883.0,
+      1.24
+     ],
+     [
+      10493,
+      1782.4,
+      6.05
+     ]
+    ]
+   },
+   "together": {
+    "1": 75.6,
+    "2": 131.9,
+    "4": 202.6,
+    "6": 245.9
+   },
+   "agents": {
+    "1": 7.72,
+    "2": 12.94,
+    "4": 23.27,
+    "6": 30.87
+   },
+   "tasks": {
+    "extract": [
+     22,
+     24,
+     537.3
+    ],
+    "classify": [
+     24,
+     24,
+     55.6
+    ],
+    "rename": [
+     6,
+     16,
+     393.7
+    ],
+    "tools": [
+     20,
+     20,
+     10.6
+    ],
+    "translate": [
+     12,
+     12,
+     181.1
+    ]
+   },
+   "explore_think": {
+    "right": 7,
+    "value": 7,
+    "of": 12,
+    "s": 163.4
+   },
+   "bench": {
+    "write": {
+     "python": 129.6,
+     "italian": 81.9,
+     "javascript": 135.5,
+     "thinking": 120.6,
+     "edit": 148.9
+    },
+    "read": [
+     [
+      16540,
+      1620.8,
+      10.2,
+      true
+     ],
+     [
+      59925,
+      974.2,
+      61.51,
+      true
+     ],
+     [
+      130150,
+      589.3,
+      220.85,
+      true
+     ]
+    ],
+    "turn_first_s": 2.96,
+    "json_valid": [
+     12,
+     12
+    ]
+   },
+   "memory": 15908,
+   "positions": 131072,
+   "chats": 6,
+   "pool": 268288,
+   "note": "its small jobs were done with reasoning, at most 4,096 tokens of it."
+  },
+  {
+   "id": "holo-9b-llama",
+   "model": "holo-9b",
+   "engine": "llama.cpp",
+   "version": "7a7142b",
+   "file": "Q8_0",
+   "together": {
+    "1": 28.7,
+    "2": 55.6,
+    "4": 96.2,
+    "6": 112.4
+   },
+   "agents": {
+    "1": 17.09,
+    "2": 27.6,
+    "4": 50.59,
+    "6": 78.36
+   },
+   "tasks": {
+    "extract": [
+     21,
+     24,
+     91.4
+    ],
+    "classify": [
+     24,
+     24,
+     49.7
+    ],
+    "rename": [
+     7,
+     16,
+     305.0
+    ],
+    "tools": [
+     18,
+     20,
+     30.9
+    ],
+    "translate": [
+     12,
+     12,
+     24.2
+    ]
+   },
+   "explore_think": {
+    "right": 4,
+    "value": 6,
+    "of": 12,
+    "s": 354.3
+   },
+   "bench": {
+    "write": {
+     "python": 29.6,
+     "italian": 29.7,
+     "javascript": 29.7,
+     "thinking": 29.6,
+     "edit": 29.3
+    },
+    "read": [
+     [
+      16541,
+      949.9,
+      17.41,
+      true
+     ],
+     [
+      59925,
+      584.9,
+      102.45,
+      true
+     ],
+     [
+      130150,
+      357.9,
+      363.7,
+      true
+     ]
+    ],
+    "turn_first_s": 4.8,
+    "json_valid": [
+     12,
+     12
+    ]
+   },
+   "memory": 13664,
+   "positions": 131072,
+   "chats": 6,
+   "pool": 131072,
+   "note": "its small jobs were done with reasoning, at most 4,096 tokens of it."
+  },
+  {
+   "id": "holo-9b-small",
+   "model": "holo-9b",
+   "engine": "engine-small",
+   "version": "0.5.0",
+   "file": "Q8_0",
+   "speed": {
+    "write": {
+     "python": 38.1,
+     "italian": 37.7,
+     "javascript": 42.3,
+     "edit": 102.7
+    },
+    "read": [
+     [
+      2177,
+      1168.1,
+      1.94
+     ],
+     [
+      10493,
+      1140.9,
+      9.31
+     ]
+    ]
+   },
+   "together": {
+    "1": 38.0,
+    "2": 71.2,
+    "4": 117.6,
+    "6": 156.1
+   },
+   "agents": {
+    "1": 14.36,
+    "2": 23.01,
+    "4": 31.9,
+    "6": 47.53
+   },
+   "tasks": {
+    "extract": [
+     18,
+     24,
+     108.6
+    ],
+    "classify": [
+     24,
+     24,
+     35.1
+    ],
+    "rename": [
+     7,
+     16,
+     181.9
+    ],
+    "tools": [
+     18,
+     20,
+     16.8
+    ],
+    "translate": [
+     12,
+     12,
+     16.7
+    ]
+   },
+   "explore_think": {
+    "right": 4,
+    "value": 6,
+    "of": 12,
+    "s": 152.7
+   },
+   "bench": {
+    "write": {
+     "python": 38.3,
+     "italian": 38.0,
+     "javascript": 42.4,
+     "thinking": 44.2,
+     "edit": 113.8
+    },
+    "read": [
+     [
+      16541,
+      1068.8,
+      15.48,
+      true
+     ],
+     [
+      59925,
+      745.3,
+      80.41,
+      true
+     ],
+     [
+      130150,
+      497.8,
+      261.43,
+      true
+     ]
+    ],
+    "turn_first_s": 3.74,
+    "json_valid": [
+     12,
+     12
+    ]
+   },
+   "memory": 15870,
+   "positions": 131072,
+   "chats": 6,
+   "pool": 155648,
+   "note": "its small jobs were done with reasoning, at most 4,096 tokens of it. It puts Chinese, Korean and Russian words in Italian answers, on llama.cpp too."
+  },
+  {
    "id": "frognano-4b-dense",
    "model": "frognano-4b",
    "engine": "engine-dense",
@@ -2343,13 +2791,13 @@
   }
  ],
  "intro": [
-  "Which small model can help a bigger one from a single Tesla P40: read code, call tools, do small text jobs, for several chats at a time? Twelve were measured on 1 January 2027,",
+  "Which small model can help a bigger one from a single Tesla P40: read code, call tools, do small text jobs, for several chats at a time? Fifteen were measured on 1 January 2027,",
   "on one machine, with four speech programs asleep on the same card. The rows without a name in bold are llama.cpp, commit `7a7142b`; `engine-small` and `engine-dense` are this project's.",
   "",
   "- **The most reliable is MiniCPM5-15B-A2.5B.** Thinking, it found 11 of 12 values in a large repository; all its small jobs were right, but for the renames in code.",
   "- **The quickest with experts is Ling-3.0-tiny**, the quickest of all Qwen3.5-2B, which sorts messages and fills in fields less well.",
-  "- **FrogNano-4B and Qwen3.5-4B** stand between: almost every small job right, half of the searches or a little more.",
-  "- **None of them can rename safely in code**: 7 right of 16 at best.",
+  "- **FrogNano-4B, OpenFrogNano-4B, OCC-4B and Qwen3.5-4B** stand between: almost every small job right, half of the searches or more. FrogNano searches best: 8 to 11 right of 12 in four rounds, thinking.",
+  "- **None of them can rename safely in code**: 8 right of 16 at best.",
   "- **A bigger model still does better.** Qwen4-35B-A3B on two cards found 12 of 12 in 59 seconds, in the same test.",
   "",
   "How `engine-small` works and how to start it: [its page](SMALL_ENGINE.md)."

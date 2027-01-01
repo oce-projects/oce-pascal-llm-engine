@@ -1,4 +1,4 @@
-// small.cu: engine-small 0.6.0 (1 Jan 2027), small models on one Tesla P40 for several chats at a time: they write together, and the weights are read once for
+// small.cu: engine-small 0.6.2 (1 Jan 2027), small models on one Tesla P40 for several chats at a time: they write together, and the weights are read once for
 // all of them; a prompt is read in chunks between the steps. What a chat has read is kept (its state in the computer's memory, its keys on the card), so a
 // turn reads only what is new, and chats that begin with the same text share it. Built for one model: Ling-3.0-tiny, with SM_QWEN the small
 // Qwen3.5 (4: the 4B and FrogNano-4B; 2: the 2B), all of them in Q8_0, with SM_MINICPM5 MiniCPM5-15B-A2.5B in Q4_K_M, or
@@ -10,7 +10,7 @@
 //   perplexity in windows of N, and the loss of every word.   --loops K: Dory's loops here (2)
 // Settings: SM_CHUNK (2048), SM_KEYS (2048, MiniCPM5 1024: keys a piece when reading), SM_KEEP_MIB (the card's memory left free, 300), SM_SNAPS (places to come back to, in the
 // computer's memory: 64 of 23 MiB for Ling, 32 of 57 MiB for the 4B), SM_LOOKUP (7: the most drafts a step a chat takes from its own text, 0 none), SM_WORDS=FILE
-// (the words of the draft layer, 32-bit numbers; without it there is no draft layer), SM_BETWEEN (4: steps of writing between two chunks of reading), SM_PROF=1
+// (the words of the draft layer, 32-bit numbers; without it there is no draft layer), SM_BETWEEN (4: steps of writing between two chunks of reading), SM_TELL=1 (what steps cost, after every reply), SM_PROF=1
 // (where the time goes), SM_EXACT=1 (a check: prompts are read by the way of writing), SM_PICS (16: pictures whose numbers are remembered)
 // The protocol, a line each way (numbers as text). To the engine:
 //   G id tokens max temperature top_p top_k min_p seed marks stops guided [loops [pictures]], then three lines: the tokens; the marks (places worth keeping); the stop
@@ -125,7 +125,7 @@ public:
         for (int i = pool_pages - 1; i >= 0; --i) freep.push_back(i);
         chats.resize((size_t) slots);
         max_snaps = std::max(2, env_i("SM_SNAPS", CST > (8u << 20) ? 32 : 64));
-        fprintf(stderr, "small 0.6.0: %s, %d chats, %d positions each, room for %d in all; %.0f MiB on the card; ready in %.1f s\n", NAME, slots, ctx, positions(), used / 1048576., ms(t0) / 1000);
+        fprintf(stderr, "small 0.6.2: %s, %d chats, %d positions each, room for %d in all; %.0f MiB on the card; ready in %.1f s\n", NAME, slots, ctx, positions(), used / 1048576., ms(t0) / 1000);
     }
 
     int positions() const { return pool_pages / Model::per(2) * PG; }   // in all; of a model that loops, with two loops
@@ -295,9 +295,12 @@ public:
         if (prof) marks();
         const double took = ms(t1);
         t_write += ms(t0), ++n_steps;
-        const double off = 0.05 * (took - cost[T]);
+        const double off = 0.05 * (std::min(took, 3 * cost[T]) - cost[T]);      // a pause of the computer is not the price of a step
         if (Model::LOOPS > 1) for (int t = 1; t <= MAXB; ++t) cost[t] += off;   // what a longer conversation adds, it adds to steps of every size
-        else cost[T] += off;
+        else {   // each size learns its own; those not seen lately go back to the first guess, moved as this one is: one that looks dear is not tried, and would look dear forever
+            cost[T] += off;
+            for (int t = 1; t <= MAXB; ++t) if (t != T) cost[t] += 0.004 * (std::max(0.3 * Model::guess(1, t), Model::guess(1, t) + cost[T] - Model::guess(1, T)) - cost[t]);
+        }
         int row = 0;
         for (const Row& r : R) {
             Chat& c = chats[(size_t) r.chat];
@@ -323,6 +326,11 @@ public:
             }
             c.fed += j, row += r.n, n_write += j;
             if (end) finish(r.chat, end);
+            if (end && tell) {
+                fprintf(stderr, "a step of 1 .. 8 tokens, ms:");
+                for (int t = 1; t <= MAXB; ++t) fprintf(stderr, " %.1f", cost[t]);
+                fprintf(stderr, "; drafts %ld of %ld held so far\n", n_held, n_draft);
+            }
         }
         return true;
     }
@@ -419,6 +427,7 @@ public:
 
 private:
     const int lookup = std::min(MAXB - 1, std::max(0, env_i("SM_LOOKUP", MAXB - 1)));
+    const bool tell = env_i("SM_TELL", 0) != 0;
     // what a step of 1 .. 8 tokens takes, in ms, and how often drafts hold, by how long the text before them agrees: both learned on the way
     double costs[Model::LOOPS + 1][MAXB + 1], *cost = costs[1], chance[5][2] = {{1.5, 3}, {1.8, 3}, {2.1, 3}, {2.4, 3}, {2.7, 3}};
     static int kind(int same) { return same < 4 ? 0 : same < 6 ? 1 : same < 10 ? 2 : same < 20 ? 3 : 4; }

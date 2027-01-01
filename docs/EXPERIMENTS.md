@@ -47,6 +47,7 @@ What was tried since 0.1.0 (22 December 2026 to 1 January 2027) on Tesla P40 car
 | `engine-small`: attention in whole numbers while reading | MiniCPM5-15B, 17,000 tokens: 885 to 1,662 tokens/s; 60,000: 334 to 762 | no, rounding | 0.7.0 |
 | the same with 8 questions a thread, not 4 | about 4.5 times slower: the registers do not suffice | not compared | no, slower |
 | `engine-small`: keys and values in 8 bits | Qwen3.5-4B, a prompt of 20,000 tokens: 1,579 to 1,685 tokens/s; a step there 23.8 to 20.2 ms; 48% less memory for them | no, rounding | 0.8.0 |
+| `engine-small`: the price of a step goes back to the first guess when it is not used | told wrong prices, OpenFrogNano-4B, one chat: 60.5 to 132.7 tokens/s | same words | 0.8.1 |
 | `engine-small`: the eyes' weights in the computer's memory, a layer at a time | 1920 x 1088 points in 1.06 s | as llama.cpp's, cosine 0.997 | 0.8.0 |
 
 ## Three cards
