@@ -1,6 +1,6 @@
 # Experiments
 
-What was tried between 0.1.0 and 0.5.0 (22 and 23 December 2026) on Tesla P40 cards, with the numbers, kept or not. Final numbers:
+What was tried since 0.1.0 (22 December 2026 to 1 January 2027) on Tesla P40 cards, with the numbers, kept or not. Final numbers:
 [ALL_RESULTS](ALL_RESULTS.md). What was tried for the page reader is in [OCR](OCR.md#tried-and-left-out). Benches are in `engine-q4e/bench/`, those of discarded ideas in `engine-q4e/bench/discarded/`.
 
 **Same bits** means: the same answers to the control questions and, for a kernel, no different value against the one it replaces.
@@ -35,6 +35,17 @@ What was tried between 0.1.0 and 0.5.0 (22 and 23 December 2026) on Tesla P40 ca
 | `engine-dense`: reading in two halves, new product | Qwen3.8-27B, 10,534 tokens: 439.1 to 639.7 tokens/s | no, rounding | 0.5.0 |
 | `engine-dense`: a third card | without drafts 19.8 to 25.8 tokens/s, mean of six texts | no, rounding | 0.5.0 |
 | `engine-dense`: drafts by their cost, not by a threshold | mean of eight tests: 50.2 to 50.8 tokens/s | same words | 0.5.0 |
+| `engine-small`: several chats in one step | FrogNano-4B, six chats: 80.6 tokens/s in all with `engine-dense`, 249.2 with `engine-small` | not compared | 0.7.0 |
+| `engine-small`: weights first, then a vector at a time | a step of 6 chats: 29.8 to 22.9 ms | yes | 0.7.0 |
+| `engine-small`: 7 vectors asked for late | a step of 7 tokens: 28.5 to 26.6 ms | yes | 0.7.0 |
+| the same with 8 vectors by 4 rows | a step of 8 tokens: 30.1 to 32.5 ms | yes | no, slower |
+| `engine-small`: four sums with 6 shuffles, not 20 | a recurrent layer while reading: 4.21 to 2.66 ms | yes | 0.7.0 |
+| `engine-small`: no pass of the draft layer where it does not pay | six chats: 248 to 259 tokens/s | same words | 0.7.0 |
+| `engine-small`: an expert read once for up to 4 chats, 2 rows a warp, the next weights asked for while these are summed | MiniCPM5-15B, six chats: 217.7 to 294.2 tokens/s | same words | 0.7.0 |
+| the same with 4 rows a warp | MiniCPM5-15B, a step of six chats: 23.1 to 26.9 ms; the registers do not suffice | same words | no, slower |
+| the same for Ling-3.0-tiny | six different chats: 367.1 to 401.8 tokens/s | same words | 0.7.0 |
+| `engine-small`: attention in whole numbers while reading | MiniCPM5-15B, 17,000 tokens: 885 to 1,662 tokens/s; 60,000: 334 to 762 | no, rounding | 0.7.0 |
+| the same with 8 questions a thread, not 4 | about 4.5 times slower: the registers do not suffice | not compared | no, slower |
 
 ## Three cards
 

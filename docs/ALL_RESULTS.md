@@ -2,15 +2,15 @@
 
 <!-- written by tools/all_results.py from docs/data/*.json: change those, not this page -->
 
-Every model, every version, every test, side by side: 11 setups on this project's engines and 1 on the original project's, 32 runs of the
-speed test, 35 optimizations with their numbers. **In writing Python, 10 setups gained between 1.2 and 4.2 times over llama.cpp.**
+Every model, every version, every test, side by side: 17 setups on this project's engines and 1 on the original project's, 44 runs of the
+speed test, 44 optimizations with their numbers. **In writing Python, 16 setups gained between 1.2 and 4.2 times over llama.cpp.**
 
 Contents: [at a glance](#at-a-glance) · [gains, test by test](#gains-test-by-test) · [writing](#writing) · [reading](#reading) · [real work](#real-work) ·
 [one, two, three cards](#one-two-and-three-cards) · [drafts](#drafts) · [long conversations](#long-conversations) · [version by version](#version-by-version) ·
 [every optimization](#every-optimization) · [quality](#quality) · [memory](#memory) · [what is missing](#what-is-missing)
 
 **How to read it.** *Before* is llama.cpp on the same cards with the same file, without drafts. *After* is this project's engine, with its drafts. Speeds are in
-tokens per second. One machine, 22 and 23 December 2026, **one run each**: take differences below 5 % as none. A dash means: not measured.
+tokens per second. One machine, 22 and 23 December 2026, 1 January 2027 for the small models, **one run each**: take differences below 5 % as none. A dash means: not measured.
 
 The machine: three Tesla P40 24 GB on PCIe x8, Xeon E5-2699 v4, 128 GB of RAM, driver 580, CUDA 12.6 in a container. One conversation at a time. How to repeat the tests: [BENCHMARKS](BENCHMARKS.md).
 
@@ -25,35 +25,47 @@ Writing a Python module, fastest first:
 
 | Model | Cards | llama.cpp | This project | Times |
 |---|---:|---:|---:|---:|
+| Qwen3.5-2B, one card | 1 | 98.3 | **254.3** | 2.6 |
 | Qwen3.6-35B-A3B | 2 | 55.0 | **225.4** | 4.1 |
 | Groot-19B-A3B | 2 | 56.6 | **196.4** | 3.5 |
 | Ornith 1.5 35B | 2 | 53.6 | **195.2** | 3.6 |
 | Qwen4-35B-A3B | 2 | 39.8 | **168.8** | 4.2 |
+| Ling-3.0-tiny, one card | 1 | 95.5 | **168.1** | 1.8 |
 | Qwen3-Next-80B-A3B | 2 | 45.8 | **149.3** | 3.3 |
 | Qwen3.6-35B-A3B, one card | 1 | 57.6 | **147.7** | 2.6 |
 | Qwen3-Coder-Next | 2 | 43.8 | **143.6** | 3.3 |
+| FrogNano-4B, one card | 1 | 49.4 | **139.2** | 2.8 |
+| Qwen3.5-4B, one card | 1 | 49.6 | **136.1** | 2.7 |
+| MiniCPM5-15B-A2.5B, 4 bits, one card | 1 | 72.3 | **102.9** | 1.4 |
 | GPT-OSS 120B | 3 | 53.0 | **98.9** | 1.9 |
 | GPT-OSS 20B, one card | 1 | 75.4 | **88.0** | 1.2 |
 | Mistral 5 Nano 95B-A7B | 2 | 33.7 | **76.3** | 2.3 |
 | Qwen3.8-27B, three cards | 3 | - | **66.5** | - |
 | Qwen3.8-27B | 2 | - | **57.4** | - |
+| Dory 2.0-4B, 2 loops, one card | 1 | 30.0 | **54.4** | 1.8 |
 
 What each one ran on. *Positions*: the longest conversation it had room for. *Valid JSON*: answers that follow a schema.
 
 | Model | Engine | Positions | Valid JSON |
 |---|---|---:|---:|
+| Qwen3.5-2B, one card | `engine-small` | 131,072 | 12 of 12 |
 | Qwen3.6-35B-A3B | `engine-q4e` | 204,800 | 12 of 12 |
 | Groot-19B-A3B | `engine-q4e` | 204,800 | 12 of 12 |
 | Ornith 1.5 35B | `engine-q4e` | 204,800 | 12 of 12 |
 | Qwen4-35B-A3B | `engine-q4e` | 204,800 | 12 of 12 |
+| Ling-3.0-tiny, one card | `engine-small` | 131,072 | 12 of 12 |
 | Qwen3-Next-80B-A3B | `engine-q4e` | 65,536 | 12 of 12 |
 | Qwen3.6-35B-A3B, one card | `engine-q4e` | 131,072 | 12 of 12 |
 | Qwen3-Coder-Next | `engine-q4e` | 65,536 | 12 of 12 |
+| FrogNano-4B, one card | `engine-small` | 131,072 | 12 of 12 |
+| Qwen3.5-4B, one card | `engine-small` | 131,072 | 12 of 12 |
+| MiniCPM5-15B-A2.5B, 4 bits, one card | `engine-small` | 131,072 | 12 of 12 |
 | GPT-OSS 120B | `engine-oss` | 131,072 | 12 of 12 |
 | GPT-OSS 20B, one card | `engine-oss` | 131,072 | 8 of 12 |
 | Mistral 5 Nano 95B-A7B | `engine-m5n` | 131,072 | 0 of 12 |
 | Qwen3.8-27B, three cards | `engine-dense` | 262,144 | 12 of 12 |
 | Qwen3.8-27B | `engine-dense` | 131,072 | 11 of 12 |
+| Dory 2.0-4B, 2 loops, one card | `engine-small` | 131,072 | 12 of 12 |
 
 - Mistral 5 Nano: llama.cpp on three cards, the engine (the original project's `engine-m5n`, not in this repository) on two.
 - Qwen3.8-27B: llama.cpp was stopped before this test. On six short texts of another test it wrote 9.0 to 9.4 tokens/s on two cards ([drafts](#drafts)).
@@ -76,9 +88,15 @@ Writing, times as fast:
 | Groot-19B-A3B | 3.47 | 3.93 | 3.38 | 2.63 | 5.15 |
 | Qwen3-Coder-Next | 3.28 | 3.05 | 2.52 | 2.91 | 4.09 |
 | Qwen3-Next-80B-A3B | 3.26 | 3.69 | 2.63 | 3.16 | 4.07 |
+| FrogNano-4B, one card | 2.82 | 3.24 | 1.69 | 2.90 | 4.35 |
+| Qwen3.5-4B, one card | 2.74 | 3.13 | 1.70 | 2.74 | 3.98 |
+| Qwen3.5-2B, one card | 2.59 | 3.12 | 1.71 | 2.65 | 4.42 |
 | Qwen3.6-35B-A3B, one card | 2.56 | 2.49 | 1.64 | 2.01 | 3.38 |
 | Mistral 5 Nano 95B-A7B | 2.26 | 2.30 | 2.30 | 2.31 | 3.30 |
 | GPT-OSS 120B | 1.87 | 2.07 | 1.96 | 1.85 | 2.51 |
+| Dory 2.0-4B, 2 loops, one card | 1.81 | 1.88 | 1.70 | 1.87 | 5.04 |
+| Ling-3.0-tiny, one card | 1.76 | 1.74 | 1.69 | 1.61 | 2.83 |
+| MiniCPM5-15B-A2.5B, 4 bits, one card | 1.42 | 1.50 | 1.39 | 1.40 | 2.32 |
 | GPT-OSS 20B, one card | 1.17 | 1.25 | 1.15 | 1.11 | 1.85 |
 
 Reading, times as fast, by the tokens of the prompt:
@@ -91,9 +109,15 @@ Reading, times as fast, by the tokens of the prompt:
 | Groot-19B-A3B | 1.63 | 1.67 | 1.68 |
 | Qwen3-Coder-Next | 1.23 | 1.32 | - |
 | Qwen3-Next-80B-A3B | 1.26 | 1.34 | - |
+| FrogNano-4B, one card | 1.18 | 1.35 | 1.46 |
+| Qwen3.5-4B, one card | 1.19 | 1.36 | 1.47 |
+| Qwen3.5-2B, one card | 1.15 | 1.31 | 1.42 |
 | Qwen3.6-35B-A3B, one card | 1.52 | - | - |
 | Mistral 5 Nano 95B-A7B | 2.10 | 2.73 | - |
 | GPT-OSS 120B | 1.15 | 1.05 | - |
+| Dory 2.0-4B, 2 loops, one card | 1.24 | 1.19 | 1.16 |
+| Ling-3.0-tiny, one card | 3.20 | 4.72 | - |
+| MiniCPM5-15B-A2.5B, 4 bits, one card | 1.94 | 2.34 | - |
 | GPT-OSS 20B, one card | 1.54 | - | - |
 
 Qwen4's reading was measured before with a prompt of 104,611 tokens and after with one of 129,705.
@@ -112,33 +136,45 @@ At temperature 0:
 
 | Model | Python | JavaScript | Italian | Edit of a file |
 |---|---:|---:|---:|---:|
+| Qwen3.5-2B, one card | 98.3 → **254.3** | 95.2 → **297.4** | 93.4 → **159.3** | 95.1 → **420.0** |
 | Qwen3.6-35B-A3B | 55.0 → **225.4** | 55.0 → **225.1** | 55.1 → **150.5** | 54.2 → **278.0** |
 | Groot-19B-A3B | 56.6 → **196.4** | 57.4 → **225.6** | 56.7 → **191.4** | 56.0 → **288.4** |
 | Ornith 1.5 35B | 53.6 → **195.2** | 55.5 → **204.6** | 56.2 → **140.0** | 53.7 → **270.2** |
+| Ling-3.0-tiny, one card | 95.5 → **168.1** | 102.2 → **177.5** | 91.3 → **154.1** | 99.4 → **281.4** |
 | Qwen3-Next-80B-A3B | 45.8 → **149.3** | 45.9 → **169.3** | 45.9 → **120.6** | 45.2 → **183.8** |
 | Qwen3.6-35B-A3B, one card | 57.6 → **147.7** | 57.3 → **142.8** | 57.1 → **93.8** | 56.2 → **189.8** |
 | Qwen3-Coder-Next | 43.8 → **143.6** | 45.5 → **138.9** | 45.6 → **115.0** | 44.7 → **182.8** |
+| FrogNano-4B, one card | 49.4 → **139.2** | 49.1 → **159.3** | 49.4 → **83.6** | 48.8 → **212.2** |
+| Qwen3.5-4B, one card | 49.6 → **136.1** | 49.2 → **154.2** | 49.1 → **83.3** | 48.1 → **191.5** |
+| MiniCPM5-15B-A2.5B, 4 bits, one card | 72.3 → **102.9** | 72.3 → **108.6** | 72.3 → **100.6** | 69.2 → **160.8** |
 | GPT-OSS 120B | 53.0 → **98.9** | 50.6 → **104.6** | 50.5 → **99.0** | 50.2 → **125.8** |
 | GPT-OSS 20B, one card | 75.4 → **88.0** | 75.1 → **93.6** | 74.9 → **86.4** | 72.7 → **134.3** |
 | Mistral 5 Nano 95B-A7B | 33.7 → **76.3** | 33.8 → **77.6** | 33.8 → **77.8** | 32.1 → **105.8** |
 | Qwen3.8-27B, three cards | - → **66.5** | - → **74.3** | - → **39.7** | - → **96.2** |
 | Qwen3.8-27B | - → **57.4** | - → **61.1** | - → **31.5** | - → **79.5** |
+| Dory 2.0-4B, 2 loops, one card | 30.0 → **54.4** | 30.9 → **58.0** | 29.0 → **49.3** | 30.4 → **153.1** |
 
 At temperature 1:
 
 | Model | Python | JavaScript | Italian | Python, thinking |
 |---|---:|---:|---:|---:|
+| Qwen3.5-2B, one card | 98.0 → **217.4** | 97.3 → **286.4** | 95.3 → **152.5** | 97.8 → **258.9** |
 | Qwen3.6-35B-A3B | 56.2 → **204.1** | 56.4 → **212.8** | 56.3 → **141.2** | 55.9 → **178.2** |
 | Groot-19B-A3B | 57.3 → **181.4** | 56.7 → **201.9** | 57.4 → **132.0** | 57.1 → **150.0** |
 | Ornith 1.5 35B | 56.0 → **173.6** | 56.5 → **209.1** | 54.9 → **134.7** | 54.0 → **150.5** |
+| Ling-3.0-tiny, one card | 99.8 → **161.1** | 102.3 → **176.0** | 99.2 → **159.4** | 102.1 → **164.5** |
 | Qwen3-Next-80B-A3B | 45.9 → **131.0** | 46.0 → **155.8** | 45.9 → **112.3** | 45.9 → **145.1** |
 | Qwen3.6-35B-A3B, one card | 57.5 → **140.9** | 57.7 → **144.1** | 57.4 → **87.9** | 57.3 → **115.0** |
 | Qwen3-Coder-Next | 43.4 → **120.0** | 46.0 → **135.4** | 45.5 → **102.7** | 45.5 → **132.2** |
+| FrogNano-4B, one card | 49.2 → **126.7** | 49.5 → **141.1** | 49.5 → **78.0** | 49.3 → **142.8** |
+| Qwen3.5-4B, one card | 49.7 → **125.1** | 49.5 → **153.1** | 49.0 → **79.4** | 49.3 → **135.2** |
+| MiniCPM5-15B-A2.5B, 4 bits, one card | 71.2 → **101.0** | 72.5 → **106.9** | 72.3 → **99.9** | 71.7 → **100.7** |
 | GPT-OSS 120B | 51.1 → **93.8** | 50.8 → **102.5** | 50.7 → **96.1** | 50.6 → **93.4** |
 | GPT-OSS 20B, one card | 75.3 → **83.1** | 75.0 → **85.0** | 75.0 → **82.8** | 74.2 → **82.3** |
 | Mistral 5 Nano 95B-A7B | 33.7 → **77.6** | 33.7 → **77.3** | 33.6 → **76.3** | 33.6 → **77.6** |
 | Qwen3.8-27B, three cards | - → **61.0** | - → **73.9** | - → **37.0** | - → **58.2** |
 | Qwen3.8-27B | - → **50.2** | - → **50.4** | - → **28.6** | - → **47.3** |
+| Dory 2.0-4B, 2 loops, one card | 30.0 → **53.0** | 30.7 → **58.0** | 30.3 → **49.2** | 30.8 → **57.5** |
 
 ### Qwen4 from the start
 
@@ -174,33 +210,45 @@ Tokens per second, llama.cpp → this project, by the tokens of the prompt:
 
 | Model | About 20,000 | About 60,000 | About 130,000 |
 |---|---:|---:|---:|
+| Qwen3.5-2B, one card | 3,362 → **3,873** | 1,838 → **2,411** | 1,050 → **1,486** |
 | Qwen3.6-35B-A3B | 1,560 → **2,663** | 995 → **1,732** | 604 → **1,045** |
 | Groot-19B-A3B | 1,690 → **2,755** | 1,058 → **1,768** | 628 → **1,058** |
 | Ornith 1.5 35B | 1,527 → **2,658** | 992 → **1,727** | 603 → **1,044** |
+| Ling-3.0-tiny, one card | 1,084 → **3,473** | 369 → **1,741** | - |
 | Qwen3-Next-80B-A3B | 1,245 → **1,571** | 825 → **1,105** | 511 → - |
 | Qwen3.6-35B-A3B, one card | 881 → **1,343** | - → **862** | - → **525** |
 | Qwen3-Coder-Next | 1,210 → **1,493** | 807 → **1,068** | - |
+| FrogNano-4B, one card | 1,366 → **1,610** | 720 → **975** | 403 → **591** |
+| Qwen3.5-4B, one card | 1,360 → **1,622** | 717 → **977** | 403 → **591** |
+| MiniCPM5-15B-A2.5B, 4 bits, one card | 880 → **1,710** | 348 → **812** | - → **422** |
 | GPT-OSS 120B | 1,024 → **1,177** | 741 → **777** | - → **485** |
 | GPT-OSS 20B, one card | 925 → **1,429** | - → **788** | - → **434** |
 | Mistral 5 Nano 95B-A7B | 512 → **1,075** | 384 → **1,049** | - → **1,052** |
 | Qwen3.8-27B, three cards | - → **696** | - → **496** | - → **328** |
 | Qwen3.8-27B | - → **580** | - → **433** | - → **301** |
+| Dory 2.0-4B, 2 loops, one card | 1,020 → **1,261** | 677 → **802** | 431 → **502** |
 
 Seconds until the first token of the answer. *Next turn*: a conversation goes on with about 2,000 new tokens.
 
 | Model | About 20,000 | About 60,000 | About 130,000 | Next turn |
 |---|---:|---:|---:|---:|
+| Qwen3.5-2B, one card | 4.9 → **4.3** | 32.6 → **24.9** | 124.0 → **87.6** | 1.65 → **1.27** |
 | Qwen3.6-35B-A3B | 12.1 → **7.6** | 60.0 → **34.4** | 215.0 → **124.0** | 3.56 → **3.11** |
 | Groot-19B-A3B | 12.0 → **7.4** | 56.3 → **33.7** | 206.5 → **122.6** | 3.31 → **2.98** |
 | Ornith 1.5 35B | 13.3 → **7.7** | 60.1 → **34.5** | 215.0 → **124.2** | 3.50 → **1.52** |
+| Ling-3.0-tiny, one card | 15.5 → **4.8** | 164.5 → **34.9** | - | 7.22 → **1.75** |
 | Qwen3-Next-80B-A3B | 15.8 → **12.5** | 69.3 → **51.8** | 243.4 → - | 4.09 → **2.31** |
 | Qwen3.6-35B-A3B, one card | 23.1 → **15.1** | - → **69.1** | - → **246.8** | 4.36 → **5.96** |
 | Qwen3-Coder-Next | 16.2 → **13.1** | 70.9 → **53.5** | - | 4.19 → **2.45** |
+| FrogNano-4B, one card | 12.1 → **10.3** | 83.2 → **61.5** | 322.6 → **220.3** | 3.85 → **2.91** |
+| Qwen3.5-4B, one card | 12.2 → **10.2** | 83.5 → **61.4** | 323.0 → **220.1** | 3.94 → **2.88** |
+| MiniCPM5-15B-A2.5B, 4 bits, one card | 18.0 → **9.2** | 157.9 → **67.6** | - → **292.2** | 6.98 → **3.15** |
 | GPT-OSS 120B | 16.8 → **14.6** | 72.2 → **68.8** | - → **246.0** | 5.46 → **2.97** |
 | GPT-OSS 20B, one card | 18.6 → **12.0** | - → **67.9** | - → **274.6** | 4.28 → **2.86** |
 | Mistral 5 Nano 95B-A7B | 33.7 → **16.1** | 140.5 → **51.5** | - → **114.9** | - → **4.04** |
 | Qwen3.8-27B, three cards | - → **29.2** | - → **120.1** | - → **394.7** | - → **4.81** |
 | Qwen3.8-27B | - → **35.1** | - → **137.6** | - → **430.8** | - → **5.45** |
+| Dory 2.0-4B, 2 loops, one card | 16.0 → **12.9** | 87.3 → **73.6** | 298.8 → **256.5** | 4.01 → **3.43** |
 
 Slower than before: the next turn on **one card** (4.36 s with llama.cpp, 5.96 s here), where both halves of the engine share one processor.
 
@@ -384,6 +432,7 @@ What each release brought, and the number that shows it.
 | **0.5.1** | 23 Dec | one page of results, tables that fit the page | no change of speed |
 | **0.5.2** | 30 Dec | the models that read documents, measured and listed ([OCR](OCR.md)) | no change of speed |
 | **0.6.0** | 30 Dec | a new engine that reads pages, `engine-ocr`: Unlimited-OCR-2 on one card ([OCR](OCR.md)) | 0.93 s a page in detailed mode, 0.44 in base mode, 144 pages together; 102 with the official code |
+| **0.7.0** | 1 Jan | small models on one card for several chats at a time: a new engine, `engine-small`, and eleven models measured ([small models](SMALL_MODELS.md)) | FrogNano-4B, six chats: 172.6 (llama.cpp) → 249.2 tok/s in all |
 
 Qwen4, from llama.cpp to 0.2.0:
 
@@ -478,12 +527,18 @@ Each number is for **the part named**, not for the whole engine.
 | The 64 best tokens found on the card | q4e 0.1.3 | 5 rows | 238 → 49 us | **4.86** |
 | Drafts from the model's own draft layer | dense 0.3.0 | Qwen3.8-27B, mean of six texts, 2 cards | 19.8 → 56.8 tok/s | **2.87** |
 | Exchange and sum in one launch | q4e 0.1.2 | 3 tokens, one card | 9.10 → 4.38 us | **2.08** |
+| Four sums with 6 shuffles, not 20 | small 0.7.0 | a recurrent layer, reading 2,048 tokens | 4.21 → 2.66 ms | **1.58** |
+| An expert read once for up to 4 chats, 2 rows a warp | small 0.7.0 | six chats with MiniCPM5-15B | 217.7 → 294.2 tok/s | **1.35** |
 | Drafts from a DFlash model | oss 0.2.0 | GPT-OSS 20B, mean of six texts | 86.2 → 113.4 tok/s | **1.32** |
+| Weights first, then a vector at a time: no numbers kept in the card's memory | small 0.7.0 | a step of six chats | 29.8 → 22.9 ms | **1.30** |
 | Short reads over the cards' own rows | q4e 0.1.4 | 114 tokens | 309 → 246 ms | **1.26** |
 | Copies in windows of 5, not of 16 | q4e 0.1.4 | a long copy | 205 → 250 tok/s | **1.22** |
 | Window kernels with less code | q4e 0.1.2 | a window of 3 tokens | 19.46 → 16.05 ms | **1.21** |
 | Both cards load at the same time | q4e 0.1.3 | loading Qwen4 | 200 → 167 s | **1.20** |
+| The same for Ling-3.0-tiny | small 0.7.0 | six different chats | 367.1 → 401.8 tok/s | **1.09** |
+| Seven vectors asked for late | small 0.7.0 | a step of 7 tokens | 28.5 → 26.6 ms | **1.07** |
 | An expert picked by several tokens read once | q4e 0.1.3 | a window of 5 tokens, one card | 19.52 → 18.53 ms | **1.05** |
+| No pass of the draft layer where it does not pay | small 0.7.0 | six chats, all together | 248 → 259 tok/s | **1.04** |
 | No draft where the sampler would refuse it | q4e 0.1.4 | writing, recorded requests | 125.7 → 130.4 tok/s | **1.04** |
 | Two rows a warp in windows of 4 and 5 | q4e 0.1.5 | a window of 5 tokens | 20.94 → 20.39 ms | **1.03** |
 | The engine weighs each draft against its cost | dense 0.3.0 | Qwen3.8-27B, mean of the eight writing tests | 50.2 → 50.8 tok/s | **1.01** |
@@ -500,6 +555,7 @@ Each number is for **the part named**, not for the whole engine.
 | Kernels of their own for the experts of Unlimited-OCR-2 | ocr 0.1.0 | a step of 144 pages, against PyTorch | 62.0 → 24.8 ms | **2.50** |
 | Prompts read in 8-bit whole numbers | q4e 0.1.3 | 22,549 tokens | 1,149 → 2,489 tok/s | **2.17** |
 | The two together: writing deep in a text | oss 0.2.0 | GPT-OSS 20B after 52,000 tokens | 31.3 → 61.8 tok/s | **1.97** |
+| Attention in whole numbers while reading | small 0.7.0 | 17,000 tokens, MiniCPM5-15B | 885 → 1,662 tok/s | **1.88** |
 | Prompts read in 16-bit whole numbers | q4e 0.1.5 | 22,549 tokens | 1,149 → 1,870 tok/s | **1.63** |
 | The same behind the server: 24 real requests of an agent | oss 0.2.0 | GPT-OSS 20B, prompts of 15,801 to 44,908 tokens | 392 → 253 s | **1.55** |
 | The experts of Unlimited-OCR-2 with 8-bit weights | ocr 0.2.0 | a step of 144 pages | 24.8 → 16.3 ms | **1.53** |
@@ -521,6 +577,8 @@ Reading in 8 and in 16 bits went through the 270 questions: [quality](#quality).
 | The recurrence four columns at a time (other bits) | one launch | 2,302 → 2,143 us | 1.07 |
 | Drafts from other conversations (simulated) | writing, recorded requests | 132.1 → 131.3 tok/s | 0.99 |
 | The new attention kernel in reading | 2,048 tokens, 50,000 to look at | 263 → 310 ms | 0.85 |
+| Eight vectors by four rows | a step of 8 tokens | 30.1 → 32.5 ms | 0.93 |
+| The same with 4 rows a warp | a step of six chats, MiniCPM5-15B | 23.1 → 26.9 ms | 0.86 |
 
 The stories behind them: [EXPERIMENTS](EXPERIMENTS.md).
 

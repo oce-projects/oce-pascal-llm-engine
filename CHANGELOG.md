@@ -1,5 +1,42 @@
 # Changelog
 
+## 0.7.0 - 2027-01-01
+
+**Small helpers, several at a time, on one card.** A new engine, `engine-small` 0.5.0, writes for up to 8 conversations together on one Tesla P40. Six models run on it, and twelve
+small models were measured. The engines of 0.6.0 for larger models are unchanged, except `engine-dense` (below).
+
+<!-- HELPERS -->
+llama.cpp → **`engine-small`**:
+
+| Model | One chat, tok/s | Six chats, in all | Six agents reading 7,500 tokens each | Searches in code right |
+|---|---:|---:|---:|---:|
+| **FrogNano-4B** | 49.4 → **139.2** | 172.6 → **249.2** | 68.9 s → **32.8 s** | 8 of 12, thinking |
+| **Qwen3.5-4B** | 49.6 → **136.1** | 180.6 → **248.4** | 63.1 s → **32.8 s** | 6 of 12 |
+| **Qwen3.5-2B** | 98.3 → **254.3** | 320.4 → **499.3** | 26.8 s → **13.4 s** | 5 of 12, thinking |
+| **Ling-3.0-tiny** | 95.5 → **168.1** | 178.3 → **421.2** | 106.5 s → **14.7 s** | 7 of 12, thinking |
+| **MiniCPM5-15B** | 72.3 → **102.9** | 187.4 → **289.0** | 113.2 s → **26.9 s** | 11 of 12, thinking |
+| **Dory 2.0-4B, 2 loops** | 30.0 → **54.4** | 141.4 → **221.6** | 54.3 s → **39.2 s** | 9 of 12, thinking |
+<!-- /HELPERS -->
+
+- **One step for all the chats.** The weights are read once for up to 8 tokens, of one chat or of eight. FrogNano-4B: 16.4 ms a step with one chat, 22.8 ms with six.
+- **Nothing is read twice.** The state of every chat is kept in the computer's memory, its keys on the card in pages that chats can share. llama.cpp often read these models'
+  conversations again from the start.
+- **Drafts where they pay:** from the conversation, and from the draft layer of the Qwen3.5 files. With six chats they mostly stay off.
+- **Experts read once.** In Ling-3.0-tiny and MiniCPM5-15B several chats often choose the same expert in the same step: its weights are read once for up to four of them. Six chats with
+  MiniCPM5-15B: 217.7 to 294.2 tokens/s in all.
+- **MiniCPM5-15B-A2.5B, 15 billion parameters on part of a card.** 62 of its 81 expert matrices are used in the 4-bit numbers of the file.
+- **NVIDIA's Dory 2.0-4B, with the loops each request wants.** 24 of its 52 sub-layers can be gone through 1 to 4 times: more for hard work, fewer for easy work. Here every request says
+  how many, or the server chooses: 4 when the request has tools, 2 otherwise. Chats with different numbers share the same steps, and a chat takes only the memory of its own loops.
+  NVIDIA's branch of llama.cpp fixes the number when it starts. Its 16-bit file is read as it is. [More](docs/SMALL_ENGINE.md#dory-20-more-loops-for-hard-work-fewer-for-easy-work)
+- **The same answers:** perplexity as llama.cpp's on FrogNano-4B, Ling-3.0-tiny, MiniCPM5-15B and Dory 2.0-4B; and word by word as far from a reading without rounding as llama.cpp is.
+- **A server** (`engine-small/serve/small_server.py` 0.6.0): OpenAI's API with streaming, tools, reasoning apart, JSON Schemas held to, token by token.
+  It reasons unless a request says not to, for 65,536 tokens at most: then it is asked to answer, without reading the conversation again. When a request names no
+  sampling, the authors' advice for each model is used.
+- **Two new documents:** [engine-small](docs/SMALL_ENGINE.md), with the errors made on the way, and [small models](docs/SMALL_MODELS.md): twelve models, their speeds, what each gets
+  right. `tools/small_models.py` writes the second from `docs/data/small_models.json`.
+- **`engine-dense` 0.4.0** runs Qwen3.5-2B, Qwen3.5-4B and FrogNano-4B too, one conversation at a time. Tables that a file keeps in F32 are cut to 8 bits when it is loaded.
+- **Known limits:** in twelve searches through a large repository no small model found every answer. One machine, one run each. Images are not read.
+
 ## 0.6.0 - 2026-12-30
 
 **A new engine that reads pages.** `engine-ocr` 0.2.0 runs Unlimited-OCR-2 on one Tesla P40, from the picture to the words, without PyTorch. The other engines are those of 0.5.0.

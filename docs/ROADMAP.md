@@ -2,7 +2,8 @@
 
 What comes next, in order. Rule: a change goes in only with its speed measured and its answers checked against the version before it.
 
-**Done so far:** eleven setups that write text, from one to three cards, all with their numbers in [ALL_RESULTS](ALL_RESULTS.md), and one that reads pages: [OCR](OCR.md).
+**Done so far:** seventeen setups that write text, from one to three cards, all with their numbers in [ALL_RESULTS](ALL_RESULTS.md), and one that reads pages: [OCR](OCR.md).
+The last six are [small models for several conversations at once](SMALL_ENGINE.md), 0.7.0.
 
 ## To do first: what 0.5.0 left open
 
@@ -39,8 +40,9 @@ Each one gets the same work: measured with llama.cpp first, ported, answers chec
 |---:|---|---:|---|
 | 1 | Gemma 4 26B-A4B, UD-Q4_K_XL | 52.7 | comes with the two-card port |
 | 2 | GLM-4.7-Flash, UD-Q4_K_XL | 53.9 | new kernels: its attention is compressed (MLA) |
-| 3 | MiniCPM5-15B-A2.5B, Q8_0 | 67.7 | `engine-oss` with 16 experts a token |
-| 4 | LFM2.5-24B-A2B, UD-Q5_K_XL | 74.2 | new kernels: short convolutions. Read its licence first |
+| done | Nemotron-Labs-Dory2.0-4B, 2 loops | 30.0 | 0.7.0, [`engine-small`](SMALL_ENGINE.md#dory-20-more-loops-for-hard-work-fewer-for-easy-work): loops chosen by each request |
+| done | MiniCPM5-15B-A2.5B, Q4_K_M | 71.3 | 0.7.0, [`engine-small`](SMALL_ENGINE.md): several chats at a time |
+| 3 | LFM2.5-24B-A2B, UD-Q5_K_XL | 74.2 | new kernels: short convolutions. Read its licence first |
 
 What the port takes is **a judgement from the files' headers, not a test**. No speed is promised. With one card there is nothing to divide:
 expect less than with two. A model you would like to see here: [ask for it](../.github/ISSUE_TEMPLATE/model.yml).
@@ -87,7 +89,13 @@ What `engine-ocr` still needs:
 | One engine with a part a model | today a model's shape is chosen when the engine is built | `engine-common` holds the shared kernels: a start |
 | Tesla P100 | the other large Pascal card | `engine-q4e` builds; needs the card |
 | Numbers from other machines | everything was measured on one | [testers wanted](../benchmarks/README.md) |
-| Several conversations at once | an agent often runs more than one | not measured with 8-bit weights |
+| Several conversations at once | an agent often runs more than one | **done for small models** on one card, [`engine-small`](SMALL_ENGINE.md) |
+| Several conversations at once on Qwen4 | the same, on the model in daily use | the base engine has it (`--batch N`), this project runs it with 1. To do: measure 2 and 4 on two P40, write its short kernels for several rows, find the memory: today the long context and the picture encoder take it |
+| `engine-small`: experts asked for by two chats | reading them once, not once a chat | **done**, Ling-3.0-tiny and MiniCPM5-15B |
+| `engine-small`: MiniCPM5's experts in the file's 5 and 6 bits | they go to 8 bits today: about 0.95 GB more on the card, computed from the sizes | not worked on |
+| `engine-small`: Mellum2.1-12B, LFM2.5-8B, Spark-X2.6-4B, gemma-4-E4B | measured with llama.cpp only ([small models](SMALL_MODELS.md)) | none of them beat the six that run |
+| `engine-small`: Dory 2.0 drafting for itself with one loop | NVIDIA does it; here one loop takes 45% of the time of four, so the gain is small: an estimate, not tried | not worked on |
+| `engine-small`: pictures | the Qwen3.5 models can see, the engine reads text only | not worked on |
 | Pictures for Qwen4 | an A4 page stops the other requests for about 6 s while the encoder looks at it | in daily use with Strata's encoder ([OCR](OCR.md#pictures-for-qwen4)); not tried with Qwen3.6 |
 | PCIe x16 | the two main cards sit on x8 here | not tested |
 | Tesla V100 32 GB | about 2.6 times the memory bandwidth of a P40 | idea; needs the cards, and kernels of its own |

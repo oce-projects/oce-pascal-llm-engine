@@ -1,6 +1,6 @@
 # How the engines work
 
-Three engines, one idea: **all cards work on every layer at the same time**. `engine-q4e` came first and this page describes it. What the two
+Three engines for large models, one idea: **all cards work on every layer at the same time**. `engine-q4e` came first and this page describes it. What the two
 newer ones do differently is [at the end](#the-other-two-engines). Which one runs your model: [ENGINES](ENGINES.md).
 
 `engine-q4e` is about 22,000 lines of C++ and CUDA, without libraries. One process drives two cards and serves one conversation at a time
@@ -123,7 +123,10 @@ graph's edges say what comes first.
 
 **Kept from q4e.** The reader of GGUF files and the serving side are the same files, so all three speak the same language to a server.
 
-**A fourth, for pages.** `engine-ocr` shares no file with these three. It works on one card, reads pictures, and moves many pages at a time instead of one conversation:
+**One for small models.** `engine-small` turns the idea round: one card, one small model, up to 8 conversations. A step gives a token, or more with drafts, to every chat and reads the
+shared weights once. The chats share their keys in pages and their recurrent states are kept in the computer's memory: [engine-small](SMALL_ENGINE.md).
+
+**And one for pages.** `engine-ocr` shares no file with these three. It works on one card, reads pictures, and moves many pages at a time instead of one conversation:
 [how it works](OCR.md#how-it-works).
 
 **Shared kernels**, in `engine-common/src/`:

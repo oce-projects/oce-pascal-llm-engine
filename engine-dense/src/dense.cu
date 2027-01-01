@@ -1,5 +1,5 @@
-// dense.cu: engine-dense 0.3.0 (23 Dec 2026), the dense models of the Qwen3.5 family (GGUF architecture qwen35, all matrices Q8_0; built for
-// Qwen3.8-27B) on two or three Pascal cards, or on one when it fits. Every layer on every card: a card has a share of the recurrent layers'
+// dense.cu: engine-dense 0.4.0 (1 Jan 2027), the dense models of the Qwen3.5 family (GGUF architecture qwen35, all matrices Q8_0; built for
+// Qwen3.8-27B, or with DN_NVFLAGS for Qwen3.5-2B, 4B and FrogNano-4B) on two or three Pascal cards, or on one when it fits. Every layer on every card: a card has a share of the recurrent layers'
 // heads, of the attention's key/value groups, of the hidden units and of the output's words; the parts are added card to card (P2P) twice a
 // layer. The draft layer in the file (MTP) writes the drafts that a window checks together: the window reads the weights once for all of them.
 // The serving protocol is engine-q4e's (q4e_serve.cpp), so the same server runs it.
@@ -780,6 +780,28 @@ private:
         return std::vector<float>((const float*) t.data, (const float*) t.data + t.nbytes / 4);
     }
     struct Span { int a, b; };
+    static uint16_t f16(float x) {   // to the nearest half, ties to even; x >= 0 and finite
+        uint32_t u;
+        std::memcpy(&u, &x, 4);
+        const int e = (int) (u >> 23) - 112;
+        if (e >= 31) throw std::runtime_error("dense: a weight is too large for a scale of 16 bits");
+        uint32_t m = (u & 0x7fffff) | 0x800000;
+        const int cut = e > 0 ? 13 : 14 - e;
+        if (cut > 24) return 0;
+        const uint32_t half = 1u << (cut - 1), rest = m & ((1u << cut) - 1);
+        m >>= cut;
+        m += rest > half || (rest == half && (m & 1));
+        return (uint16_t) (e > 0 ? ((uint32_t) (e - 1) << 10) + m : m);
+    }
+    // a small matrix the file keeps in floats (the gates of some quantizations), cut to Q8_0 as llama-quantize does
+    static void block8(const float* x, uint8_t* p) {
+        float top = 0;
+        for (int i = 0; i < 32; ++i) top = std::max(top, std::fabs(x[i]));
+        const float d = top / 127, id = d > 0 ? 1 / d : 0;
+        const uint16_t h = f16(d);
+        std::memcpy(p, &h, 2);
+        for (int i = 0; i < 32; ++i) p[2 + i] = (uint8_t) (int8_t) std::lround(x[i] * id);
+    }
     struct Row { const GTensor* t; int r; };
     // the named rows of Q8_0 tensors, of each the columns in the spans (multiples of 32), stored up to a multiple of 64 rows
     Q8 q8(Card& d, const std::vector<Row>& rows, const std::vector<Span>& cols) {
@@ -787,12 +809,21 @@ private:
         o.rows = (int) rows.size();
         for (auto& c : cols) o.cols += c.b - c.a;
         const size_t R = (size_t) (o.rows + 63) / 64 * 64;
+        for (auto& r : rows)
+            if (r.t->type != q4e::G_F32 || r.t->n_dims != 2) want(*r.t, q4e::G_Q8_0);
         std::vector<int8_t> q(R * (size_t) o.cols);
         std::vector<uint16_t> s(R * (size_t) o.cols / 32);
         par((o.rows + 255) / 256, [&](int j) {
             for (int r = j * 256; r < std::min(o.rows, j * 256 + 256); ++r) {
                 const GTensor& t = *rows[(size_t) r].t;
                 const uint8_t* p = t.data + (size_t) rows[(size_t) r].r * ((size_t) t.ne[0] / 32 * 34);
+                std::vector<uint8_t> cut;
+                if (t.type == q4e::G_F32) {
+                    cut.resize((size_t) t.ne[0] / 32 * 34);
+                    const float* x = (const float*) t.data + (size_t) rows[(size_t) r].r * (size_t) t.ne[0];
+                    for (size_t i = 0; i < (size_t) t.ne[0] / 32; ++i) block8(x + i * 32, &cut[i * 34]);
+                    p = cut.data();
+                }
                 size_t b = 0;
                 for (auto& c : cols)
                     for (int x = c.a / 32; x < c.b / 32; ++x, ++b) {
@@ -801,7 +832,6 @@ private:
                     }
             }
         });
-        for (auto& r : rows) want(*r.t, q4e::G_Q8_0);
         o.q = put(d, q), o.s = put(d, s);
         return o;
     }
@@ -812,7 +842,9 @@ private:
         te = &g.t("token_embd.weight");
         want(*te, q4e::G_Q8_0);
         const auto t0 = Clock::now();
-        const GTensor& out = g.t("output.weight");
+        const GTensor* own = nullptr;
+        try { own = &g.t("output.weight"); } catch (const std::exception&) {}
+        const GTensor& out = own ? *own : *te;   // Qwen3.5-2B and 4B have no matrix of their own for the words: it is the embeddings'
         for (Card& d : k) {
             CU(cudaSetDevice(d.dev));
             d.nout = put(d, f32(g.t("output_norm.weight")));

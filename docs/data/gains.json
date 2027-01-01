@@ -1,5 +1,5 @@
 {
- "method": "Machine: three Tesla P40 24 GB (PCIe 3.0, x8, x8 and x16), Xeon E5-2699 v4, 128 GB of RAM. The same requests, in the same order, went to both\nengines ([`tools/bench_speed.py`](../tools/bench_speed.py)). Single runs of 23 December 2026: read differences below 5% as none.",
+ "method": "Machine: three Tesla P40 24 GB (PCIe 3.0, x8, x8 and x16), Xeon E5-2699 v4, 128 GB of RAM. The same requests, in the same order, went to both\nengines ([`tools/bench_speed.py`](../tools/bench_speed.py)). Single runs of 23 December 2026, of 1 January 2027 for those of `engine-small`: read differences below 5% as none.",
  "real_work": "24 requests that a coding agent made in earnest, with prompts from 8,000 to 58,000 tokens, asked again one after the other at temperature 0.\nMost of each prompt is the one before, so the cache counts. The requests are private: only the times are published.",
  "models": [
   {
@@ -335,6 +335,207 @@
    "notes": [
     "Measured with version 0.1.1 of the engine. 0.2.0, faster in long texts, was tested on the 20B only."
    ]
+  },
+  {
+   "key": "frognano4",
+   "name": "FrogNano-4B, one card",
+   "file": "Q8_0, 4.6 GB",
+   "kind": "dense; 24 recurrent layers, 8 of attention; a fine-tune of Qwen3.5-4B by Microsoft, listed as a model of its own",
+   "cards": 1,
+   "engine": "engine-small",
+   "state": "works; perplexity as llama.cpp, [small jobs](SMALL_MODELS.md) checked, the 270 questions not run",
+   "divided": "Nothing to divide. Alone, the gain comes from the draft layer in the file; with several chats, from reading the weights once for all of them: six chats write 249 tokens/s together, 173 with llama.cpp ([small models](SMALL_MODELS.md)).",
+   "short": "FrogNano 4B|1 card, 8 bits",
+   "positions": "131,072",
+   "run_before": "frognano4-llama",
+   "run_after": "frognano4-small-0.3.0",
+   "before": {
+    "python": 49.4,
+    "javascript": 49.1,
+    "italian": 49.4,
+    "thinking": 49.3,
+    "edit": 48.8,
+    "read_12k": 1366.5,
+    "read_40k": 719.8,
+    "read_90k": 403.4
+   },
+   "after": {
+    "python": 139.2,
+    "javascript": 159.3,
+    "italian": 83.6,
+    "thinking": 142.8,
+    "edit": 212.2,
+    "read_12k": 1610.5,
+    "read_40k": 975.0,
+    "read_90k": 590.8
+   }
+  },
+  {
+   "key": "qwen35_4",
+   "name": "Qwen3.5-4B, one card",
+   "file": "Q8_0, 4.5 GB",
+   "kind": "dense; 24 recurrent layers, 8 of attention",
+   "cards": 1,
+   "engine": "engine-small",
+   "state": "works; [small jobs](SMALL_MODELS.md) checked, the 270 questions not run",
+   "divided": "The same program as FrogNano-4B.",
+   "short": "Qwen3.5 4B|1 card, 8 bits",
+   "positions": "131,072",
+   "run_before": "qwen35_4-llama",
+   "run_after": "qwen35_4-small-0.3.0",
+   "before": {
+    "python": 49.6,
+    "javascript": 49.2,
+    "italian": 49.1,
+    "thinking": 49.3,
+    "edit": 48.1,
+    "read_12k": 1360.3,
+    "read_40k": 717.4,
+    "read_90k": 402.9
+   },
+   "after": {
+    "python": 136.1,
+    "javascript": 154.2,
+    "italian": 83.3,
+    "thinking": 135.2,
+    "edit": 191.5,
+    "read_12k": 1621.6,
+    "read_40k": 976.8,
+    "read_90k": 591.2
+   }
+  },
+  {
+   "key": "qwen35_2",
+   "name": "Qwen3.5-2B, one card",
+   "file": "Q8_0, 2.0 GB",
+   "kind": "dense; 18 recurrent layers, 6 of attention",
+   "cards": 1,
+   "engine": "engine-small",
+   "state": "works; [small jobs](SMALL_MODELS.md) checked, the 270 questions not run",
+   "divided": "The same engine with a smaller shape.",
+   "short": "Qwen3.5 2B|1 card, 8 bits",
+   "positions": "131,072",
+   "run_before": "qwen35_2-llama",
+   "run_after": "qwen35_2-small-0.3.0",
+   "before": {
+    "python": 98.3,
+    "javascript": 95.2,
+    "italian": 93.4,
+    "thinking": 97.8,
+    "edit": 95.1,
+    "read_12k": 3361.7,
+    "read_40k": 1838.5,
+    "read_90k": 1049.8
+   },
+   "after": {
+    "python": 254.3,
+    "javascript": 297.4,
+    "italian": 159.3,
+    "thinking": 258.9,
+    "edit": 420.0,
+    "read_12k": 3873.4,
+    "read_40k": 2411.3,
+    "read_90k": 1485.7
+   }
+  },
+  {
+   "key": "ling3tiny",
+   "name": "Ling-3.0-tiny, one card",
+   "file": "Q8_0, 8.4 GB",
+   "kind": "128 experts, 8 a token; 18 recurrent layers, 6 of compressed attention",
+   "cards": 1,
+   "engine": "engine-small",
+   "state": "works; perplexity as llama.cpp, [small jobs](SMALL_MODELS.md) checked, the 270 questions not run",
+   "divided": "Nothing to divide. A token needs 1.2 GB of the 8.4, and 0.7 GB of that are shared by all the chats of a step. No draft layer in the file: drafts are copied from the conversation.",
+   "short": "Ling 3.0 tiny|1 card, 8 bits",
+   "positions": "131,072",
+   "run_before": "ling3tiny-llama",
+   "run_after": "ling3tiny-small-0.4.0",
+   "before": {
+    "python": 95.5,
+    "javascript": 102.2,
+    "italian": 91.3,
+    "thinking": 102.1,
+    "edit": 99.4,
+    "read_12k": 1084.5,
+    "read_40k": 369.0
+   },
+   "after": {
+    "python": 168.1,
+    "javascript": 177.5,
+    "italian": 154.1,
+    "thinking": 164.5,
+    "edit": 281.4,
+    "read_12k": 3472.8,
+    "read_40k": 1741.1
+   }
+  },
+  {
+   "key": "minicpm5_q4",
+   "name": "MiniCPM5-15B-A2.5B, 4 bits, one card",
+   "file": "Q4_K_M, 9.8 GB",
+   "kind": "160 experts, 16 a token",
+   "cards": 1,
+   "engine": "engine-small",
+   "state": "works; perplexity as llama.cpp, [small jobs](SMALL_MODELS.md) checked, the 270 questions not run",
+   "divided": "Nothing to divide. 62 of its 81 expert matrices are used in the 4-bit numbers of the file, the others at 8 bits. With several chats, an expert that two of them choose is read once. No draft layer in the file.",
+   "short": "MiniCPM5 15B|1 card, 4 bits",
+   "positions": "131,072",
+   "run_before": "minicpm5_q4-llama",
+   "run_after": "minicpm5_q4-small-0.4.0",
+   "before": {
+    "python": 72.3,
+    "javascript": 72.3,
+    "italian": 72.3,
+    "thinking": 71.7,
+    "edit": 69.2,
+    "read_12k": 880.1,
+    "read_40k": 347.6
+   },
+   "after": {
+    "python": 102.9,
+    "javascript": 108.6,
+    "italian": 100.6,
+    "thinking": 100.7,
+    "edit": 160.8,
+    "read_12k": 1710.4,
+    "read_40k": 812.1,
+    "read_90k": 421.6
+   }
+  },
+  {
+   "key": "dory2_4",
+   "name": "Dory 2.0-4B, 2 loops, one card",
+   "file": "NVIDIA's BF16, 8.2 GB, cut to 8 bits while loading",
+   "kind": "dense; 23 recurrent layers, 6 of attention; the 24 sub-layers in the middle are gone through 1 to 4 times",
+   "cards": 1,
+   "engine": "engine-small",
+   "state": "works; perplexity as llama.cpp, [small jobs](SMALL_MODELS.md) checked, the 270 questions not run",
+   "divided": "Nothing to divide. Two loops read 76 sub-layers of weights a word instead of 52. With several chats the weights are read once for all of them, whatever the number of loops of each. No draft layer in the file.",
+   "short": "Dory 2.0 4B|1 card, 2 loops",
+   "positions": "131,072",
+   "run_before": "dory2_4-llama",
+   "run_after": "dory2_4-small-0.5.0",
+   "before": {
+    "python": 30.0,
+    "javascript": 30.9,
+    "italian": 29.0,
+    "thinking": 30.8,
+    "edit": 30.4,
+    "read_12k": 1019.5,
+    "read_40k": 676.6,
+    "read_90k": 431.1
+   },
+   "after": {
+    "python": 54.4,
+    "javascript": 58.0,
+    "italian": 49.3,
+    "thinking": 57.5,
+    "edit": 153.1,
+    "read_12k": 1260.8,
+    "read_40k": 802.2,
+    "read_90k": 502.2
+   }
   },
   {
    "key": "oss20_2",

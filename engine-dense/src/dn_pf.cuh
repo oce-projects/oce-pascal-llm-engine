@@ -10,12 +10,13 @@ using oss::k_half;
 // a chunk's k_join: the cards' parts are there. One card: own, in f32; more: every card adds the same rounded parts, its own too
 __global__ void __launch_bounds__(1024) k_pf_join(const float* __restrict__ own, const __half* __restrict__ p0, const __half* __restrict__ p1, const __half* __restrict__ p2,
                                                   float* __restrict__ x, const float* __restrict__ nw, float* __restrict__ y, float eps) {
-    constexpr int P = N / 1024;
+    constexpr int P = (N + 1023) / 1024;
     __shared__ float red[32];
     const size_t t = blockIdx.x;
     float v[P], ss = 0.f;
 #pragma unroll
     for (int j = 0; j < P; ++j) {
+        if constexpr (N % 1024 != 0) { v[j] = 0.f; if ((int) threadIdx.x + 1024 * j >= N) continue; }
         const size_t i = t * N + threadIdx.x + 1024 * j;
         float full = p1 ? __half2float(p0[i]) + __half2float(p1[i]) : own[i];
         if (p2) full += __half2float(p2[i]);
@@ -27,6 +28,7 @@ __global__ void __launch_bounds__(1024) k_pf_join(const float* __restrict__ own,
 #pragma unroll
     for (int j = 0; j < P; ++j) {
         const int i = threadIdx.x + 1024 * j;
+        if constexpr (N % 1024 != 0) { if (i >= N) continue; }
         y[t * N + i] = v[j] * sc * nw[i];
     }
 }
@@ -45,7 +47,7 @@ __global__ void __launch_bounds__(256) k_i8(const float* __restrict__ x, int ldx
     if (lane == 0) d[t * (K / 32) + b] = sc;
 }
 // y [t][r] = W[r] . x[t], Q8_0 rows (stored up to a multiple of 64) by whole-number activations (rows there up to a multiple of 64); K a multiple of 128.
-// EPI 1: added to y; 2: the rows in pairs, y [t][r / 2] = silu(gate) up. Grid (4, rows / 64, T / 256), all rounded up: four tiles of tokens share a
+// EPI 1: added to y; 2: the rows in pairs, y [t][r / 2] = silu(gate) up; 3: the square of what is above 0. Grid (4, rows / 64, T / 256), all rounded up: four tiles of tokens share a
 // tile of weights in the second-level cache. A tile is 64 rows by 64 tokens; a thread sums 4 rows by 8 tokens; 128 columns a step, brought
 // while the step before is summed. A block of 32 products is an exact whole number, made in the bits of 1.5 x 2^23
 template <int EPI>
@@ -130,6 +132,7 @@ __global__ void __launch_bounds__(128, 3) k_g8(const int8_t* __restrict__ Q, con
                 if (r >= rows) continue;
                 if (EPI == 2) y[(size_t) t * (rows / 2) + r / 2] = silu(s[i][j]) * s[i][j + 1];
                 else if (EPI == 1) y[(size_t) t * rows + r] += s[i][j];
+                else if (EPI == 3) y[(size_t) t * rows + r] = fmaxf(s[i][j], 0.f) * fmaxf(s[i][j], 0.f);
                 else y[(size_t) t * rows + r] = s[i][j];
             }
     }

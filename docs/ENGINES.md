@@ -1,26 +1,30 @@
 # Which engine for which model
 
-There are four engines. Three write text, one reads pages. Each is written for a family of models, and the shape of the model is fixed when it is built.
+There are five engines. Four write text, one reads pages. Each is written for a family of models, and the shape of the model is fixed when it is built.
 
 ```mermaid
 flowchart TD
   M{Your model} -->|Qwen4, Qwen3.6, Qwen3-Next, Coder-Next, Ornith, Groot| Q[engine-q4e]
   M -->|GPT-OSS 20B, 120B| O[engine-oss]
   M -->|Qwen3.8-27B, dense| D[engine-dense]
+  M -->|FrogNano-4B, Qwen3.5 2B and 4B, Ling-3.0-tiny, MiniCPM5-15B, Dory 2.0-4B| L[engine-small]
   M -->|Unlimited-OCR-2, pages| R[engine-ocr]
   C[engine-common: shared kernels] --> O
   C --> D
+  C --> L
   Q --> S[Strata server]
   D --> S
   O --> P[its own server]
   R --> H[its own server]
+  L --> T[its own server]
 ```
 
 | Engine | Version | Models | Cards | Drafts from |
 |---|---|---|---:|---|
 | `engine-q4e` | 0.5.0 | Qwen4-35B-A3B, Qwen3.6-35B-A3B, Qwen3-Next-80B and models of the same shapes | 1 or 2 | the draft layer in the file, copies |
 | `engine-oss` | 0.2.0 | GPT-OSS 20B and 120B | 1 to 3 | a DFlash model, copies |
-| `engine-dense` | 0.3.0 | Qwen3.8-27B | 2 or 3 | the draft layer in the file, copies |
+| `engine-dense` | 0.4.0 | Qwen3.8-27B; Qwen3.5-2B and 4B, FrogNano-4B, one conversation at a time | 1 to 3 | the draft layer in the file, copies |
+| `engine-small` | 0.5.0 | FrogNano-4B, Qwen3.5-2B and 4B, Ling-3.0-tiny, MiniCPM5-15B-A2.5B, Dory 2.0-4B, **up to 8 conversations together** | 1 | the draft layer in the file, copies |
 | `engine-ocr` | 0.2.0 | Unlimited-OCR-2 | 1 | none: many pages advance together |
 
 `engine-common` holds the kernels that `engine-oss` and `engine-dense` share: attention, products, exchange, DFlash. It is not a program.
@@ -39,6 +43,9 @@ One command each, in the image of [SETUP](SETUP.md), with `ARCH=sm_61` for a P40
 | Qwen3-Next-80B-A3B | `Q4E_NVFLAGS=-DQ4E_QWEN3NEXT B=$PWD/engine-q4e/build-qwen3-next bash engine-q4e/build.sh` | `p40-2x-qwen3-next-iq3s.json` |
 | Qwen3-Coder-Next | the same build | `p40-2x-qwen3-coder-next-iq3s.json` |
 | Qwen3.8-27B | `bash engine-dense/build.sh` | `p40-2x-qwen38-q8.json`, `p40-3x-qwen38-q8.json` |
+| FrogNano-4B, Qwen3.5-2B and 4B, Ling-3.0-tiny, MiniCPM5-15B-A2.5B, Dory 2.0-4B | `bash engine-small/build.sh` | options of its server: [engine-small](SMALL_ENGINE.md#start-it) |
+| Qwen3.5-4B with `engine-dense` | `DN_NVFLAGS="-DDN_N=2560 -DDN_FF=9216 -DDN_NVH=32 -DDN_QH=16 -DDN_KVG=4 -DDN_NL=32 -DDN_VOCAB=248320" B=$PWD/engine-dense/build-qwen35-4b bash engine-dense/build.sh` | `p40-1x-qwen35-4b-q8.json` |
+| Qwen3.5-2B with `engine-dense` | `DN_NVFLAGS="-DDN_N=2048 -DDN_FF=6144 -DDN_NVH=16 -DDN_QH=8 -DDN_KVG=2 -DDN_NL=24 -DDN_VOCAB=248320" B=$PWD/engine-dense/build-qwen35-2b bash engine-dense/build.sh` | `p40-1x-qwen35-2b-q8.json` |
 | GPT-OSS 20B and 120B | `bash engine-oss/build.sh` | options of its server, below |
 | Unlimited-OCR-2 | `bash engine-ocr/build.sh` | options of its server: [OCR](OCR.md#start-it) |
 
@@ -53,6 +60,7 @@ after that change of names. Each model needs its own tokenizer folder: step 8 of
 | Qwen3.6 | published Q8_0, with the draft layer inside |
 | Qwen3.6 for one card, Qwen3-Next, Coder-Next | cut from the Q8_0 file: experts at 3 and 4 bits, the rest stays at 8 |
 | GPT-OSS | the experts as published by OpenAI (MXFP4), the rest Q8_0 |
+| FrogNano-4B, Qwen3.5-2B and 4B, Ling-3.0-tiny | published GGUF files at 8 bits (Q8_0). FrogNano's holds the draft layer; of the other two take the file whose name says MTP |
 | Unlimited-OCR-2 | the published `.safetensors`, as they are; cut to 8 bits while loading |
 
 The command that cuts a file, with llama.cpp's tool and the importance matrix that Unsloth publishes for the model:
@@ -71,6 +79,8 @@ That is 37.8 GB down to 18.4. **Three bits may cost quality: it was not measured
 Qwen3.6 with experts at 3 and 4 bits fits, with 131,072 positions, and writes 147.7 tokens a second.
 
 `engine-oss` takes the cards it finds: GPT-OSS 20B on one or two, GPT-OSS 120B on three.
+
+`engine-small` is for one card only, and leaves room on it: four chats and the keys of a long conversation take 10 to 16 GiB with a model of 4 billion parameters. MiniCPM5-15B, with 15 billion in a file of 4 bits, takes 15.5 GiB with six chats.
 
 ## GPT-OSS and its server
 

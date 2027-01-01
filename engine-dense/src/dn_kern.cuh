@@ -30,7 +30,7 @@ constexpr int KVG = DN_KVG, HPG = DN_QH / KVG, HD = 256, ROT = 64;              
 constexpr int RROWS = (2 + 2 * VPK) * HS + 2 * VPK;                                   // a key head's rows of the joined matrix: q k v z, beta, alpha
 constexpr int GROWS = HPG * 2 * HD + 2 * HD;                                          // a group's rows: q and its gate, k, v
 constexpr int TW = 8, XR = 4, RING = 16;                                              // tokens of a window; exchange slots; positions kept of the recurrent inputs
-static_assert(N % 1024 == 0 && NVH % NKH == 0 && RING >= 2 * TW, "dn: shape");
+static_assert(N % 128 == 0 && NVH % NKH == 0 && RING >= 2 * TW, "dn: shape");
 using Seg = pas::ASeg<HD>;
 
 __device__ __forceinline__ float block_sum(float v, float* red, int W) {   // the sum over a block's W warps (at most 32), the same on all threads
@@ -124,13 +124,14 @@ __global__ void __launch_bounds__(1024) k_join(const float* __restrict__ part, c
 }
 // y = rms(x) nw, T rows; x copied to x2 when given
 __global__ void __launch_bounds__(1024) k_norm(const float* __restrict__ x, float* __restrict__ x2, const float* __restrict__ nw, float* __restrict__ y, int ldy, float eps) {
-    constexpr int P = N / 1024;
+    constexpr int P = (N + 1023) / 1024;   // the last pass is a short one when N is not a multiple of 1024
     __shared__ float red[32];
     const size_t t = blockIdx.x;
     float v[P], ss = 0.f;
 #pragma unroll
     for (int j = 0; j < P; ++j) {
         const int i = threadIdx.x + 1024 * j;
+        if constexpr (N % 1024 != 0) { v[j] = 0.f; if (i >= N) continue; }
         v[j] = x[t * N + i];
         if (x2) x2[t * N + i] = v[j];
         ss = fmaf(v[j], v[j], ss);
@@ -139,6 +140,7 @@ __global__ void __launch_bounds__(1024) k_norm(const float* __restrict__ x, floa
 #pragma unroll
     for (int j = 0; j < P; ++j) {
         const int i = threadIdx.x + 1024 * j;
+        if constexpr (N % 1024 != 0) { if (i >= N) continue; }
         y[t * ldy + i] = v[j] * sc * nw[i];
     }
 }

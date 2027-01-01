@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ocr_server.py: pictures and PDFs in, text out, over HTTP, with engine-ocr behind. Version 0.1.0 - 2026-12-30
+"""ocr_server.py: pictures and PDFs in, text out, over HTTP, with engine-ocr behind. Version 0.1.1 - 2027-01-01
 
   python3 ocr_server.py --engine build/ocr --model <folder of Unlimited-OCR-2> [--port 8090] [--slots 64] [--tiles 3200]
 
@@ -81,6 +81,7 @@ class Engine:
 
     def __init__(self, a):
         tk = Tokenizer.from_file(str(Path(a.model) / "tokenizer.json"))
+        tk = tk.compile() if hasattr(tk, "compile") else tk   # tokenizers 1.0 cuts text with the compiled object only
         self.decode = lambda ids: tk.decode(ids, skip_special_tokens=False)
         self.tail = tk.encode("Multi page parsing.", add_special_tokens=False).ids
         self.p = subprocess.Popen([a.engine, a.model, "serve", f"slots={a.slots}", f"tiles={a.tiles}", f"max={a.max}", *a.option],

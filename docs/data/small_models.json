@@ -1,0 +1,2376 @@
+{
+ "models": {
+  "qwen35-2b": {
+   "name": "Qwen3.5-2B",
+   "url": "https://huggingface.co/Qwen/Qwen3.5-2B",
+   "kind": "dense",
+   "gb": 2.0,
+   "active_gb": 2.0,
+   "licence": "Apache 2.0"
+  },
+  "qwen35-4b": {
+   "name": "Qwen3.5-4B",
+   "url": "https://huggingface.co/Qwen/Qwen3.5-4B",
+   "kind": "dense",
+   "gb": 4.47,
+   "active_gb": 4.47,
+   "licence": "Apache 2.0"
+  },
+  "frognano-4b": {
+   "name": "FrogNano-4B-2609",
+   "url": "https://huggingface.co/microsoft/FrogNano-4B-2609",
+   "kind": "dense, from Qwen3.5-4B",
+   "gb": 4.61,
+   "active_gb": 4.48,
+   "licence": "Apache 2.0"
+  },
+  "ling-3-tiny": {
+   "name": "Ling-3.0-tiny",
+   "url": "https://huggingface.co/inclusionAI/Ling-3.0-tiny",
+   "kind": "experts",
+   "gb": 8.4,
+   "active_gb": 1.23,
+   "licence": "MIT"
+  },
+  "lfm2.5-8b": {
+   "name": "LFM2.5-8B-A1B",
+   "url": "https://huggingface.co/LiquidAI/LFM2.5-8B-A1B",
+   "kind": "experts",
+   "gb": 9.0,
+   "active_gb": 1.8,
+   "licence": "LFM 1.0"
+  },
+  "lfm3-1.7b": {
+   "name": "LFM3-1.7B",
+   "url": "https://huggingface.co/LiquidAI/LFM3-1.7B",
+   "kind": "dense",
+   "gb": 1.84,
+   "active_gb": 1.84,
+   "licence": "LFM 1.0"
+  },
+  "gemma-4-e4b": {
+   "name": "gemma-4-E4B-it",
+   "url": "https://huggingface.co/google/gemma-4-E4B-it",
+   "kind": "dense",
+   "gb": 8.18,
+   "active_gb": 5.18,
+   "licence": "Apache 2.0"
+  },
+  "spark-4b": {
+   "name": "Spark-X2.6-4B",
+   "url": "https://huggingface.co/XHToken/Spark-X2.6-4B",
+   "kind": "dense",
+   "gb": 4.37,
+   "active_gb": 4.37,
+   "licence": "Apache 2.0"
+  },
+  "nanbeige-3b": {
+   "name": "Nanbeige4.3-3B",
+   "url": "https://huggingface.co/Nanbeige/Nanbeige4.3-3B",
+   "kind": "dense, 22 layers run twice",
+   "gb": 4.43,
+   "active_gb": 7.23,
+   "licence": "Apache 2.0"
+  },
+  "mellum-12b": {
+   "name": "Mellum2.1-12B-A2.5B-Instruct",
+   "url": "https://huggingface.co/JetBrains/Mellum2.1-12B-A2.5B-Instruct",
+   "kind": "experts",
+   "gb": 12.92,
+   "active_gb": 2.36,
+   "licence": "Apache 2.0"
+  },
+  "minicpm5-15b": {
+   "name": "MiniCPM5-15B-A2.5B",
+   "url": "https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B",
+   "kind": "experts",
+   "gb": 9.77,
+   "active_gb": 2.07,
+   "licence": "Apache 2.0"
+  },
+  "dory2-4b": {
+   "name": "Nemotron-Labs-Dory2.0-4B",
+   "url": "https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-GGUF",
+   "kind": "dense, 24 of 52 sub-layers run 1 to 4 times (2 here)",
+   "gb": 4.38,
+   "active_gb": 5.59,
+   "licence": "OpenMDW 1.1"
+  },
+  "villanova2-15b": {
+   "name": "Villanova2-15B-A3B",
+   "url": "https://huggingface.co/VillanovaAI/Villanova2-15B-A3B-GGUF",
+   "kind": "experts, for European languages",
+   "gb": 13.83,
+   "active_gb": 3.14,
+   "licence": "Apache 2.0"
+  }
+ },
+ "runs": [
+  {
+   "id": "2b-llama",
+   "model": "qwen35-2b",
+   "engine": "llama.cpp",
+   "version": "7a7142b",
+   "file": "Q8_0",
+   "speed": {
+    "write": {
+     "python": 94.8,
+     "italian": 91.5,
+     "javascript": 90.5,
+     "edit": 82.0
+    },
+    "read": [
+     [
+      2177,
+      3990.7,
+      0.59
+     ],
+     [
+      10493,
+      3782.0,
+      2.85
+     ],
+     [
+      42586,
+      2264.1,
+      18.95
+     ],
+     [
+      130100,
+      1055.4,
+      123.71
+     ]
+    ]
+   },
+   "together": {
+    "1": 95.0,
+    "2": 170.4,
+    "4": 268.3,
+    "6": 320.4
+   },
+   "agents": {
+    "1": 5.15,
+    "2": 8.89,
+    "4": 17.59,
+    "6": 26.81
+   },
+   "tasks": {
+    "extract": [
+     15,
+     24,
+     9.5
+    ],
+    "classify": [
+     17,
+     24,
+     1.3
+    ],
+    "rename": [
+     0,
+     16,
+     77.7
+    ],
+    "tools": [
+     17,
+     20,
+     5.9
+    ],
+    "translate": [
+     12,
+     12,
+     1.1
+    ]
+   },
+   "explore": {
+    "right": 6,
+    "value": 7,
+    "of": 12,
+    "s": 37.3
+   },
+   "explore_think": {
+    "right": 5,
+    "value": 6,
+    "of": 12,
+    "s": 53.7
+   },
+   "bench": {
+    "write": {
+     "python": 98.3,
+     "italian": 93.4,
+     "javascript": 95.2,
+     "thinking": 97.8,
+     "edit": 95.1
+    },
+    "read": [
+     [
+      16540,
+      3361.7,
+      4.92,
+      true
+     ],
+     [
+      59925,
+      1838.5,
+      32.59,
+      true
+     ],
+     [
+      130150,
+      1049.8,
+      123.97,
+      true
+     ]
+    ],
+    "turn_first_s": 1.65,
+    "json_valid": [
+     12,
+     12
+    ]
+   },
+   "memory": 5732,
+   "positions": 262144,
+   "chats": 1,
+   "pool": 262144
+  },
+  {
+   "id": "2b-dense",
+   "model": "qwen35-2b",
+   "engine": "engine-dense",
+   "version": "0.4.0",
+   "file": "Q8_0",
+   "speed": {
+    "write": {
+     "python": 240.7,
+     "italian": 151.1,
+     "javascript": 283.9,
+     "edit": 445.1
+    },
+    "read": [
+     [
+      2177,
+      4977.1,
+      0.47
+     ],
+     [
+      10493,
+      4578.1,
+      2.33
+     ],
+     [
+      42586,
+      2902.7,
+      14.76
+     ],
+     [
+      130100,
+      1453.5,
+      89.78
+     ]
+    ]
+   },
+   "together": {
+    "1": 149.3,
+    "2": 156.9,
+    "4": 153.3,
+    "6": 155.1
+   },
+   "agents": {
+    "1": 3.51,
+    "2": 7.05,
+    "4": 13.79,
+    "6": 20.22
+   },
+   "tasks": {
+    "extract": [
+     1,
+     24,
+     8.5
+    ],
+    "classify": [
+     17,
+     24,
+     1.0
+    ],
+    "rename": [
+     0,
+     16,
+     48.4
+    ],
+    "tools": [
+     17,
+     20,
+     6.4
+    ],
+    "translate": [
+     12,
+     12,
+     1.0
+    ]
+   },
+   "explore": {
+    "right": 4,
+    "value": 6,
+    "of": 12,
+    "s": 89.0
+   },
+   "explore_think": {
+    "right": 4,
+    "value": 5,
+    "of": 12,
+    "s": 82.0
+   },
+   "bench": {
+    "write": {
+     "python": 239.9,
+     "italian": 150.8,
+     "javascript": 283.8,
+     "thinking": 190.1,
+     "edit": 430.8
+    },
+    "read": [
+     [
+      16540,
+      4071.9,
+      4.06,
+      true
+     ],
+     [
+      59925,
+      2415.7,
+      24.81,
+      true
+     ],
+     [
+      130150,
+      1443.0,
+      90.2,
+      true
+     ]
+    ],
+    "turn_first_s": 1.11,
+    "json_valid": [
+     11,
+     12
+    ]
+   },
+   "memory": 5716,
+   "positions": 262144,
+   "chats": 1,
+   "pool": 262144
+  },
+  {
+   "id": "2b-small",
+   "model": "qwen35-2b",
+   "engine": "engine-small",
+   "version": "0.3.0",
+   "file": "Q8_0",
+   "speed": {
+    "write": {
+     "python": 247.8,
+     "italian": 157.9,
+     "javascript": 300.7,
+     "edit": 480.2
+    },
+    "read": [
+     [
+      2177,
+      4575.0,
+      0.51
+     ],
+     [
+      10491,
+      4295.4,
+      2.49
+     ]
+    ]
+   },
+   "together": {
+    "1": 152.2,
+    "2": 252.2,
+    "4": 407.6,
+    "6": 499.3
+   },
+   "agents": {
+    "1": 3.35,
+    "2": 5.63,
+    "4": 10.1,
+    "6": 13.39
+   },
+   "tasks": {
+    "extract": [
+     15,
+     24,
+     8.6
+    ],
+    "classify": [
+     17,
+     24,
+     1.0
+    ],
+    "rename": [
+     0,
+     16,
+     42.4
+    ],
+    "tools": [
+     17,
+     20,
+     2.3
+    ],
+    "translate": [
+     12,
+     12,
+     0.7
+    ]
+   },
+   "explore": {
+    "right": 5,
+    "value": 6,
+    "of": 12,
+    "s": 22.2
+   },
+   "explore_think": {
+    "right": 5,
+    "value": 6,
+    "of": 12,
+    "s": 32.7
+   },
+   "bench": {
+    "write": {
+     "python": 254.3,
+     "italian": 159.3,
+     "javascript": 297.4,
+     "thinking": 258.9,
+     "edit": 420.0
+    },
+    "read": [
+     [
+      16540,
+      3873.4,
+      4.27,
+      true
+     ],
+     [
+      59925,
+      2411.3,
+      24.85,
+      true
+     ],
+     [
+      130150,
+      1485.7,
+      87.6,
+      true
+     ]
+    ],
+    "turn_first_s": 1.27,
+    "json_valid": [
+     12,
+     12
+    ]
+   },
+   "memory": 13842,
+   "positions": 131072,
+   "chats": 6,
+   "pool": 786432
+  },
+  {
+   "id": "4b-llama",
+   "model": "qwen35-4b",
+   "engine": "llama.cpp",
+   "version": "7a7142b",
+   "file": "Q8_0",
+   "speed": {
+    "write": {
+     "python": 50.0,
+     "italian": 50.0,
+     "javascript": 49.7,
+     "edit": 49.2
+    },
+    "read": [
+     [
+      2177,
+      1708.2,
+      1.37
+     ],
+     [
+      10493,
+      1555.0,
+      6.84
+     ],
+     [
+      42587,
+      891.4,
+      48.03
+     ],
+     [
+      130098,
+      405.5,
+      321.77
+     ]
+    ]
+   },
+   "together": {
+    "1": 48.9,
+    "2": 89.2,
+    "4": 134.2,
+    "6": 180.6
+   },
+   "agents": {
+    "1": 10.65,
+    "2": 19.08,
+    "4": 40.38,
+    "6": 63.07
+   },
+   "tasks": {
+    "extract": [
+     24,
+     24,
+     19.3
+    ],
+    "classify": [
+     23,
+     24,
+     3.3
+    ],
+    "rename": [
+     5,
+     16,
+     148.1
+    ],
+    "tools": [
+     20,
+     20,
+     11.4
+    ],
+    "translate": [
+     12,
+     12,
+     2.1
+    ]
+   },
+   "explore": {
+    "right": 7,
+    "value": 8,
+    "of": 12,
+    "s": 179.7
+   },
+   "bench": {
+    "write": {
+     "python": 49.6,
+     "italian": 49.1,
+     "javascript": 49.2,
+     "thinking": 49.3,
+     "edit": 48.1
+    },
+    "read": [
+     [
+      16541,
+      1360.3,
+      12.16,
+      true
+     ],
+     [
+      59924,
+      717.4,
+      83.53,
+      true
+     ],
+     [
+      130150,
+      402.9,
+      323.01,
+      true
+     ]
+    ],
+    "turn_first_s": 3.94,
+    "json_valid": [
+     12,
+     12
+    ]
+   },
+   "memory": 13328,
+   "positions": 262144,
+   "chats": 1,
+   "pool": 262144
+  },
+  {
+   "id": "4b-dense",
+   "model": "qwen35-4b",
+   "engine": "engine-dense",
+   "version": "0.4.0",
+   "file": "Q8_0",
+   "speed": {
+    "write": {
+     "python": 136.6,
+     "italian": 81.7,
+     "javascript": 151.8,
+     "edit": 221.6
+    },
+    "read": [
+     [
+      2177,
+      2051.5,
+      1.09
+     ],
+     [
+      10493,
+      1774.0,
+      5.97
+     ],
+     [
+      42587,
+      1121.9,
+      38.13
+     ],
+     [
+      130100,
+      556.6,
+      234.0
+     ]
+    ]
+   },
+   "together": {
+    "1": 79.5,
+    "2": 79.6,
+    "4": 79.5,
+    "6": 79.9
+   },
+   "agents": {
+    "1": 7.58,
+    "2": 15.49,
+    "4": 30.37,
+    "6": 44.91
+   },
+   "tasks": {
+    "extract": [
+     13,
+     24,
+     14.4
+    ],
+    "classify": [
+     23,
+     24,
+     2.1
+    ],
+    "rename": [
+     5,
+     16,
+     99.5
+    ],
+    "tools": [
+     20,
+     20,
+     14.3
+    ],
+    "translate": [
+     12,
+     12,
+     2.0
+    ]
+   },
+   "explore": {
+    "right": 6,
+    "value": 7,
+    "of": 12,
+    "s": 232.9
+   },
+   "explore_think": {
+    "right": 5,
+    "value": 8,
+    "of": 12,
+    "s": 411.2
+   },
+   "bench": {
+    "write": {
+     "python": 132.7,
+     "italian": 81.7,
+     "javascript": 149.9,
+     "thinking": 111.7,
+     "edit": 216.8
+    },
+    "read": [
+     [
+      16541,
+      1593.7,
+      10.38,
+      true
+     ],
+     [
+      59924,
+      932.4,
+      64.27,
+      true
+     ],
+     [
+      130150,
+      556.6,
+      233.82,
+      true
+     ]
+    ],
+    "turn_first_s": 2.82,
+    "json_valid": [
+     8,
+     12
+    ]
+   },
+   "memory": 14800,
+   "positions": 262144,
+   "chats": 1,
+   "pool": 262144
+  },
+  {
+   "id": "4b-small",
+   "model": "qwen35-4b",
+   "engine": "engine-small",
+   "version": "0.3.0",
+   "file": "Q8_0",
+   "speed": {
+    "write": {
+     "python": 140.4,
+     "italian": 83.1,
+     "javascript": 159.3,
+     "edit": 186.4
+    },
+    "read": [
+     [
+      2177,
+      1960.1,
+      1.16
+     ],
+     [
+      10491,
+      1803.5,
+      5.91
+     ]
+    ]
+   },
+   "together": {
+    "1": 79.7,
+    "2": 138.9,
+    "4": 209.9,
+    "6": 248.4
+   },
+   "agents": {
+    "1": 7.5,
+    "2": 11.96,
+    "4": 23.36,
+    "6": 32.8
+   },
+   "tasks": {
+    "extract": [
+     23,
+     24,
+     15.5
+    ],
+    "classify": [
+     23,
+     24,
+     2.3
+    ],
+    "rename": [
+     5,
+     16,
+     94.3
+    ],
+    "tools": [
+     20,
+     20,
+     4.7
+    ],
+    "translate": [
+     12,
+     12,
+     1.5
+    ]
+   },
+   "explore": {
+    "right": 6,
+    "value": 7,
+    "of": 12,
+    "s": 78.3
+   },
+   "explore_think": {
+    "right": 5,
+    "value": 9,
+    "of": 12,
+    "s": 185.3
+   },
+   "bench": {
+    "write": {
+     "python": 136.1,
+     "italian": 83.3,
+     "javascript": 154.2,
+     "thinking": 135.2,
+     "edit": 191.5
+    },
+    "read": [
+     [
+      16541,
+      1621.6,
+      10.2,
+      true
+     ],
+     [
+      59925,
+      976.8,
+      61.35,
+      true
+     ],
+     [
+      130149,
+      591.2,
+      220.13,
+      true
+     ]
+    ],
+    "turn_first_s": 2.88,
+    "json_valid": [
+     12,
+     12
+    ]
+   },
+   "memory": 15908,
+   "positions": 131072,
+   "chats": 6,
+   "pool": 268288
+  },
+  {
+   "id": "frognano-4b-llama",
+   "model": "frognano-4b",
+   "engine": "llama.cpp",
+   "version": "7a7142b",
+   "file": "Q8_0",
+   "speed": {
+    "write": {
+     "python": 49.5,
+     "italian": 49.5,
+     "javascript": 49.3,
+     "edit": 48.6
+    },
+    "read": [
+     [
+      2177,
+      1708.7,
+      1.36
+     ],
+     [
+      10490,
+      1563.3,
+      6.8
+     ]
+    ]
+   },
+   "together": {
+    "1": 48.1,
+    "2": 88.7,
+    "4": 142.7,
+    "6": 172.6
+   },
+   "agents": {
+    "1": 10.95,
+    "2": 18.17,
+    "4": 40.42,
+    "6": 68.93
+   },
+   "tasks": {
+    "extract": [
+     22,
+     24,
+     18.6
+    ],
+    "classify": [
+     23,
+     24,
+     3.2
+    ],
+    "rename": [
+     5,
+     16,
+     152.6
+    ],
+    "tools": [
+     20,
+     20,
+     11.9
+    ],
+    "translate": [
+     12,
+     12,
+     2.2
+    ]
+   },
+   "explore": {
+    "right": 6,
+    "value": 6,
+    "of": 12,
+    "s": 184.0
+   },
+   "explore_think": {
+    "right": 10,
+    "value": 11,
+    "of": 12,
+    "s": 310.6
+   },
+   "bench": {
+    "write": {
+     "python": 49.4,
+     "italian": 49.4,
+     "javascript": 49.1,
+     "thinking": 49.3,
+     "edit": 48.8
+    },
+    "read": [
+     [
+      16540,
+      1366.5,
+      12.1,
+      true
+     ],
+     [
+      59924,
+      719.8,
+      83.25,
+      true
+     ],
+     [
+      130150,
+      403.4,
+      322.6,
+      true
+     ]
+    ],
+    "turn_first_s": 3.85,
+    "json_valid": [
+     12,
+     12
+    ]
+   },
+   "memory": 9708,
+   "positions": 131072,
+   "chats": 6,
+   "pool": 131072
+  },
+  {
+   "id": "ling-3-tiny-llama",
+   "model": "ling-3-tiny",
+   "engine": "llama.cpp",
+   "version": "7a7142b",
+   "file": "Q8_0",
+   "speed": {
+    "write": {
+     "python": 73.8,
+     "italian": 72.1,
+     "javascript": 72.8,
+     "edit": 67.5
+    },
+    "read": [
+     [
+      2202,
+      2742.1,
+      0.89
+     ],
+     [
+      10656,
+      1431.0,
+      7.58
+     ]
+    ]
+   },
+   "together": {
+    "1": 76.3,
+    "2": 128.5,
+    "4": 192.8,
+    "6": 178.3
+   },
+   "agents": {
+    "1": 7.86,
+    "2": 17.73,
+    "4": 54.12,
+    "6": 106.48
+   },
+   "tasks": {
+    "extract": [
+     21,
+     24,
+     13.5
+    ],
+    "classify": [
+     21,
+     24,
+     2.1
+    ],
+    "rename": [
+     1,
+     16,
+     127.3
+    ],
+    "tools": [
+     20,
+     20,
+     7.5
+    ],
+    "translate": [
+     12,
+     12,
+     1.6
+    ]
+   },
+   "explore": {
+    "right": 8,
+    "value": 8,
+    "of": 12,
+    "s": 290.8
+   },
+   "explore_think": {
+    "right": 5,
+    "value": 5,
+    "of": 12,
+    "s": 850.0
+   },
+   "bench": {
+    "write": {
+     "python": 95.5,
+     "italian": 91.3,
+     "javascript": 102.2,
+     "thinking": 102.1,
+     "edit": 99.4
+    },
+    "read": [
+     [
+      16788,
+      1084.5,
+      15.48,
+      true
+     ],
+     [
+      60700,
+      369.0,
+      164.51,
+      true
+     ]
+    ],
+    "turn_first_s": 7.22,
+    "json_valid": [
+     12,
+     12
+    ]
+   },
+   "memory": 9824,
+   "positions": 131072,
+   "chats": 6,
+   "pool": 131072
+  },
+  {
+   "id": "lfm2.5-8b-llama",
+   "model": "lfm2.5-8b",
+   "engine": "llama.cpp",
+   "version": "7a7142b",
+   "file": "Q8_0",
+   "speed": {
+    "write": {
+     "python": 115.5,
+     "italian": 115.6,
+     "javascript": 115.6,
+     "edit": 113.4
+    },
+    "read": [
+     [
+      2112,
+      4135.7,
+      0.55
+     ],
+     [
+      10119,
+      3942.7,
+      2.61
+     ]
+    ]
+   },
+   "together": {
+    "1": 112.8,
+    "2": 163.3,
+    "4": 208.2,
+    "6": 206.6
+   },
+   "agents": {
+    "1": 4.61,
+    "2": 7.99,
+    "4": 18.17,
+    "6": 30.1
+   },
+   "tasks": {
+    "extract": [
+     14,
+     24,
+     88.5
+    ],
+    "classify": [
+     21,
+     24,
+     23.1
+    ],
+    "rename": [
+     2,
+     16,
+     383.9
+    ],
+    "tools": [
+     18,
+     20,
+     33.5
+    ],
+    "translate": [
+     12,
+     12,
+     20.8
+    ]
+   },
+   "explore_think": {
+    "right": 3,
+    "value": 6,
+    "of": 12,
+    "s": 348.2
+   },
+   "bench": {
+    "write": {
+     "python": 115.7,
+     "italian": 115.5,
+     "javascript": 115.7,
+     "thinking": 115.8,
+     "edit": 113.6
+    },
+    "read": [
+     [
+      15928,
+      3448.7,
+      4.62,
+      false
+     ],
+     [
+      55110,
+      1880.1,
+      29.31,
+      false
+     ],
+     [
+      123743,
+      1027.3,
+      120.46,
+      false
+     ]
+    ],
+    "turn_first_s": 1.42,
+    "json_valid": [
+     4,
+     12
+    ]
+   },
+   "memory": 11094,
+   "positions": 131072,
+   "chats": 6,
+   "pool": 131072,
+   "note": "it reasons before every answer: all its small jobs were done with reasoning on."
+  },
+  {
+   "id": "lfm3-1.7b-llama",
+   "model": "lfm3-1.7b",
+   "engine": "llama.cpp",
+   "version": "7a7142b",
+   "file": "Q8_0",
+   "speed": {
+    "write": {
+     "python": 82.3,
+     "italian": 81.8,
+     "javascript": 87.8,
+     "edit": 86.3
+    },
+    "read": [
+     [
+      2114,
+      3741.5,
+      0.61
+     ],
+     [
+      10121,
+      3812.1,
+      2.7
+     ]
+    ]
+   },
+   "together": {
+    "1": 84.4,
+    "2": 132.0,
+    "4": 181.2,
+    "6": 203.3
+   },
+   "agents": {
+    "1": 5.43,
+    "2": 9.01,
+    "4": 18.01,
+    "6": 29.14
+   },
+   "tasks": {
+    "extract": [
+     2,
+     24,
+     10.9
+    ],
+    "classify": [
+     13,
+     24,
+     1.2
+    ],
+    "rename": [
+     0,
+     16,
+     97.7
+    ],
+    "tools": [
+     18,
+     20,
+     10.8
+    ],
+    "translate": [
+     10,
+     12,
+     2.4
+    ]
+   },
+   "explore": {
+    "right": 5,
+    "value": 5,
+    "of": 12,
+    "s": 178.4
+   },
+   "explore_think": {
+    "right": 3,
+    "value": 3,
+    "of": 12,
+    "s": 391.9
+   },
+   "memory": 4326,
+   "positions": 131072,
+   "chats": 6,
+   "pool": 131072
+  },
+  {
+   "id": "gemma-4-e4b-llama",
+   "model": "gemma-4-e4b",
+   "engine": "llama.cpp",
+   "version": "7a7142b",
+   "file": "Q8_0",
+   "speed": {
+    "write": {
+     "python": 39.5,
+     "italian": 40.0,
+     "javascript": 40.7,
+     "edit": 39.6
+    },
+    "read": [
+     [
+      2297,
+      2063.8,
+      1.18
+     ],
+     [
+      11202,
+      1730.6,
+      6.55
+     ]
+    ]
+   },
+   "together": {
+    "1": 40.2,
+    "2": 73.5,
+    "4": 120.5,
+    "6": 146.9
+   },
+   "agents": {
+    "1": 15.68,
+    "2": 31.52,
+    "4": 57.43,
+    "6": 85.88
+   },
+   "tasks": {
+    "extract": [
+     24,
+     24,
+     18.8
+    ],
+    "classify": [
+     23,
+     24,
+     1.5
+    ],
+    "rename": [
+     7,
+     16,
+     203.4
+    ],
+    "tools": [
+     19,
+     20,
+     8.6
+    ],
+    "translate": [
+     12,
+     12,
+     1.7
+    ]
+   },
+   "explore": {
+    "right": 0,
+    "value": 2,
+    "of": 12,
+    "s": 27.4
+   },
+   "explore_think": {
+    "right": 4,
+    "value": 6,
+    "of": 12,
+    "s": 211.3
+   },
+   "memory": 8384,
+   "positions": 131072,
+   "chats": 6,
+   "pool": 131072
+  },
+  {
+   "id": "spark-4b-llama",
+   "model": "spark-4b",
+   "engine": "llama.cpp",
+   "version": "7a7142b",
+   "file": "Q8_0",
+   "speed": {
+    "write": {
+     "python": 52.3,
+     "italian": 52.6,
+     "javascript": 52.3,
+     "edit": 49.6
+    },
+    "read": [
+     [
+      2231,
+      1303.1,
+      1.8
+     ],
+     [
+      10798,
+      1041.8,
+      10.47
+     ]
+    ]
+   },
+   "together": {
+    "1": 51.7,
+    "2": 97.4,
+    "4": 165.3,
+    "6": 214.5
+   },
+   "agents": {
+    "1": 15.5,
+    "2": 24.89,
+    "4": 53.14,
+    "6": 81.83
+   },
+   "tasks": {
+    "extract": [
+     0,
+     24,
+     15.2
+    ],
+    "classify": [
+     18,
+     24,
+     1.7
+    ],
+    "rename": [
+     4,
+     16,
+     157.9
+    ],
+    "tools": [
+     11,
+     20,
+     17.8
+    ],
+    "translate": [
+     12,
+     12,
+     1.7
+    ]
+   },
+   "explore": {
+    "right": 1,
+    "value": 3,
+    "of": 12,
+    "s": 175.7
+   },
+   "explore_think": {
+    "right": 7,
+    "value": 8,
+    "of": 12,
+    "s": 1005.3
+   },
+   "bench": {
+    "write": {
+     "python": 47.2,
+     "italian": 43.7,
+     "javascript": 45.4,
+     "thinking": 44.5,
+     "edit": 44.2
+    },
+    "read": [
+     [
+      17114,
+      1078.7,
+      15.86,
+      true
+     ],
+     [
+      61626,
+      594.8,
+      103.61,
+      true
+     ],
+     [
+      134572,
+      338.7,
+      397.29,
+      true
+     ]
+    ],
+    "turn_first_s": 4.95,
+    "json_valid": [
+     9,
+     12
+    ]
+   },
+   "memory": 10414,
+   "positions": 131072,
+   "chats": 6,
+   "pool": 131072,
+   "note": "its reasoning, where it was on, was set to low effort."
+  },
+  {
+   "id": "mellum-12b-llama",
+   "model": "mellum-12b",
+   "engine": "llama.cpp",
+   "version": "7a7142b",
+   "file": "Q8_0",
+   "speed": {
+    "write": {
+     "python": 76.2,
+     "italian": 76.4,
+     "javascript": 76.4,
+     "edit": 73.1
+    },
+    "read": [
+     [
+      2298,
+      2111.8,
+      1.14
+     ],
+     [
+      11386,
+      1370.8,
+      8.37
+     ]
+    ]
+   },
+   "together": {
+    "1": 74.7,
+    "2": 110.3,
+    "4": 138.6,
+    "6": 185.7
+   },
+   "agents": {
+    "1": 10.23,
+    "2": 21.01,
+    "4": 45.53,
+    "6": 72.21
+   },
+   "tasks": {
+    "extract": [
+     4,
+     24,
+     15.8
+    ],
+    "classify": [
+     22,
+     24,
+     1.6
+    ],
+    "rename": [
+     4,
+     16,
+     173.5
+    ],
+    "tools": [
+     18,
+     20,
+     9.6
+    ],
+    "translate": [
+     12,
+     12,
+     1.7
+    ]
+   },
+   "explore": {
+    "right": 3,
+    "value": 5,
+    "of": 12,
+    "s": 122.7
+   },
+   "explore_think": {
+    "right": 3,
+    "value": 4,
+    "of": 12,
+    "s": 150.7
+   },
+   "memory": 14224,
+   "positions": 65536,
+   "chats": 6,
+   "pool": 65536
+  },
+  {
+   "id": "minicpm5-15b-llama",
+   "model": "minicpm5-15b",
+   "engine": "llama.cpp",
+   "version": "7a7142b",
+   "file": "Q4_K_M",
+   "speed": {
+    "write": {
+     "python": 71.3,
+     "italian": 71.1,
+     "javascript": 71.0,
+     "edit": 68.1
+    },
+    "read": [
+     [
+      2102,
+      1724.1,
+      1.29
+     ],
+     [
+      10102,
+      1129.4,
+      9.03
+     ]
+    ]
+   },
+   "together": {
+    "1": 67.6,
+    "2": 117.7,
+    "4": 159.5,
+    "6": 187.4
+   },
+   "agents": {
+    "1": 10.35,
+    "2": 22.36,
+    "4": 60.67,
+    "6": 113.21
+   },
+   "tasks": {
+    "extract": [
+     24,
+     24,
+     11.0
+    ],
+    "classify": [
+     24,
+     24,
+     1.3
+    ],
+    "rename": [
+     3,
+     16,
+     169.4
+    ],
+    "tools": [
+     20,
+     20,
+     7.8
+    ],
+    "translate": [
+     12,
+     12,
+     1.6
+    ]
+   },
+   "explore": {
+    "right": 10,
+    "value": 10,
+    "of": 12,
+    "s": 312.0
+   },
+   "explore_think": {
+    "right": 10,
+    "value": 10,
+    "of": 12,
+    "s": 687.2
+   },
+   "bench": {
+    "write": {
+     "python": 72.3,
+     "italian": 72.3,
+     "javascript": 72.3,
+     "thinking": 71.7,
+     "edit": 69.2
+    },
+    "read": [
+     [
+      15823,
+      880.1,
+      17.98,
+      true
+     ],
+     [
+      54892,
+      347.6,
+      157.93,
+      true
+     ]
+    ],
+    "turn_first_s": 6.98,
+    "json_valid": [
+     12,
+     12
+    ]
+   },
+   "memory": 13900,
+   "positions": 131072,
+   "chats": 6,
+   "pool": 131072,
+   "note": "a file of 4 bits: with 8 it does not fit beside the other programs on the card. Its searches were done one at a time: six together, in one shared context, wrote less than a word a second each."
+  },
+  {
+   "id": "villanova2-15b-llama",
+   "model": "villanova2-15b",
+   "engine": "llama.cpp",
+   "version": "7a7142b",
+   "file": "Q6_K",
+   "speed": {
+    "write": {
+     "python": 56.5,
+     "italian": 56.4,
+     "javascript": 56.0,
+     "edit": 55.8
+    },
+    "read": [
+     [
+      2207,
+      1242.9,
+      1.84
+     ],
+     [
+      10632,
+      1218.8,
+      8.84
+     ]
+    ]
+   },
+   "together": {
+    "1": 53.3,
+    "2": 78.7,
+    "4": 98.8,
+    "6": 107.0
+   },
+   "agents": {
+    "1": 11.98,
+    "2": 21.53,
+    "4": 42.57,
+    "6": 54.41
+   },
+   "tasks": {
+    "extract": [
+     9,
+     24,
+     22.4
+    ],
+    "classify": [
+     23,
+     24,
+     5.1
+    ],
+    "rename": [
+     0,
+     16,
+     128.9
+    ],
+    "tools": [
+     17,
+     20,
+     16.7
+    ],
+    "translate": [
+     12,
+     12,
+     3.6
+    ]
+   },
+   "explore_think": {
+    "right": 1,
+    "value": 2,
+    "of": 12,
+    "s": 173.4
+   },
+   "memory": 16764,
+   "positions": 98304,
+   "chats": 6,
+   "pool": 98304,
+   "note": "with reasoning its small jobs go much better: 79 of 99 right, and 20 of the 24 invoices; but it gives up early when it searches."
+  },
+  {
+   "id": "frognano-4b-dense",
+   "model": "frognano-4b",
+   "engine": "engine-dense",
+   "version": "0.4.0",
+   "file": "Q8_0",
+   "speed": {
+    "write": {
+     "python": 138.8,
+     "italian": 82.9,
+     "javascript": 151.2,
+     "edit": 222.0
+    },
+    "read": [
+     [
+      2177,
+      2050.9,
+      1.09
+     ],
+     [
+      10491,
+      1777.0,
+      5.95
+     ]
+    ]
+   },
+   "together": {
+    "1": 75.5,
+    "2": 78.3,
+    "4": 80.7,
+    "6": 80.6
+   },
+   "agents": {
+    "1": 7.84,
+    "2": 15.03,
+    "4": 31.85,
+    "6": 45.92
+   },
+   "tasks": {
+    "extract": [
+     13,
+     24,
+     14.2
+    ],
+    "classify": [
+     23,
+     24,
+     2.1
+    ],
+    "rename": [
+     5,
+     16,
+     98.8
+    ],
+    "tools": [
+     20,
+     20,
+     14.5
+    ],
+    "translate": [
+     12,
+     12,
+     1.9
+    ]
+   },
+   "explore": {
+    "right": 6,
+    "value": 7,
+    "of": 12,
+    "s": 280.1
+   },
+   "explore_think": {
+    "right": 9,
+    "value": 10,
+    "of": 12,
+    "s": 328.5
+   },
+   "memory": 10160,
+   "positions": 131072,
+   "chats": 1,
+   "pool": 131072
+  },
+  {
+   "id": "frognano-4b-small",
+   "model": "frognano-4b",
+   "engine": "engine-small",
+   "version": "0.3.0",
+   "file": "Q8_0",
+   "speed": {
+    "write": {
+     "python": 143.0,
+     "italian": 83.4,
+     "javascript": 159.4,
+     "edit": 239.7
+    },
+    "read": [
+     [
+      2177,
+      1956.8,
+      1.17
+     ],
+     [
+      10491,
+      1802.1,
+      5.9
+     ]
+    ]
+   },
+   "together": {
+    "1": 77.0,
+    "2": 136.2,
+    "4": 206.2,
+    "6": 249.2
+   },
+   "agents": {
+    "1": 7.2,
+    "2": 12.51,
+    "4": 23.85,
+    "6": 32.82
+   },
+   "tasks": {
+    "extract": [
+     22,
+     24,
+     15.6
+    ],
+    "classify": [
+     23,
+     24,
+     2.2
+    ],
+    "rename": [
+     5,
+     16,
+     89.8
+    ],
+    "tools": [
+     20,
+     20,
+     4.8
+    ],
+    "translate": [
+     12,
+     12,
+     1.5
+    ]
+   },
+   "explore": {
+    "right": 6,
+    "value": 6,
+    "of": 12,
+    "s": 77.5
+   },
+   "explore_think": {
+    "right": 8,
+    "value": 10,
+    "of": 12,
+    "s": 108.1
+   },
+   "bench": {
+    "write": {
+     "python": 139.2,
+     "italian": 83.6,
+     "javascript": 159.3,
+     "thinking": 142.8,
+     "edit": 212.2
+    },
+    "read": [
+     [
+      16541,
+      1610.5,
+      10.27,
+      true
+     ],
+     [
+      59925,
+      975.0,
+      61.46,
+      true
+     ],
+     [
+      130150,
+      590.8,
+      220.31,
+      true
+     ]
+    ],
+    "turn_first_s": 2.91,
+    "json_valid": [
+     12,
+     12
+    ]
+   },
+   "memory": 15908,
+   "positions": 131072,
+   "chats": 6,
+   "pool": 268288
+  },
+  {
+   "id": "ling-3-tiny-small",
+   "model": "ling-3-tiny",
+   "engine": "engine-small",
+   "version": "0.4.0",
+   "file": "Q8_0",
+   "speed": {
+    "write": {
+     "python": 166.4,
+     "italian": 159.5,
+     "javascript": 176.0,
+     "edit": 297.3
+    },
+    "read": [
+     [
+      2203,
+      4800.5,
+      0.49
+     ],
+     [
+      10658,
+      4075.6,
+      2.66
+     ]
+    ]
+   },
+   "together": {
+    "1": 155.9,
+    "2": 232.0,
+    "4": 346.8,
+    "6": 421.2
+   },
+   "agents": {
+    "1": 3.63,
+    "2": 6.32,
+    "4": 10.92,
+    "6": 14.7
+   },
+   "tasks": {
+    "extract": [
+     21,
+     24,
+     8.3
+    ],
+    "classify": [
+     21,
+     24,
+     1.2
+    ],
+    "rename": [
+     1,
+     16,
+     50.0
+    ],
+    "tools": [
+     20,
+     20,
+     2.4
+    ],
+    "translate": [
+     12,
+     12,
+     0.9
+    ]
+   },
+   "explore": {
+    "right": 7,
+    "value": 8,
+    "of": 12,
+    "s": 49.7
+   },
+   "explore_think": {
+    "right": 7,
+    "value": 8,
+    "of": 12,
+    "s": 61.2
+   },
+   "bench": {
+    "write": {
+     "python": 168.1,
+     "italian": 154.1,
+     "javascript": 177.5,
+     "thinking": 164.5,
+     "edit": 281.4
+    },
+    "read": [
+     [
+      16788,
+      3472.8,
+      4.83,
+      true
+     ],
+     [
+      60700,
+      1741.1,
+      34.86,
+      true
+     ]
+    ],
+    "turn_first_s": 1.75,
+    "json_valid": [
+     12,
+     12
+    ]
+   },
+   "memory": 14914,
+   "positions": 131072,
+   "chats": 6,
+   "pool": 786432
+  },
+  {
+   "id": "minicpm5-15b-small",
+   "model": "minicpm5-15b",
+   "engine": "engine-small",
+   "version": "0.4.0",
+   "file": "Q4_K_M",
+   "speed": {
+    "write": {
+     "python": 100.2,
+     "italian": 99.4,
+     "javascript": 111.0,
+     "edit": 222.7
+    },
+    "read": [
+     [
+      2102,
+      2651.9,
+      0.81
+     ],
+     [
+      10101,
+      2072.1,
+      4.92
+     ]
+    ]
+   },
+   "together": {
+    "1": 98.6,
+    "2": 154.5,
+    "4": 234.6,
+    "6": 289.0
+   },
+   "agents": {
+    "1": 6.37,
+    "2": 11.25,
+    "4": 19.6,
+    "6": 26.88
+   },
+   "tasks": {
+    "extract": [
+     24,
+     24,
+     9.7
+    ],
+    "classify": [
+     24,
+     24,
+     1.0
+    ],
+    "rename": [
+     3,
+     16,
+     85.3
+    ],
+    "tools": [
+     20,
+     20,
+     4.5
+    ],
+    "translate": [
+     12,
+     12,
+     1.1
+    ]
+   },
+   "explore": {
+    "right": 7,
+    "value": 8,
+    "of": 12,
+    "s": 142.7
+   },
+   "explore_think": {
+    "right": 11,
+    "value": 11,
+    "of": 12,
+    "s": 261.4
+   },
+   "bench": {
+    "write": {
+     "python": 102.9,
+     "italian": 100.6,
+     "javascript": 108.6,
+     "thinking": 100.7,
+     "edit": 160.8
+    },
+    "read": [
+     [
+      15823,
+      1710.4,
+      9.25,
+      true
+     ],
+     [
+      54892,
+      812.1,
+      67.59,
+      true
+     ],
+     [
+      123198,
+      421.6,
+      292.19,
+      true
+     ]
+    ],
+    "turn_first_s": 3.15,
+    "json_valid": [
+     12,
+     12
+    ]
+   },
+   "memory": 15908,
+   "positions": 131072,
+   "chats": 6,
+   "pool": 161792,
+   "note": "62 of its 81 expert matrices stay in the file's 4-bit numbers, the rest goes to 8 bits; the speech programs were on the card."
+  },
+  {
+   "id": "dory-llama",
+   "model": "dory2-4b",
+   "engine": "llama.cpp, NVIDIA's branch",
+   "version": "c7a2009",
+   "file": "Q8_0",
+   "speed": {
+    "write": {
+     "python": 32.8,
+     "italian": 32.9,
+     "javascript": 32.7,
+     "edit": 32.1
+    },
+    "read": [
+     [
+      2160,
+      1116.7,
+      2.04
+     ],
+     [
+      10281,
+      1104.5,
+      9.46
+     ]
+    ]
+   },
+   "together": {
+    "1": 32.0,
+    "2": 63.2,
+    "4": 108.9,
+    "6": 141.4
+   },
+   "agents": {
+    "1": 15.84,
+    "2": 33.67,
+    "4": 57.2,
+    "6": 54.3
+   },
+   "bench": {
+    "write": {
+     "python": 30.0,
+     "italian": 29.0,
+     "javascript": 30.9,
+     "thinking": 30.8,
+     "edit": 30.4
+    },
+    "read": [
+     [
+      16310,
+      1019.5,
+      16.0,
+      true
+     ],
+     [
+      59037,
+      676.6,
+      87.26,
+      true
+     ],
+     [
+      128787,
+      431.1,
+      298.76,
+      true
+     ]
+    ],
+    "turn_first_s": 4.01,
+    "json_valid": [
+     12,
+     12
+    ]
+   },
+   "memory": 8244,
+   "positions": 98304,
+   "chats": 6,
+   "pool": 98304,
+   "note": "with 2 loops; NVIDIA's branch of llama.cpp: the main one does not know this model yet."
+  },
+  {
+   "id": "dory-small",
+   "model": "dory2-4b",
+   "engine": "engine-small",
+   "version": "0.5.0",
+   "file": "Q8_0",
+   "speed": {
+    "write": {
+     "python": 54.6,
+     "italian": 49.6,
+     "javascript": 58.4,
+     "edit": 193.3
+    },
+    "read": [
+     [
+      2160,
+      1526.7,
+      1.45
+     ],
+     [
+      10282,
+      1388.0,
+      7.47
+     ]
+    ]
+   },
+   "together": {
+    "1": 49.2,
+    "2": 93.8,
+    "4": 170.3,
+    "6": 221.6
+   },
+   "agents": {
+    "1": 11.02,
+    "2": 17.49,
+    "4": 29.2,
+    "6": 39.23
+   },
+   "tasks": {
+    "extract": [
+     20,
+     24,
+     756.2
+    ],
+    "classify": [
+     24,
+     24,
+     48.3
+    ],
+    "rename": [
+     5,
+     16,
+     444.7
+    ],
+    "tools": [
+     20,
+     20,
+     12.0
+    ],
+    "translate": [
+     12,
+     12,
+     117.9
+    ]
+   },
+   "explore_think": {
+    "right": 9,
+    "value": 10,
+    "of": 12,
+    "s": 336.5
+   },
+   "bench": {
+    "write": {
+     "python": 54.4,
+     "italian": 49.3,
+     "javascript": 58.0,
+     "thinking": 57.5,
+     "edit": 153.1
+    },
+    "read": [
+     [
+      16312,
+      1260.8,
+      12.94,
+      true
+     ],
+     [
+      59036,
+      802.2,
+      73.59,
+      true
+     ],
+     [
+      128787,
+      502.2,
+      256.47,
+      true
+     ]
+    ],
+    "turn_first_s": 3.43,
+    "json_valid": [
+     12,
+     12
+    ]
+   },
+   "memory": 15573,
+   "positions": 131072,
+   "chats": 6,
+   "pool": 274432,
+   "note": "with 2 loops; its small jobs were done with reasoning, at most 4,096 tokens of it. With 1 and 4 loops: [its section](SMALL_ENGINE.md#dory-20-more-loops-for-hard-work-fewer-for-easy-work)."
+  }
+ ],
+ "intro": [
+  "Which small model can help a bigger one from a single Tesla P40: read code, call tools, do small text jobs, for several chats at a time? Twelve were measured on 1 January 2027,",
+  "on one machine, with four speech programs asleep on the same card. The rows without a name in bold are llama.cpp, commit `7a7142b`; `engine-small` and `engine-dense` are this project's.",
+  "",
+  "- **The most reliable is MiniCPM5-15B-A2.5B.** Thinking, it found 11 of 12 values in a large repository; all its small jobs were right, but for the renames in code.",
+  "- **The quickest with experts is Ling-3.0-tiny**, the quickest of all Qwen3.5-2B, which sorts messages and fills in fields less well.",
+  "- **FrogNano-4B and Qwen3.5-4B** stand between: almost every small job right, half of the searches or a little more.",
+  "- **None of them can rename safely in code**: 7 right of 16 at best.",
+  "- **A bigger model still does better.** Qwen4-35B-A3B on two cards found 12 of 12 in 59 seconds, in the same test.",
+  "",
+  "How `engine-small` works and how to start it: [its page](SMALL_ENGINE.md)."
+ ],
+ "explore": "Twelve questions whose answer is one value in one file (a limit, a default, a name) of a TypeScript repository of several thousand files. The model has three tools: search the text, list files by name, read a part of a file. It gets no hint, and at most 14 turns. One round each at temperature 0: a round differs from the next by two or three answers (see [below](#the-same-searches-again)).",
+ "end": [
+  "## The same searches again",
+  "",
+  "Twelve questions are few. MiniCPM5-15B, without reasoning, did them again with words drawn at temperature 0.5:",
+  "",
+  "| Engine | Right of 12, each round | Mean |",
+  "|---|---:|---:|",
+  "| llama.cpp | 8, 10, 9 | 9.0 |",
+  "| `engine-small` | 6, 9, 10, 8 | 8.3 |",
+  "",
+  "The difference is within chance (Fisher's exact test, p = 0.63). **Read a distance of two or three answers in the table as none.**",
+  "",
+  "## How they were tested",
+  "",
+  "- **Small jobs**, in Italian: 24 messages about invoices whose six fields go into JSON, held to a schema; 24 error messages to sort into six kinds; 16 renames of a word in a piece of",
+  "  code, all the rest untouched; 20 requests that want one tool of six, or none. The 12 translations are short texts of a program: what is checked is that `{count}` and the like",
+  "  survive, **not how good the translation is**.",
+  "- **The searches** are on a private repository, so the questions are not here. The speeds can be repeated with `tools/bench_speed.py`.",
+  "- **Files of 8 bits**, but for MiniCPM5-15B. Reasoning is off unless it is said.",
+  "- **Not measured:** long work of an agent from start to end, other cards, other files of the same models."
+ ]
+}

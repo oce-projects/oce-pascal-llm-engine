@@ -19,12 +19,18 @@ encoder on the second card ([how](OCR.md#pictures-for-qwen4)). All the others re
 | **Qwen3-Coder-Next**, 3 and 4 bits | experts | `engine-q4e` | 43.8 | **143.6** | not run |
 | **GPT-OSS 120B**, MXFP4, three cards | experts | `engine-oss` | 53.0 | **98.9** | not run |
 | **GPT-OSS 20B**, MXFP4, one card | experts | `engine-oss` | 75.4 | **88.0** | not run |
+| **Qwen3.5-2B**, Q8_0, one card | dense | `engine-small` | 98.3 | **254.3** | not run |
+| **Ling-3.0-tiny**, Q8_0, one card | experts | `engine-small` | 95.5 | **168.1** | not run |
+| **MiniCPM5-15B**, Q4_K_M, one card | experts | `engine-small` | 72.3 | **102.9** | not run |
+| **FrogNano-4B**, Q8_0, one card | dense | `engine-small` | 49.4 | **139.2** | not run |
+| **Dory 2.0-4B, 2 loops**, NVIDIA's 16 bits cut to 8, one card | dense, looped | `engine-small` | 30.0 | **54.4** | not run |
+| **Qwen3.5-4B**, Q8_0, one card | dense | `engine-small` | 49.6 | **136.1** | not run |
 | **Qwen3.8-27B**, Q8_0, two cards | dense | `engine-dense` | - | **57.4** | not run |
 | Qwen3.8-27B, Q8_0, three cards | dense | `engine-dense` | - | **66.5** | not run |
 | Mistral 5 Nano 95B-A7B, MXFP4 | experts | another one, [below](#mistral-5-nano-the-original-projects-engine) | 33.7 | 76.3 | not run |
 
-Only **Qwen4 counts as optimized**: speed and answers were both measured. The others work and are fast; how good their answers are was not
-measured here. "Before" is llama.cpp on the same cards with the same Python module, 23 December 2026 (Mistral 5 Nano: on three cards, because
+Only **Qwen4 counts as optimized**: speed and answers were both measured. The small models were compared with llama.cpp on a text and on 99 [small jobs](SMALL_MODELS.md).
+The others work and are fast; how good their answers are was not measured here. "Before" is llama.cpp on the same cards with the same Python module, 23 December 2026, 1 January 2027 for the small models (Mistral 5 Nano: on three cards, because
 the file does not fit on two). The next models: [ROADMAP](ROADMAP.md#models-to-optimize).
 
 ## Best configuration
@@ -47,7 +53,8 @@ For Qwen4 and Qwen3-Next the second number includes about 2.1 GiB of other progr
 
 The Q8_0 model file is 60.0 GB in two parts: 38.2 GB of weights for the cards and 21.8 GB of n-gram embeddings that stay in RAM.
 
-GPT-OSS has no configuration file: its server takes options ([ENGINES](ENGINES.md#gpt-oss-and-its-server)).
+GPT-OSS has no configuration file: its server takes options ([ENGINES](ENGINES.md#gpt-oss-and-its-server)). Nor have the small models on `engine-small`: see
+[its page](SMALL_ENGINE.md#start-it). `configs/p40-1x-qwen35-2b-q8.json` and `p40-1x-qwen35-4b-q8.json` start them on `engine-dense`, for one conversation with drafts.
 
 ## The shapes, side by side
 

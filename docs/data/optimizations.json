@@ -434,6 +434,123 @@
    "bits": "no",
    "better": "less",
    "kept": false
+  },
+  {
+   "what": "Weights first, then a vector at a time: no numbers kept in the card's memory",
+   "engine": "engine-small",
+   "version": "0.7.0",
+   "on": "a step of six chats",
+   "before": 29.8,
+   "after": 22.9,
+   "unit": "ms",
+   "bits": "yes",
+   "better": "less",
+   "kept": true,
+   "d": 1
+  },
+  {
+   "what": "Seven vectors asked for late",
+   "engine": "engine-small",
+   "version": "0.7.0",
+   "on": "a step of 7 tokens",
+   "before": 28.5,
+   "after": 26.6,
+   "unit": "ms",
+   "bits": "yes",
+   "better": "less",
+   "kept": true,
+   "d": 1
+  },
+  {
+   "what": "Eight vectors by four rows",
+   "engine": "engine-small",
+   "version": "0.7.0",
+   "on": "a step of 8 tokens",
+   "before": 30.1,
+   "after": 32.5,
+   "unit": "ms",
+   "bits": "yes",
+   "better": "less",
+   "kept": false,
+   "d": 1
+  },
+  {
+   "what": "Four sums with 6 shuffles, not 20",
+   "engine": "engine-small",
+   "version": "0.7.0",
+   "on": "a recurrent layer, reading 2,048 tokens",
+   "before": 4.21,
+   "after": 2.66,
+   "unit": "ms",
+   "bits": "yes",
+   "better": "less",
+   "kept": true,
+   "d": 2
+  },
+  {
+   "what": "No pass of the draft layer where it does not pay",
+   "engine": "engine-small",
+   "version": "0.7.0",
+   "on": "six chats, all together",
+   "before": 248,
+   "after": 259,
+   "unit": "tok/s",
+   "bits": "yes: the same words",
+   "better": "more",
+   "kept": true,
+   "d": 0
+  },
+  {
+   "what": "An expert read once for up to 4 chats, 2 rows a warp",
+   "engine": "engine-small",
+   "version": "0.7.0",
+   "on": "six chats with MiniCPM5-15B",
+   "before": 217.7,
+   "after": 294.2,
+   "unit": "tok/s",
+   "bits": "yes: the same words",
+   "better": "more",
+   "kept": true,
+   "d": 1
+  },
+  {
+   "what": "The same with 4 rows a warp",
+   "engine": "engine-small",
+   "version": "0.7.0",
+   "on": "a step of six chats, MiniCPM5-15B",
+   "before": 23.1,
+   "after": 26.9,
+   "unit": "ms",
+   "bits": "yes: the same words",
+   "better": "less",
+   "kept": false,
+   "d": 1
+  },
+  {
+   "what": "The same for Ling-3.0-tiny",
+   "engine": "engine-small",
+   "version": "0.7.0",
+   "on": "six different chats",
+   "before": 367.1,
+   "after": 401.8,
+   "unit": "tok/s",
+   "bits": "yes: the same words",
+   "better": "more",
+   "kept": true,
+   "d": 1
+  },
+  {
+   "what": "Attention in whole numbers while reading",
+   "engine": "engine-small",
+   "version": "0.7.0",
+   "on": "17,000 tokens, MiniCPM5-15B",
+   "before": 885,
+   "after": 1662,
+   "unit": "tok/s",
+   "bits": "no, rounding",
+   "better": "more",
+   "kept": true,
+   "d": 0
   }
  ],
  "versions": [
@@ -520,6 +637,12 @@
    "date": "30 Dec",
    "what": "a new engine that reads pages, `engine-ocr`: Unlimited-OCR-2 on one card ([OCR](OCR.md))",
    "numbers": "0.93 s a page in detailed mode, 0.44 in base mode, 144 pages together; 102 with the official code"
+  },
+  {
+   "version": "0.7.0",
+   "date": "1 Jan",
+   "what": "small models on one card for several chats at a time: a new engine, `engine-small`, and eleven models measured ([small models](SMALL_MODELS.md))",
+   "numbers": "FrogNano-4B, six chats: 172.6 (llama.cpp) → 249.2 tok/s in all"
   }
  ]
 }

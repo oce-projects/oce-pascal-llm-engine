@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""oss_server.py 0.1.0 - the OpenAI chat API of engine-oss (GPT-OSS): the official chat template, the harmony reply taken apart
+"""oss_server.py 0.1.1 - the OpenAI chat API of engine-oss (GPT-OSS): the official chat template, the harmony reply taken apart
 (reasoning, text, tool calls), streaming. One conversation at a time; the others wait.
 
   oss_server.py --engine ENGINE --model MODEL.gguf --tok DIR [--ctx N] [--host H] [--port P] [--alias NAME]
@@ -49,12 +49,21 @@ ENGINE_SPARE = 8   # positions the engine's windows may want past the reply
 
 # ------------------------------------------------------------------ tokens
 TOK = Tokenizer.from_file(os.path.join(A.tok, "tokenizer.json"))
-SPECIAL = {t.content: i for i, t in TOK.get_added_tokens_decoder().items() if t.special}
+NEW = hasattr(TOK, "compile")   # tokenizers 1.0: an object of its own cuts the text, and how to treat special names is said at every call
+TOK = TOK.compile() if NEW else TOK
+WORDS_ADDED = TOK.added_tokens if NEW else TOK.get_added_tokens_decoder()
+SPECIAL = {t.content: i for i, t in WORDS_ADDED.items() if t.special}
 RETURN, CONSTRAIN, CHANNEL, START, END, MESSAGE, CALL = (
     SPECIAL[f"<|{x}|>"] for x in ("return", "constrain", "channel", "start", "end", "message", "call"))
 SPLIT = re.compile("(" + "|".join(re.escape(s) for s in sorted(SPECIAL, key=len, reverse=True)) + ")")
 MARK = ""   # put inside a special token's name that a message's own text holds: there it is only text
-TOK.encode_special_tokens = True
+
+
+def cut(text, names=False):   # names: a special token's name becomes that token; without it, it is only text
+    if NEW:
+        return TOK.encode(text, add_special_tokens=False, encode_special_tokens=not names).ids
+    TOK.encode_special_tokens = not names
+    return TOK.encode(text, add_special_tokens=False).ids
 
 
 def ids_of(text):
@@ -63,7 +72,7 @@ def ids_of(text):
         if p in SPECIAL:
             out.append(SPECIAL[p])
         elif p:
-            out += TOK.encode(p.replace(MARK, ""), add_special_tokens=False).ids
+            out += cut(p.replace(MARK, ""))
     return out
 
 
