@@ -1,6 +1,6 @@
 # Contributing
 
-Reports from other machines are the most useful thing right now: the engine was measured on one.
+Reports from other machines are the most useful thing right now: the engine was measured on one. **The quick way is [a comment here](https://github.com/oce-projects/oce-pascal-llm-engine/issues/3)** with your cards, the model and the tokens per second.
 
 **We are looking for testers with other Pascal cards**: Tesla P100, Quadro P6000 and P5000, Titan X and Xp, GTX 1080 Ti.
 
@@ -13,6 +13,8 @@ without any text. How to make it and send it: [benchmarks/README.md](benchmarks/
 2. the answer to "same bits?": a bench that compares every value, or `tools/known_answers.py`;
 3. if the bits change, a switch that is off by default and a quality test;
 4. a line in `CHANGELOG.md`, and one in `docs/EXPERIMENTS.md` even if it did not work.
+
+[#2](https://github.com/oce-projects/oce-pascal-llm-engine/pull/2) is a good example: one idea, the numbers before and after, a bench, a switch, and what was not tried.
 
 A new model: start from [docs/PORTING.md](docs/PORTING.md). The next ones on our list are in the [roadmap](docs/ROADMAP.md#models-to-optimize).
 Code that comes from elsewhere is named in `NOTICE`, with its licence. How we treat each other: [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).

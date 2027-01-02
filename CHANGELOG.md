@@ -1,9 +1,15 @@
 # Changelog
 
-## Unreleased
+## 0.8.3 - 2027-01-02
 
-- **`Q4E_PF_INT=8` reads Q5_K and Q6_K experts too**, a layer its own type, so mixed files such as Qwen4's UD-Q4_K_XL can be read in whole
-  numbers: a prompt of 64,000 tokens at 2,340 tokens/s, 1,139 before. Not the same bits as `0`, which stays what the engine does without the switch.
+**The first change from someone else, and a request: benchmarks from your cards.** `engine-q4e` reads more files in whole numbers; the other engines and servers are those of 0.8.1.
+
+- **`Q4E_PF_INT=8` reads Q5_K and Q6_K experts too**, each layer its own type, so files that mix types, such as Qwen4's UD-Q4_K_XL, can be read in whole numbers. Before, the engine refused
+  them. On [Martinedo](https://github.com/Martinedo)'s two Tesla P40 a prompt of 64,000 tokens is read at 2,340 tokens/s instead of 1,139. Not the same bits as `0`, which stays what the engine does without the switch.
+  Written by Martinedo ([#2](https://github.com/oce-projects/oce-pascal-llm-engine/pull/2)), tried on a single P40 by [Riposte82](https://github.com/Riposte82) too. [More](docs/EXPERIMENTS.md#q5_k-and-q6_k)
+- **Support this project with a benchmark.** Everything here was measured on one machine: [send the numbers of your cards](https://github.com/oce-projects/oce-pascal-llm-engine/issues/3), good or bad. A comment of a few lines is enough.
+- **The first numbers from other machines** are on the [benchmarks page](benchmarks/README.md#numbers-written-in-the-issues).
+- **Known limits:** we tried the new types with the bench of the products, not with a whole model: that was done by Martinedo, on two cards.
 
 ## 0.8.2 - 2027-01-02
 

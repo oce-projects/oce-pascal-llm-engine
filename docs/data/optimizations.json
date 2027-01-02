@@ -661,6 +661,12 @@
    "date": "2 Jan",
    "what": "the last small models measured; one engine for two levels of helpers ([more](SMALL_ENGINE.md#two-levels-of-helpers-from-one-engine))",
    "numbers": "MiniCPM5-15B without reasoning: 83 of 83 quick jobs (no renames in code), 1.30 s each, six at a time"
+  },
+  {
+   "version": "0.8.3",
+   "date": "2 Jan",
+   "what": "Q5_K and Q6_K experts read in whole numbers, by Martinedo ([more](EXPERIMENTS.md#q5_k-and-q6_k))",
+   "numbers": "64,000 tokens read at 1,139 → 2,340 tok/s, on their two P40"
   }
  ]
 }

@@ -15,7 +15,25 @@ exchanges between the cards. It is a calculation, nobody has measured it.
 
 <!-- end of table -->
 
+## Numbers written in the issues
+
+Sent by their authors in their own words, not checked by us. All with Qwen4-35B-A3B and `engine-q4e` 0.5.1, or that version with [#2](https://github.com/oce-projects/oce-pascal-llm-engine/pull/2). The last row names neither its file nor its version.
+
+| Who | Cards | File | What | Tokens/s |
+|---|---|---|---|---:|
+| [Martinedo](https://github.com/oce-projects/oce-pascal-llm-engine/pull/2) | 2 x Tesla P40 | UD-Q4_K_XL | reading 64,000 tokens, `Q4E_PF_INT=0` | 1,139 |
+| [Martinedo](https://github.com/oce-projects/oce-pascal-llm-engine/pull/2) | 2 x Tesla P40 | UD-Q4_K_XL | reading 64,000 tokens, `Q4E_PF_INT=8` with #2 | 2,340 |
+| [Riposte82](https://github.com/oce-projects/oce-pascal-llm-engine/issues/1#issuecomment-8196909672) | 1 x Tesla P40, 125 W | UD-Q3_K_XL | reading 8,000 tokens, `Q4E_PF_INT=0` | 158.7 |
+| [Riposte82](https://github.com/oce-projects/oce-pascal-llm-engine/issues/1#issuecomment-8196909672) | 1 x Tesla P40, 125 W | UD-Q3_K_XL | reading 8,000 tokens, `Q4E_PF_INT=8` | 474.7 |
+| [Riposte82](https://github.com/oce-projects/oce-pascal-llm-engine/issues/1) | 1 x Tesla P40 | not named | writing | 73.7 |
+
+Riposte82 also measured Strata on the same card, with another file (UD-IQ4_XS): it reads 8,000 tokens at 644.5 tokens/s and writes at 36.3.
+
 ## Send yours
+
+**The quick way**: [a comment in this issue](https://github.com/oce-projects/oce-pascal-llm-engine/issues/3) with your cards, the model file and the tokens per second. A few lines are enough.
+
+**The complete way**, a report with every test:
 
 1. Start the engine ([docs/SETUP.md](../docs/SETUP.md)).
 2. Run the measurement. It takes 5 to 15 minutes:
@@ -25,7 +43,7 @@ exchanges between the cards. It is a calculation, nobody has measured it.
    ```
 
 3. Read the file it writes in `benchmarks/community/`.
-4. Open a pull request with it, or attach it to an issue.
+4. Attach it to [the same issue](https://github.com/oce-projects/oce-pascal-llm-engine/issues/3), or open a pull request with it.
 
 The tool sends nothing by itself. The file holds the cards, the settings without folders, the speeds, and the name you choose. It never
 holds the text of a prompt or an answer.

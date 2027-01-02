@@ -3,7 +3,7 @@
 [![Buy me a coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-d9342b?logo=buymeacoffee&logoColor=white)](https://buymeacoffee.com/oscarcontatoengineering)
 [![Donate via PayPal](https://img.shields.io/badge/Donate%20via%20PayPal-0070ba?logo=paypal&logoColor=white)](https://www.paypal.biz/OSCARCONTATO94)
 
-![Version](https://img.shields.io/badge/version-0.8.2-blue)
+![Version](https://img.shields.io/badge/version-0.8.3-blue)
 ![CUDA](https://img.shields.io/badge/CUDA-12.x-76b900)
 ![License](https://img.shields.io/badge/license-Apache%202.0-green)
 
@@ -48,7 +48,7 @@ speculative drafts, these engines use them where the model has any.
 ([how](docs/ALL_RESULTS.md#long-conversations)).
 
 **Status: experimental.** In version 0.5.0 some models were not checked again after the last changes were joined: Qwen3.6, Groot, Qwen3-Next and those that share their programs ([to-do list](docs/ROADMAP.md#to-do-first-what-050-left-open)). Qwen4 is in daily use on the machine it was measured on, and its answers were checked with 270 questions. **The
-other large models have their speed measured, not their quality**; the small ones were compared with llama.cpp on 99 small jobs and 12 searches. Nothing has been tried on another machine.
+other large models have their speed measured, not their quality**; the small ones were compared with llama.cpp on 99 small jobs and 12 searches. Two other people have run `engine-q4e` on their P40 ([their numbers](benchmarks/README.md#numbers-written-in-the-issues)).
 
 **Several helpers on one card.** `engine-small` runs a small model for up to 8 conversations at the same time: quick agents that read code and call tools for a bigger model.
 Qwen3.5-2B and 4B **see pictures** too: in six screenshots the 4B found 20 of 24 things to click, in 2.49 s each instead of 4.38 ([how](docs/SMALL_ENGINE.md#pictures)).
@@ -79,15 +79,21 @@ measured, with the jobs they get right and wrong: [small models](docs/SMALL_MODE
 The official code takes 102 seconds a page on the same card. For a PDF of 2,200 clean pages that is 62 hours against 36 minutes, computed from these speeds.
 How to start it, and where it fails: [OCR](docs/OCR.md). Qwen4 can look at pictures too.
 
-**Testers wanted.** Do you have a Tesla P100, a Quadro P6000 or P5000, a Titan X or Xp, a GTX 1080 Ti, or more P40? Try it and
-[send your numbers](benchmarks/README.md), the bad ones too. One command measures and writes the report; nothing is sent by itself.
+## Support this project
+
+**The best support is a benchmark from your hardware.** Everything here was measured on one machine. Run the engine on your cards and send the numbers, good or bad:
+
+- **quick**: [write a comment here](https://github.com/oce-projects/oce-pascal-llm-engine/issues/3) with your cards, the model and the tokens per second;
+- **complete**: one command measures and writes a report to attach ([how](benchmarks/README.md)). Nothing is sent by itself.
+
+**Most wanted**: a Tesla P100, a Quadro P6000 or P5000, a Titan X or Xp, a GTX 1080 Ti, a P40 alone with a large model, or four P40.
 
 ## Cards
 
 | Cards | State |
 |---|---|
 | One Tesla P40 24 GB | Qwen3.6-35B-A3B, GPT-OSS 20B, Unlimited-OCR-2, and nine small models for several chats at a time, measured |
-| Two Tesla P40 | most models; Qwen4 in daily use |
+| Two Tesla P40 | most models; Qwen4 in daily use. Runs on [another machine](benchmarks/README.md#numbers-written-in-the-issues) too |
 | Three Tesla P40 | GPT-OSS 120B and Qwen3.8-27B, measured. Qwen4 gains too little from a third card ([why](docs/EXPERIMENTS.md#three-cards)) |
 | Tesla P100 16 GB | `engine-q4e` builds, never run on the card |
 

@@ -436,6 +436,7 @@ What each release brought, and the number that shows it.
 | **0.8.0** | 1 Jan | `engine-small` sees pictures, and keeps keys in 8 bits ([more](SMALL_ENGINE.md#pictures)) | Qwen3.5-4B, six chats: room for 268,288 → 542,720 positions in the same memory |
 | **0.8.1** | 1 Jan | three more small models on `engine-small`; drafts that do not stop any more ([more](SMALL_ENGINE.md#the-price-of-a-step)) | OpenFrogNano-4B, six chats: 250.8 tok/s in all |
 | **0.8.2** | 2 Jan | the last small models measured; one engine for two levels of helpers ([more](SMALL_ENGINE.md#two-levels-of-helpers-from-one-engine)) | MiniCPM5-15B without reasoning: 83 of 83 quick jobs (no renames in code), 1.30 s each, six at a time |
+| **0.8.3** | 2 Jan | Q5_K and Q6_K experts read in whole numbers, by Martinedo ([more](EXPERIMENTS.md#q5_k-and-q6_k)) | 64,000 tokens read at 1,139 → 2,340 tok/s, on their two P40 |
 
 Qwen4, from llama.cpp to 0.2.0:
 
