@@ -3,7 +3,7 @@
 [![Buy me a coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-d9342b?logo=buymeacoffee&logoColor=white)](https://buymeacoffee.com/oscarcontatoengineering)
 [![Donate via PayPal](https://img.shields.io/badge/Donate%20via%20PayPal-0070ba?logo=paypal&logoColor=white)](https://www.paypal.biz/OSCARCONTATO94)
 
-![Version](https://img.shields.io/badge/version-0.9.2-blue)
+![Version](https://img.shields.io/badge/version-0.9.3-blue)
 ![CUDA](https://img.shields.io/badge/CUDA-12.x-76b900)
 ![License](https://img.shields.io/badge/license-Apache%202.0-green)
 
@@ -69,7 +69,7 @@ llama.cpp → **this project**:
 | **Dory 2.0-4B, 2 loops** | 30.0 → **54.4** | 141.4 → **221.6** | 54.3 s → **39.2 s** | 9 of 12, thinking |
 <!-- /HELPERS -->
 
-The searches are twelve questions whose answer is one value in one file of a large repository: a model of this size still needs to be checked. Eighteen small models were
+The searches are twelve questions whose answer is one value in one file of a large repository: a model of this size still needs to be checked. Twenty small models were
 measured, with the jobs they get right and wrong: [small models](docs/SMALL_MODELS.md). How the engine works and how to start it: [engine-small](docs/SMALL_ENGINE.md).
 
 **Reads documents.** `engine-ocr` runs Unlimited-OCR-2 on **one** P40: PDFs and pictures in, text and tables out.
@@ -97,7 +97,7 @@ How to start it, and where it fails: [OCR](docs/OCR.md). Qwen4 can look at pictu
 
 | Cards | State |
 |---|---|
-| One Tesla P40 24 GB | Qwen3.6-35B-A3B, GPT-OSS 20B, Unlimited-OCR-2, and twelve small models for several chats at a time, measured |
+| One Tesla P40 24 GB | Qwen3.6-35B-A3B, GPT-OSS 20B, Unlimited-OCR-2, and thirteen small models for several chats at a time, measured |
 | Two Tesla P40 | most models; Qwen4 in daily use. Runs on [another machine](benchmarks/README.md) too |
 | Three Tesla P40 | GPT-OSS 120B and Qwen3.8-27B, measured. Qwen4 gains too little from a third card ([why](docs/EXPERIMENTS.md#three-cards)) |
 | Quadro P4200 8 GB, a laptop | Qwen3.5-4B with `engine-small`, [measured](docs/HARDWARE.md#quadro-p4200-8-gb-in-a-laptop) |
@@ -161,7 +161,7 @@ More in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/PASCAL_NOTES.md](
 | [SETUP](docs/SETUP.md) | installing, the first request |
 | [ENGINES](docs/ENGINES.md) | which engine for which model, how to build and start each |
 | [MODELS](docs/MODELS.md) | the models in detail |
-| [SMALL_MODELS](docs/SMALL_MODELS.md) | eighteen small models on one card: speeds, and what each gets right |
+| [SMALL_MODELS](docs/SMALL_MODELS.md) | twenty small models on one card: speeds, and what each gets right |
 | [SMALL_ENGINE](docs/SMALL_ENGINE.md) | several conversations at once on one card: how to start it, how it works |
 | [OCR](docs/OCR.md) | reading PDFs and pictures: speeds, errors, how to start |
 | [PASCAL_CARDS](docs/PASCAL_CARDS.md) | every Pascal card, tested or still to test |

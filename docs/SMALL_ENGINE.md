@@ -13,6 +13,7 @@ call tools and answer a bigger model. Measured on 1 and 2 January 2027 on one ma
 | [Marlin-4B](https://huggingface.co/SimeronAI/Marlin-4B) | Apache 2.0 | the same shape; its file has no draft layer | `build/qwen4b` |
 | [Holo-3.1-9B](https://huggingface.co/Hcompany/Holo-3.1-9B) | Apache 2.0 | the shape of Qwen3.5-9B; no draft layer; not advised, [why](SMALL_MODELS.md#notes) | `build/qwen9b` |
 | [SmolSwarm-9B](https://huggingface.co/HuggingFaceSwarms/SmolSwarm-9B) | Apache 2.0 | the shape of Qwen3.5-9B; no draft layer in its file | `build/qwen9b` |
+| [Lumine2-EN](https://huggingface.co/LumineResearch/Lumine2-EN) | Apache 2.0 | the shape of Qwen3.5-9B; made to play video games; not advised, [why](SMALL_MODELS.md#notes) | `build/qwen9b` |
 | [Ling-3.0-tiny](https://huggingface.co/inclusionAI/Ling-3.0-tiny) | MIT | experts, 3 layers of 4 recurrent | `build/ling` |
 | [MiniCPM5-15B-A2.5B](https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B) | Apache 2.0 | experts, attention in every layer; a file of 4 bits | `build/minicpm5` |
 | [Nanbeige4.3-3B](https://huggingface.co/Nanbeige/Nanbeige4.3-3B) | Apache 2.0 | dense, attention in every layer; its 22 layers are gone through twice | `build/nanbeige` |
@@ -44,7 +45,7 @@ Reading, and the work of agents:
 | Dory 2.0-4B, 2 loops | 1,020 → **1,261** | 4.01 → **3.43** | 54.3 → **39.2** | - → **-** |
 <!-- /SPEED -->
 
-OpenFrogNano-4B, OCC-4B, Marlin-4B, Holo-3.1-9B and SmolSwarm-9B are in the tables of [small models](SMALL_MODELS.md).
+OpenFrogNano-4B, OCC-4B, Marlin-4B, Holo-3.1-9B, SmolSwarm-9B and Lumine2-EN are in the tables of [small models](SMALL_MODELS.md).
 
 Which of them to trust for what: [small models](SMALL_MODELS.md).
 
@@ -65,6 +66,7 @@ The perplexity of one text (this repository's own documents and sources), counte
 | Holo-3.1-9B | 6 of 8,192 tokens | 3.9193 ± 0.0553 | 3.9104 |
 | Marlin-4B | 8 of 2,048 tokens | 3.0816 ± 0.0699 | 3.0742 |
 | SmolSwarm-9B | 8 of 2,048 tokens | 3.0664 ± 0.0706 | 3.0578 |
+| Lumine2-EN | 8 of 2,048 tokens | 3.6396 ± 0.0930 | 3.6427 |
 | Ling-3.0-tiny | 8 of 2,048 tokens | 3.5999 ± 0.0866 | 3.6014 |
 | Ling-3.0-tiny | 6 of 8,192 tokens | 4.9318 ± 0.0778 | 4.9622 |
 | MiniCPM5-15B | 8 of 2,048 tokens | 4.2426 ± 0.1113 | 4.2453 |

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.9.3 - 2027-01-02
+
+**The last two small models measured, and two comparisons completed.** No engine and no server changes.
+
+- **Minico-M2.1-1.7B, with llama.cpp**: 1.85 GB, 76 of 83 quick jobs right, renames left out, and 14 of 24 searches through code. It always reasons: 11.41 s a job, six at a time. MiniCPM5-15B takes 1.30 s and gets 83 of 83.
+- **Lumine2-EN runs on `engine-small`** as it is: it has the shape of Qwen3.5-9B. Same perplexity as llama.cpp, 3.6427 against 3.6396. It is made to play video games, and is not for this work: 47 of 83 quick jobs, 0 of 36 searches.
+- **SmolSwarm-9B and Marlin-4B against llama.cpp**, which 0.9.1 left out. SmolSwarm: Python 29.5 → 40.2 tokens/s, a file edited 29.0 → 117.4, six agents that read 80.7 → 47.4 s. Marlin, with the draft layer of Qwen3.5-4B:
+  49.8 → 154.9, 48.5 → 227.0, 60.5 → 28.4 s. [All the tables](docs/SMALL_MODELS.md).
+- **The advice does not change**: MiniCPM5-15B for reliable helpers, Ling-3.0-tiny and Qwen3.5-2B for speed.
+- **Known limits:** one machine. Minico was not ported to `engine-small`, so it is measured without drafts. Its two rounds of searches are few: against MiniCPM5-15B's 21 of 24 the difference is at the edge of chance (Fisher's exact test, p = 0.049).
+
 ## 0.9.2 - 2027-01-02
 
 **The first full report from another machine, and two corrections it brought.** No engine and no server changes. All three are thanks to [Martinedo](https://github.com/Martinedo).

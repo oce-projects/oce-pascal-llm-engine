@@ -441,6 +441,7 @@ What each release brought, and the number that shows it.
 | **0.9.0** | 2 Jan | Nanbeige4.3-3B on `engine-small`, six chats at a time ([more](SMALL_ENGINE.md#nanbeige43-the-same-layers-twice)) | six chats in all: 132.4 (llama.cpp) → 184.1 tok/s; six agents reading: 317.7 → 70.2 s |
 | **0.9.1** | 2 Jan | SmolSwarm-9B and Marlin-4B measured ([more](SMALL_MODELS.md)); `graft_draft.py` corrected | quick jobs right: 83 and 82 of 83; searches 5 and 3 of 24 |
 | **0.9.2** | 2 Jan | The first full report from another machine ([table](../benchmarks/README.md)); reports leave out host names; `VERSION` corrected | two other P40, Qwen4 in 4 bits: Python 125.2 tok/s |
+| **0.9.3** | 2 Jan | Lumine2-EN and Minico-M2.1-1.7B measured; SmolSwarm-9B and Marlin-4B against llama.cpp ([more](SMALL_MODELS.md)) | Marlin-4B, Python: 49.8 (llama.cpp) → 154.9 tok/s; SmolSwarm-9B: 29.5 → 40.2 |
 
 Qwen4, from llama.cpp to 0.2.0:
 

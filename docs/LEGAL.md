@@ -32,8 +32,8 @@ The licence of each model, **as its page on Hugging Face said on 23 December 202
 | Ling-3.0-tiny (1 January 2027) | MIT |
 | OpenFrogNano-4B, OCC-4B, Holo-3.1-9B, Inkling-2-Mini (1 January 2027) | Apache 2.0 |
 | FrogNano-4B, Qwen3.5-2B and 4B, gemma-4-E4B, Spark-X2.6-4B, Nanbeige4.3-3B, Mellum2.1-12B (1 January 2027) | Apache 2.0. The file of FrogNano says MIT, its page Apache 2.0 |
-| SmolSwarm-9B, Marlin-4B (2 January 2027) | Apache 2.0 |
-| **LFM2.5-8B, LFM3-1.7B** (1 January 2027) | their own, `lfm1.0` |
+| SmolSwarm-9B, Marlin-4B, Lumine2-EN (2 January 2027) | Apache 2.0 |
+| **LFM2.5-8B, LFM3-1.7B** (1 January 2027), **Minico-M2.1-1.7B** (2 January 2027) | their own, `lfm1.0` |
 | **LFM2.5-24B** | its own, `lfm1.0` |
 | **Mistral 5 Nano, Nemotron 3.5 Lightning** | their own: read them before any use in a product |
 | DFlash draft models of z-lab | MIT |

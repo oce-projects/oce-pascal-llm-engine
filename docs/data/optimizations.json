@@ -691,6 +691,12 @@
    "date": "2 Jan",
    "what": "The first full report from another machine ([table](../benchmarks/README.md)); reports leave out host names; `VERSION` corrected",
    "numbers": "two other P40, Qwen4 in 4 bits: Python 125.2 tok/s"
+  },
+  {
+   "version": "0.9.3",
+   "date": "2 Jan",
+   "what": "Lumine2-EN and Minico-M2.1-1.7B measured; SmolSwarm-9B and Marlin-4B against llama.cpp ([more](SMALL_MODELS.md))",
+   "numbers": "Marlin-4B, Python: 49.8 (llama.cpp) → 154.9 tok/s; SmolSwarm-9B: 29.5 → 40.2"
   }
  ]
 }
