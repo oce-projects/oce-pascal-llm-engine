@@ -10,7 +10,7 @@ Contents: [at a glance](#at-a-glance) · [gains, test by test](#gains-test-by-te
 [every optimization](#every-optimization) · [quality](#quality) · [memory](#memory) · [what is missing](#what-is-missing)
 
 **How to read it.** *Before* is llama.cpp on the same cards with the same file, without drafts. *After* is this project's engine, with its drafts. Speeds are in
-tokens per second. One machine, 22 and 23 December 2026, 1 January 2027 for the small models, **one run each**: take differences below 5 % as none. A dash means: not measured.
+tokens per second. One machine, 22 and 23 December 2026, 1 and 2 January 2027 for the small models, **one run each**: take differences below 5 % as none. A dash means: not measured.
 
 The machine: three Tesla P40 24 GB on PCIe x8, Xeon E5-2699 v4, 128 GB of RAM, driver 580, CUDA 12.6 in a container. One conversation at a time. How to repeat the tests: [BENCHMARKS](BENCHMARKS.md).
 
@@ -435,6 +435,7 @@ What each release brought, and the number that shows it.
 | **0.7.0** | 1 Jan | small models on one card for several chats at a time: a new engine, `engine-small`, and eleven models measured ([small models](SMALL_MODELS.md)) | FrogNano-4B, six chats: 172.6 (llama.cpp) → 249.2 tok/s in all |
 | **0.8.0** | 1 Jan | `engine-small` sees pictures, and keeps keys in 8 bits ([more](SMALL_ENGINE.md#pictures)) | Qwen3.5-4B, six chats: room for 268,288 → 542,720 positions in the same memory |
 | **0.8.1** | 1 Jan | three more small models on `engine-small`; drafts that do not stop any more ([more](SMALL_ENGINE.md#the-price-of-a-step)) | OpenFrogNano-4B, six chats: 250.8 tok/s in all |
+| **0.8.2** | 2 Jan | the last small models measured; one engine for two levels of helpers ([more](SMALL_ENGINE.md#two-levels-of-helpers-from-one-engine)) | MiniCPM5-15B without reasoning: 83 of 83 quick jobs (no renames in code), 1.30 s each, six at a time |
 
 Qwen4, from llama.cpp to 0.2.0:
 

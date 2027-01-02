@@ -275,7 +275,7 @@ def build():
           "[one, two, three cards](#one-two-and-three-cards) · [drafts](#drafts) · [long conversations](#long-conversations) · [version by version](#version-by-version) ·",
           "[every optimization](#every-optimization) · [quality](#quality) · [memory](#memory) · [what is missing](#what-is-missing)", "",
           "**How to read it.** *Before* is llama.cpp on the same cards with the same file, without drafts. *After* is this project's engine, with its drafts. Speeds are in",
-          "tokens per second. One machine, 22 and 23 December 2026, 1 January 2027 for the small models, **one run each**: take differences below 5 % as none. A dash means: not measured.", "",
+          "tokens per second. One machine, 22 and 23 December 2026, 1 and 2 January 2027 for the small models, **one run each**: take differences below 5 % as none. A dash means: not measured.", "",
           "The machine: three Tesla P40 24 GB on PCIe x8, Xeon E5-2699 v4, 128 GB of RAM, driver 580, CUDA 12.6 in a container. One conversation at a time. How to repeat the tests: [BENCHMARKS](BENCHMARKS.md).", ""]
     # the columns
     charts["writing"] = columns("Writing, before and after", "Tokens per second, a Python module of 900 tokens, temperature 0", [(m["short"], [val(m, "before", "python"), val(m, "after", "python")]) for m in M],

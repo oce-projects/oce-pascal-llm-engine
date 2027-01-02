@@ -182,6 +182,38 @@ The small jobs of [SMALL_MODELS.md](SMALL_MODELS.md), one in two, six at a time,
 
 **For small jobs 1,024 tokens are enough**: as many right as with 65,536, give or take one, and for the 4B in less than a third of the time. Searches and long work were not tried with so low a limit.
 
+## Two levels of helpers from one engine
+
+A bigger model that gives work to helpers can use one engine for two kinds of them, because reasoning is a choice of each request. With MiniCPM5-15B:
+
+| Level | Request | Work |
+|---|---|---|
+| Careful | `"chat_template_kwargs": {"enable_thinking": true}` | searches through code, long files, long summaries |
+| Quick | `"chat_template_kwargs": {"enable_thinking": false}`, `"temperature": 0` | sorting, taking data out of texts, translating |
+
+In the agent program the two are two entries with the same address and different settings. **The quick level does not need a smaller model:**
+
+| Job, six at a time, no reasoning | Qwen3.5-2B | MiniCPM5-15B |
+|---|---:|---:|
+| Invoices to JSON | 15 of 24 | 24 of 24 |
+| Messages sorted into kinds | 17 of 24 | 24 of 24 |
+| The right tool called | 17 of 20 | 20 of 20 |
+| Translations | 12 of 12 | 12 of 12 |
+| Summaries | 3 of 3 | 3 of 3 |
+| **In all** | **64 of 83** | **83 of 83** |
+| Mean time a job | 0.96 s | 1.30 s |
+
+Renaming a function through a file is not in the table: both fail it (0 and 3 of 16), so a helper should not edit code. Reasoning does not save the 2B: 66 of 83, at 27.96 s a job.
+
+Tried for real on 2 January 2027: an agent program of ours, in a container without the internet, started four helpers at once, two of each level, three times. The helpers were MiniCPM5-15B on one card;
+the model that gives the orders was a script, so this shows that the pieces fit, not how well a model picks the level. All 12 answers were right, and the two kinds of request arrived as meant.
+
+- **The first quick helper is not quick.** Its instructions and tools are about 9,100 tokens: the first time they took 15 s to read, with three other helpers reading too. They stay in memory: after that the
+  first reply took 0.3 to 1.5 s. The two quick jobs ended after 25.7, 11.5 and 5.4 s; all four after 51.2, 51.7 and 78.3 s.
+- **Cap the helpers at the engine's chats** (`--slots`). More than that wait their turn in the server. If the program counts a limit for each entry, the two entries add up: give each half.
+- **Do not trust a helper.** Have it name the file and the line, and have the bigger model open that line. In 24 searches with reasoning MiniCPM5-15B gave 21 right answers, no wrong one and 3 times none; FrogNano-4B, in 48, 38 right,
+  9 wrong and one none.
+
 ## Dory 2.0: more loops for hard work, fewer for easy work
 
 NVIDIA's [Dory 2.0](https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-GGUF) has 52 sub-layers. The 24 in the middle can be gone through 1, 2, 3 or 4 times before a word comes out. More loops

@@ -30,7 +30,7 @@ encoder on the second card ([how](OCR.md#pictures-for-qwen4)). All the others re
 | Mistral 5 Nano 95B-A7B, MXFP4 | experts | another one, [below](#mistral-5-nano-the-original-projects-engine) | 33.7 | 76.3 | not run |
 
 Only **Qwen4 counts as optimized**: speed and answers were both measured. The small models were compared with llama.cpp on a text and on 99 [small jobs](SMALL_MODELS.md).
-The others work and are fast; how good their answers are was not measured here. "Before" is llama.cpp on the same cards with the same Python module, 23 December 2026, 1 January 2027 for the small models (Mistral 5 Nano: on three cards, because
+The others work and are fast; how good their answers are was not measured here. "Before" is llama.cpp on the same cards with the same Python module, 23 December 2026, 1 and 2 January 2027 for the small models (Mistral 5 Nano: on three cards, because
 the file does not fit on two). The next models: [ROADMAP](ROADMAP.md#models-to-optimize).
 
 ## Best configuration

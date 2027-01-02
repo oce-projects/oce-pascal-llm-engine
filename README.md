@@ -3,7 +3,7 @@
 [![Buy me a coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-d9342b?logo=buymeacoffee&logoColor=white)](https://buymeacoffee.com/oscarcontatoengineering)
 [![Donate via PayPal](https://img.shields.io/badge/Donate%20via%20PayPal-0070ba?logo=paypal&logoColor=white)](https://www.paypal.biz/OSCARCONTATO94)
 
-![Version](https://img.shields.io/badge/version-0.8.1-blue)
+![Version](https://img.shields.io/badge/version-0.8.2-blue)
 ![CUDA](https://img.shields.io/badge/CUDA-12.x-76b900)
 ![License](https://img.shields.io/badge/license-Apache%202.0-green)
 
@@ -65,7 +65,7 @@ llama.cpp → **this project**:
 | **Dory 2.0-4B, 2 loops** | 30.0 → **54.4** | 141.4 → **221.6** | 54.3 s → **39.2 s** | 9 of 12, thinking |
 <!-- /HELPERS -->
 
-The searches are twelve questions whose answer is one value in one file of a large repository: a model of this size still needs to be checked. Fifteen small models were
+The searches are twelve questions whose answer is one value in one file of a large repository: a model of this size still needs to be checked. Sixteen small models were
 measured, with the jobs they get right and wrong: [small models](docs/SMALL_MODELS.md). How the engine works and how to start it: [engine-small](docs/SMALL_ENGINE.md).
 
 **Reads documents.** `engine-ocr` runs Unlimited-OCR-2 on **one** P40: PDFs and pictures in, text and tables out.
@@ -148,7 +148,7 @@ More in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/PASCAL_NOTES.md](
 | [SETUP](docs/SETUP.md) | installing, the first request |
 | [ENGINES](docs/ENGINES.md) | which engine for which model, how to build and start each |
 | [MODELS](docs/MODELS.md) | the models in detail |
-| [SMALL_MODELS](docs/SMALL_MODELS.md) | fifteen small models on one card: speeds, and what each gets right |
+| [SMALL_MODELS](docs/SMALL_MODELS.md) | sixteen small models on one card: speeds, and what each gets right |
 | [SMALL_ENGINE](docs/SMALL_ENGINE.md) | several conversations at once on one card: how to start it, how it works |
 | [OCR](docs/OCR.md) | reading PDFs and pictures: speeds, errors, how to start |
 | [HARDWARE](docs/HARDWARE.md) | what runs on one, two and three cards |

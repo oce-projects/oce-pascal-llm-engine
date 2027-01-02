@@ -1115,49 +1115,49 @@
     ]
    },
    "together": {
-    "1": 112.8,
-    "2": 163.3,
-    "4": 208.2,
-    "6": 206.6
+    "1": 84.8,
+    "2": 164.6,
+    "4": 205.3,
+    "6": 250.5
    },
    "agents": {
-    "1": 4.61,
-    "2": 7.99,
-    "4": 18.17,
-    "6": 30.1
+    "1": 4.64,
+    "2": 8.33,
+    "4": 17.92,
+    "6": 28.94
    },
    "tasks": {
     "extract": [
-     14,
+     17,
      24,
-     88.5
+     66.7
     ],
     "classify": [
      21,
      24,
-     23.1
+     20.8
     ],
     "rename": [
-     2,
+     1,
      16,
-     383.9
+     307.1
     ],
     "tools": [
-     18,
+     17,
      20,
-     33.5
+     27.1
     ],
     "translate": [
+     11,
      12,
-     12,
-     20.8
+     19.5
     ]
    },
    "explore_think": {
     "right": 3,
-    "value": 6,
+    "value": 5,
     "of": 12,
-    "s": 348.2
+    "s": 360.1
    },
    "bench": {
     "write": {
@@ -1197,7 +1197,7 @@
    "positions": 131072,
    "chats": 6,
    "pool": 131072,
-   "note": "it reasons before every answer: all its small jobs were done with reasoning on."
+   "note": "it reasons before every answer: all its small jobs and searches were done with reasoning on, at most 4,096 tokens of it."
   },
   {
    "id": "lfm3-1.7b-llama",
@@ -1276,6 +1276,40 @@
     "of": 12,
     "s": 391.9
    },
+   "bench": {
+    "write": {
+     "python": 93.7,
+     "italian": 93.8,
+     "javascript": 90.6,
+     "thinking": 90.7,
+     "edit": 91.6
+    },
+    "read": [
+     [
+      15930,
+      3692.7,
+      4.31,
+      true
+     ],
+     [
+      55113,
+      2170.6,
+      25.39,
+      true
+     ],
+     [
+      123745,
+      1243.7,
+      99.49,
+      false
+     ]
+    ],
+    "turn_first_s": 1.25,
+    "json_valid": [
+     12,
+     12
+    ]
+   },
    "memory": 4326,
    "positions": 131072,
    "chats": 6,
@@ -1314,10 +1348,10 @@
     "6": 146.9
    },
    "agents": {
-    "1": 15.68,
-    "2": 31.52,
-    "4": 57.43,
-    "6": 85.88
+    "1": 14.95,
+    "2": 21.35,
+    "4": 42.38,
+    "6": 66.46
    },
    "tasks": {
     "extract": [
@@ -1353,10 +1387,38 @@
     "s": 27.4
    },
    "explore_think": {
-    "right": 4,
-    "value": 6,
+    "right": 3,
+    "value": 8,
     "of": 12,
-    "s": 211.3
+    "s": 213.6
+   },
+   "bench": {
+    "write": {
+     "python": 41.1,
+     "italian": 41.3,
+     "javascript": 41.2,
+     "thinking": 40.8,
+     "edit": 39.7
+    },
+    "read": [
+     [
+      17533,
+      1676.5,
+      10.46,
+      true
+     ],
+     [
+      63761,
+      832.9,
+      76.55,
+      true
+     ]
+    ],
+    "turn_first_s": 3.53,
+    "json_valid": [
+     12,
+     12
+    ]
    },
    "memory": 8384,
    "positions": 131072,
@@ -1481,6 +1543,90 @@
    "note": "its reasoning, where it was on, was set to low effort."
   },
   {
+   "id": "nanbeige-3b-llama",
+   "model": "nanbeige-3b",
+   "engine": "llama.cpp",
+   "version": "7a7142b",
+   "file": "Q8_0",
+   "speed": {
+    "write": {
+     "python": 33.5,
+     "italian": 33.5,
+     "javascript": 33.5,
+     "edit": 31.3
+    },
+    "read": [
+     [
+      2314,
+      1036.2,
+      2.47
+     ],
+     [
+      11261,
+      534.7,
+      21.32
+     ]
+    ]
+   },
+   "together": {
+    "1": 31.8,
+    "2": 64.1,
+    "4": 106.9,
+    "6": 132.4
+   },
+   "agents": {
+    "1": 24.05,
+    "2": 57.74,
+    "4": 167.03,
+    "6": 317.67
+   },
+   "tasks": {
+    "extract": [
+     8,
+     12,
+     811.2
+    ],
+    "classify": [
+     12,
+     12,
+     47.8
+    ]
+   },
+   "explore_think": {
+    "right": 12,
+    "value": 12,
+    "of": 12,
+    "s": 1359.1
+   },
+   "bench": {
+    "write": {
+     "python": 33.3,
+     "italian": 33.0,
+     "javascript": 33.4,
+     "thinking": 32.7,
+     "edit": 30.3
+    },
+    "read": [
+     [
+      17707,
+      389.2,
+      45.5,
+      true
+     ]
+    ],
+    "turn_first_s": 20.54,
+    "json_valid": [
+     12,
+     12
+    ]
+   },
+   "memory": 14366,
+   "positions": 57344,
+   "chats": 6,
+   "pool": 57344,
+   "note": "its small jobs and searches were done with reasoning, at most 4,096 tokens of it, one at a time: six searches together filled the 57,344 positions that fit on the card, and all stopped with an error. Only the first two kinds of small jobs are done."
+  },
+  {
    "id": "mellum-12b-llama",
    "model": "mellum-12b",
    "engine": "llama.cpp",
@@ -1556,6 +1702,28 @@
     "value": 4,
     "of": 12,
     "s": 150.7
+   },
+   "bench": {
+    "write": {
+     "python": 77.0,
+     "italian": 76.1,
+     "javascript": 77.1,
+     "thinking": 76.5,
+     "edit": 72.2
+    },
+    "read": [
+     [
+      17820,
+      1521.6,
+      11.71,
+      true
+     ]
+    ],
+    "turn_first_s": 3.53,
+    "json_valid": [
+     12,
+     12
+    ]
    },
    "memory": 14224,
    "positions": 65536,
@@ -2791,12 +2959,13 @@
   }
  ],
  "intro": [
-  "Which small model can help a bigger one from a single Tesla P40: read code, call tools, do small text jobs, for several chats at a time? Fifteen were measured on 1 January 2027,",
+  "Which small model can help a bigger one from a single Tesla P40: read code, call tools, do small text jobs, for several chats at a time? Sixteen were measured on 1 and 2 January 2027,",
   "on one machine, with four speech programs asleep on the same card. The rows without a name in bold are llama.cpp, commit `7a7142b`; `engine-small` and `engine-dense` are this project's.",
   "",
   "- **The most reliable is MiniCPM5-15B-A2.5B.** Thinking, it found 11 of 12 values in a large repository; all its small jobs were right, but for the renames in code.",
   "- **The quickest with experts is Ling-3.0-tiny**, the quickest of all Qwen3.5-2B, which sorts messages and fills in fields less well.",
   "- **FrogNano-4B, OpenFrogNano-4B, OCC-4B and Qwen3.5-4B** stand between: almost every small job right, half of the searches or more. FrogNano searches best: 8 to 11 right of 12 in four rounds, thinking.",
+  "- **Nanbeige4.3-3B found 12 of 12**, the only one to do so, but in one round and one search at a time, 113 s each: with llama.cpp six together run out of memory. It fills in fields less well, 8 of 12.",
   "- **None of them can rename safely in code**: 8 right of 16 at best.",
   "- **A bigger model still does better.** Qwen4-35B-A3B on two cards found 12 of 12 in 59 seconds, in the same test.",
   "",

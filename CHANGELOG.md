@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.8.2 - 2027-01-02
+
+**The last small models measured, and how to use one engine for two levels of helpers.** Pages and numbers only: every engine and server is that of 0.8.1.
+
+- **Two levels of helpers from one engine**: one that reasons, one that answers at once, by a setting of each request. Tried with an agent program: 12 answers right of 12. [How](docs/SMALL_ENGINE.md#two-levels-of-helpers-from-one-engine)
+- **Without reasoning MiniCPM5-15B beats Qwen3.5-2B at quick jobs**: 83 right of 83 against 64, at 1.30 s a job against 0.96, renames in code left out: both fail them.
+- **Nanbeige4.3-3B finds the most: 12 of 12 searches**, the only small model to do so, in one round. With llama.cpp it does them one at a time, 113 s each: it runs its 22 layers twice and keeps keys each time, so six searches together run out of memory. It is less good at filling in fields, 8 of 12; messages sorted, 12 of 12. The other small jobs are not done yet. Its port to `engine-small` is under way.
+- **LFM2.5-8B done again with reasoning limited to 4,096 tokens**, and the speed tests of LFM3-1.7B, gemma-4-E4B and Mellum2.1-12B that were missing. None of these four is a better helper than the models that run here.
+- **Inkling-2-Mini's jobs**, on Scream-P100's engine: 44 of 50 small jobs and 11 of 12 searches. Good, but one chat at a time. [More](docs/ROADMAP.md)
+
 ## 0.8.1 - 2027-01-01
 
 **Three more small models, and drafts that no longer stop.** `engine-small` 0.6.2; its server and the other engines are those of 0.8.0.

@@ -2,12 +2,13 @@
 
 <!-- written by tools/small_models.py from docs/data/small_models.json: do not edit by hand -->
 
-Which small model can help a bigger one from a single Tesla P40: read code, call tools, do small text jobs, for several chats at a time? Fifteen were measured on 1 January 2027,
+Which small model can help a bigger one from a single Tesla P40: read code, call tools, do small text jobs, for several chats at a time? Sixteen were measured on 1 and 2 January 2027,
 on one machine, with four speech programs asleep on the same card. The rows without a name in bold are llama.cpp, commit `7a7142b`; `engine-small` and `engine-dense` are this project's.
 
 - **The most reliable is MiniCPM5-15B-A2.5B.** Thinking, it found 11 of 12 values in a large repository; all its small jobs were right, but for the renames in code.
 - **The quickest with experts is Ling-3.0-tiny**, the quickest of all Qwen3.5-2B, which sorts messages and fills in fields less well.
 - **FrogNano-4B, OpenFrogNano-4B, OCC-4B and Qwen3.5-4B** stand between: almost every small job right, half of the searches or more. FrogNano searches best: 8 to 11 right of 12 in four rounds, thinking.
+- **Nanbeige4.3-3B found 12 of 12**, the only one to do so, but in one round and one search at a time, 113 s each: with llama.cpp six together run out of memory. It fills in fields less well, 8 of 12.
 - **None of them can rename safely in code**: 8 right of 16 at best.
 - **A bigger model still does better.** Qwen4-35B-A3B on two cards found 12 of 12 in 59 seconds, in the same test.
 
@@ -58,10 +59,11 @@ Tokens a second, temperature 0.
 | Ling-3.0-tiny, Q8_0 | 95.5 | 102.2 | 91.3 | 99.4 |
 | Ling-3.0-tiny, Q8_0, **engine-small** | 168.1 | 177.5 | 154.1 | 281.4 |
 | LFM2.5-8B-A1B, Q8_0 | 115.7 | 115.7 | 115.5 | 113.6 |
-| LFM3-1.7B, Q8_0 | 82.3 | 87.8 | 81.8 | 86.3 |
-| gemma-4-E4B-it, Q8_0 | 39.5 | 40.7 | 40.0 | 39.6 |
+| LFM3-1.7B, Q8_0 | 93.7 | 90.6 | 93.8 | 91.6 |
+| gemma-4-E4B-it, Q8_0 | 41.1 | 41.2 | 41.3 | 39.7 |
 | Spark-X2.6-4B, Q8_0 | 47.2 | 45.4 | 43.7 | 44.2 |
-| Mellum2.1-12B-A2.5B-Instruct, Q8_0 | 76.2 | 76.4 | 76.4 | 73.1 |
+| Nanbeige4.3-3B, Q8_0 | 33.3 | 33.4 | 33.0 | 30.3 |
+| Mellum2.1-12B-A2.5B-Instruct, Q8_0 | 77.0 | 77.1 | 76.1 | 72.2 |
 | MiniCPM5-15B-A2.5B, Q4_K_M | 72.3 | 72.3 | 72.3 | 69.2 |
 | MiniCPM5-15B-A2.5B, Q4_K_M, **engine-small** | 102.3 | 110.2 | 101.4 | 215.8 |
 | Nemotron-Labs-Dory2.0-4B, Q8_0, **llama.cpp, NVIDIA's branch** | 30.0 | 30.9 | 29.0 | 30.4 |
@@ -89,7 +91,11 @@ Tokens a second; between brackets the seconds before the first word. The same te
 | Ling-3.0-tiny, Q8_0 | 1,084 (15.5 s) | 369 (164.5 s) | - | 7.22 |
 | Ling-3.0-tiny, Q8_0, **engine-small** | 3,473 (4.8 s) | 1,741 (34.9 s) | - | 1.75 |
 | LFM2.5-8B-A1B, Q8_0 | 3,449 (4.6 s) * | 1,880 (29.3 s) * | 1,027 (120.5 s) * | 1.42 |
+| LFM3-1.7B, Q8_0 | 3,693 (4.3 s) | 2,171 (25.4 s) | 1,244 (99.5 s) * | 1.25 |
+| gemma-4-E4B-it, Q8_0 | 1,676 (10.5 s) | 833 (76.5 s) | - | 3.53 |
 | Spark-X2.6-4B, Q8_0 | 1,079 (15.9 s) | 595 (103.6 s) | 339 (397.3 s) | 4.95 |
+| Nanbeige4.3-3B, Q8_0 | 389 (45.5 s) | - | - | 20.54 |
+| Mellum2.1-12B-A2.5B-Instruct, Q8_0 | 1,522 (11.7 s) | - | - | 3.53 |
 | MiniCPM5-15B-A2.5B, Q4_K_M | 880 (18.0 s) | 348 (157.9 s) | - | 6.98 |
 | MiniCPM5-15B-A2.5B, Q4_K_M, **engine-small** | 1,567 (10.1 s) | 699 (78.5 s) | 352 (349.8 s) | 3.73 |
 | Nemotron-Labs-Dory2.0-4B, Q8_0, **llama.cpp, NVIDIA's branch** | 1,020 (16.0 s) | 677 (87.3 s) | 431 (298.8 s) | 4.01 |
@@ -118,10 +124,11 @@ Writing only, 400 tokens each: tokens a second of all the chats together.
 | Holo-3.1-9B, Q8_0, **engine-small** | 38.0 | 71.2 | 117.6 | 156.1 |
 | Ling-3.0-tiny, Q8_0 | 76.3 | 128.5 | 192.8 | 178.3 |
 | Ling-3.0-tiny, Q8_0, **engine-small** | 155.9 | 232.0 | 346.8 | 421.2 |
-| LFM2.5-8B-A1B, Q8_0 | 112.8 | 163.3 | 208.2 | 206.6 |
+| LFM2.5-8B-A1B, Q8_0 | 84.8 | 164.6 | 205.3 | 250.5 |
 | LFM3-1.7B, Q8_0 | 84.4 | 132.0 | 181.2 | 203.3 |
 | gemma-4-E4B-it, Q8_0 | 40.2 | 73.5 | 120.5 | 146.9 |
 | Spark-X2.6-4B, Q8_0 | 51.7 | 97.4 | 165.3 | 214.5 |
+| Nanbeige4.3-3B, Q8_0 | 31.8 | 64.1 | 106.9 | 132.4 |
 | Mellum2.1-12B-A2.5B-Instruct, Q8_0 | 74.7 | 110.3 | 138.6 | 185.7 |
 | MiniCPM5-15B-A2.5B, Q4_K_M | 67.6 | 117.7 | 159.5 | 187.4 |
 | MiniCPM5-15B-A2.5B, Q4_K_M, **engine-small** | 100.0 | 154.9 | 234.8 | 286.9 |
@@ -148,10 +155,11 @@ Each chat with about 7,000 tokens of its own to read and 300 to write: seconds u
 | Holo-3.1-9B, Q8_0, **engine-small** | 14.4 | 23.0 | 31.9 | 47.5 |
 | Ling-3.0-tiny, Q8_0 | 7.9 | 17.7 | 54.1 | 106.5 |
 | Ling-3.0-tiny, Q8_0, **engine-small** | 3.6 | 6.3 | 10.9 | 14.7 |
-| LFM2.5-8B-A1B, Q8_0 | 4.6 | 8.0 | 18.2 | 30.1 |
+| LFM2.5-8B-A1B, Q8_0 | 4.6 | 8.3 | 17.9 | 28.9 |
 | LFM3-1.7B, Q8_0 | 5.4 | 9.0 | 18.0 | 29.1 |
-| gemma-4-E4B-it, Q8_0 | 15.7 | 31.5 | 57.4 | 85.9 |
+| gemma-4-E4B-it, Q8_0 | 14.9 | 21.4 | 42.4 | 66.5 |
 | Spark-X2.6-4B, Q8_0 | 15.5 | 24.9 | 53.1 | 81.8 |
+| Nanbeige4.3-3B, Q8_0 | 24.1 | 57.7 | 167.0 | 317.7 |
 | Mellum2.1-12B-A2.5B-Instruct, Q8_0 | 10.2 | 21.0 | 45.5 | 72.2 |
 | MiniCPM5-15B-A2.5B, Q4_K_M | 10.3 | 22.4 | 60.7 | 113.2 |
 | MiniCPM5-15B-A2.5B, Q4_K_M, **engine-small** | 6.4 | 11.2 | 19.5 | 26.8 |
@@ -180,10 +188,11 @@ Right answers, checked by a program.
 | Holo-3.1-9B, Q8_0, **engine-small** | 18 of 24 | 24 of 24 | 7 of 16 | 18 of 20 | 12 of 12 |
 | Ling-3.0-tiny, Q8_0 | 21 of 24 | 21 of 24 | 1 of 16 | 20 of 20 | 12 of 12 |
 | Ling-3.0-tiny, Q8_0, **engine-small** | 21 of 24 | 21 of 24 | 1 of 16 | 20 of 20 | 12 of 12 |
-| LFM2.5-8B-A1B, Q8_0 | 14 of 24 | 21 of 24 | 2 of 16 | 18 of 20 | 12 of 12 |
+| LFM2.5-8B-A1B, Q8_0 | 17 of 24 | 21 of 24 | 1 of 16 | 17 of 20 | 11 of 12 |
 | LFM3-1.7B, Q8_0 | 2 of 24 | 13 of 24 | 0 of 16 | 18 of 20 | 10 of 12 |
 | gemma-4-E4B-it, Q8_0 | 24 of 24 | 23 of 24 | 7 of 16 | 19 of 20 | 12 of 12 |
 | Spark-X2.6-4B, Q8_0 | 0 of 24 | 18 of 24 | 4 of 16 | 11 of 20 | 12 of 12 |
+| Nanbeige4.3-3B, Q8_0 | 8 of 12 | 12 of 12 | - | - | - |
 | Mellum2.1-12B-A2.5B-Instruct, Q8_0 | 4 of 24 | 22 of 24 | 4 of 16 | 18 of 20 | 12 of 12 |
 | MiniCPM5-15B-A2.5B, Q4_K_M | 24 of 24 | 24 of 24 | 3 of 16 | 20 of 20 | 12 of 12 |
 | MiniCPM5-15B-A2.5B, Q4_K_M, **engine-small** | 24 of 24 | 24 of 24 | 3 of 16 | 20 of 20 | 12 of 12 |
@@ -221,13 +230,14 @@ Twelve questions whose answer is one value in one file (a limit, a default, a na
 | Ling-3.0-tiny, Q8_0, thinking | 5 of 12 | 5 of 12 | 850 |
 | Ling-3.0-tiny, Q8_0, **engine-small** | 7 of 12 | 8 of 12 | 50 |
 | Ling-3.0-tiny, Q8_0, **engine-small**, thinking | 7 of 12 | 8 of 12 | 61 |
-| LFM2.5-8B-A1B, Q8_0, thinking | 3 of 12 | 6 of 12 | 348 |
+| LFM2.5-8B-A1B, Q8_0, thinking | 3 of 12 | 5 of 12 | 360 |
 | LFM3-1.7B, Q8_0 | 5 of 12 | 5 of 12 | 178 |
 | LFM3-1.7B, Q8_0, thinking | 3 of 12 | 3 of 12 | 392 |
 | gemma-4-E4B-it, Q8_0 | 0 of 12 | 2 of 12 | 27 |
-| gemma-4-E4B-it, Q8_0, thinking | 4 of 12 | 6 of 12 | 211 |
+| gemma-4-E4B-it, Q8_0, thinking | 3 of 12 | 8 of 12 | 214 |
 | Spark-X2.6-4B, Q8_0 | 1 of 12 | 3 of 12 | 176 |
 | Spark-X2.6-4B, Q8_0, thinking | 7 of 12 | 8 of 12 | 1,005 |
+| Nanbeige4.3-3B, Q8_0, thinking | 12 of 12 | 12 of 12 | 1,359 |
 | Mellum2.1-12B-A2.5B-Instruct, Q8_0 | 3 of 12 | 5 of 12 | 123 |
 | Mellum2.1-12B-A2.5B-Instruct, Q8_0, thinking | 3 of 12 | 4 of 12 | 151 |
 | MiniCPM5-15B-A2.5B, Q4_K_M | 10 of 12 | 10 of 12 | 312 |
@@ -260,6 +270,7 @@ Twelve questions whose answer is one value in one file (a limit, a default, a na
 | LFM3-1.7B, Q8_0 | 131,072 | 6 | 4,326 |
 | gemma-4-E4B-it, Q8_0 | 131,072 | 6 | 8,384 |
 | Spark-X2.6-4B, Q8_0 | 131,072 | 6 | 10,414 |
+| Nanbeige4.3-3B, Q8_0 | 57,344 | 6 | 14,366 |
 | Mellum2.1-12B-A2.5B-Instruct, Q8_0 | 65,536 | 6 | 14,224 |
 | MiniCPM5-15B-A2.5B, Q4_K_M | 131,072 | 6 | 13,900 |
 | MiniCPM5-15B-A2.5B, Q4_K_M, **engine-small** | 131,072 | 6 | 15,898 |
@@ -276,8 +287,9 @@ Twelve questions whose answer is one value in one file (a limit, a default, a na
 - **OCC-4B, Q8_0, engine-small:** its small jobs were done with reasoning, at most 4,096 tokens of it.
 - **Holo-3.1-9B, Q8_0:** its small jobs were done with reasoning, at most 4,096 tokens of it.
 - **Holo-3.1-9B, Q8_0, engine-small:** its small jobs were done with reasoning, at most 4,096 tokens of it. It puts Chinese, Korean and Russian words in Italian answers, on llama.cpp too.
-- **LFM2.5-8B-A1B, Q8_0:** it reasons before every answer: all its small jobs were done with reasoning on.
+- **LFM2.5-8B-A1B, Q8_0:** it reasons before every answer: all its small jobs and searches were done with reasoning on, at most 4,096 tokens of it.
 - **Spark-X2.6-4B, Q8_0:** its reasoning, where it was on, was set to low effort.
+- **Nanbeige4.3-3B, Q8_0:** its small jobs and searches were done with reasoning, at most 4,096 tokens of it, one at a time: six searches together filled the 57,344 positions that fit on the card, and all stopped with an error. Only the first two kinds of small jobs are done.
 - **MiniCPM5-15B-A2.5B, Q4_K_M:** a file of 4 bits: with 8 it does not fit beside the other programs on the card. Its searches were done one at a time: six together, in one shared context, wrote less than a word a second each.
 - **MiniCPM5-15B-A2.5B, Q4_K_M, engine-small:** speeds of 0.6.0; its small jobs and its searches were done with 0.4.0. 62 of its 81 expert matrices stay in the file's 4-bit numbers, the rest goes to 8 bits; the speech programs were on the card.
 - **Nemotron-Labs-Dory2.0-4B, Q8_0, llama.cpp, NVIDIA's branch:** with 2 loops; NVIDIA's branch of llama.cpp: the main one does not know this model yet.
