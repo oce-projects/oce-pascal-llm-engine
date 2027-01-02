@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""share_benchmark.py 1.0.0 - measures a running engine and writes one JSON file you can send as a benchmark report.
+"""share_benchmark.py 1.0.1 - measures a running engine and writes one JSON file you can send as a benchmark report.
 
 share_benchmark.py URL --name YOUR_NAME --model "Qwen4-35B-A3B Q8_0" [--config CONFIG.json] [--engine "oce 0.2.0"] [--bench RESULT.json]
                    [--experts PICKS.bin [--layers 40]] [--note TEXT] [--out benchmarks/community]
 
 It sends NOTHING over the network, apart from the requests to URL. The file holds: the cards (name, memory, PCIe link, power limit, driver),
-the speeds, the settings of the configuration (paths taken out), and the name you give. No text of any prompt or answer.
+the speeds, the settings of the configuration (paths, host names and IP addresses taken out), and the name you give. No text of any prompt or answer.
 --bench: takes an existing result of tools/bench_speed.py instead of measuring again (it takes 5 to 15 minutes).
 --experts: off unless you ask. Adds how many times each expert of each layer was picked, from the file of Q4E_SELDUMP. Totals only: no
 order, no positions, no text. Totals still say something about what you used the model for: record a session you are happy to share."""
@@ -25,11 +25,11 @@ def cards():
 
 
 def no_paths(x):
-    """A configuration without folders: /data/models/a.gguf becomes a.gguf; tokens and keys are left out."""
+    """A configuration without folders: /data/models/a.gguf becomes a.gguf; tokens, keys and hosts are left out, an IPv4 address becomes IP."""
     if isinstance(x, dict):
-        return {k: no_paths(v) for k, v in x.items() if not re.search(r"token(?!izer)|key|secret|password", k, re.I)}
+        return {k: no_paths(v) for k, v in x.items() if not re.search(r"token(?!izer)|key|secret|password|host", k, re.I)}
     if isinstance(x, list): return [no_paths(v) for v in x]
-    if isinstance(x, str): x = re.sub(r"\w+://\S*", "URL", x); return re.sub(r"(?:(?<=[\s=,;:])|^)(?:[A-Za-z]:|~|\.{1,2})?(?:[/\\][^/\\\s,:;]+)*[/\\]([^/\\\s,:;]*)", r"\1", x)
+    if isinstance(x, str): x = re.sub(r"(?<![\d.])\d{1,3}(?:\.\d{1,3}){3}(?![\d.])", "IP", re.sub(r"\w+://\S*", "URL", x)); return re.sub(r"(?:(?<=[\s=,;:])|^)(?:[A-Za-z]:|~|\.{1,2})?(?:[/\\][^/\\\s,:;]+)*[/\\]([^/\\\s,:;]*)", r"\1", x)
     return x
 
 

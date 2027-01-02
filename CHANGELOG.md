@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **`tools/share_benchmark.py` leaves out host names and IP addresses**: `allowed_hosts` and any other setting with `host` in its name, and IPv4 addresses anywhere in the configuration. Before, they
+  went into the report.
+
 ## 0.9.1 - 2027-01-02
 
 **Two more small models measured, and a tool corrected.** Every engine and server is that of 0.9.0.
