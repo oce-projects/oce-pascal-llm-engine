@@ -96,6 +96,7 @@ What `engine-ocr` still needs:
 | `engine-small`: experts asked for by two chats | reading them once, not once a chat | **done**, Ling-3.0-tiny and MiniCPM5-15B |
 | `engine-small`: MiniCPM5's experts in the file's 5 and 6 bits | they go to 8 bits today: about 0.95 GB more on the card, computed from the sizes | not worked on |
 | `engine-small`: Mellum2.1-12B, LFM2.5-8B, LFM3-1.7B, Spark-X2.6-4B, gemma-4-E4B | measured with llama.cpp only ([small models](SMALL_MODELS.md)) | none of them beat the models that run |
+| `engine-small`: Ajax-9B, Lumine 2, Minico-M2.1-1.7B | looked at on 2 January 2027 | not tried: the first is made from weights with the refusals taken out, and we try original weights only; the second plays video games; the third is LFM3-1.7B tuned, which did not do well here |
 | `engine-small`: Dory 2.0 drafting for itself with one loop | NVIDIA does it; here one loop takes 45% of the time of four, so the gain is small: an estimate, not tried | not worked on |
 | `engine-small`: pictures | the Qwen3.5 models can see | **done** in 0.8.0 for the 2B and the 4B ([how](SMALL_ENGINE.md#pictures)); the eyes of the 9B are wider |
 | `engine-small`: Nanbeige4.3-3B | 12 of 12 searches with llama.cpp, but one at a time: six together do not fit | **done** in 0.9.0, with keys in 8 bits: six at a time, 32 right of 36 in three rounds ([how](SMALL_ENGINE.md#nanbeige43-the-same-layers-twice)) |

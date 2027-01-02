@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.9.1 - 2027-01-02
+
+**Two more small models measured, and a tool corrected.** Every engine and server is that of 0.9.0.
+
+- **SmolSwarm-9B and Marlin-4B run on `engine-small`** as it is: they have the shapes of Qwen3.5-9B and 4B. Same perplexity as llama.cpp: 3.0578 against 3.0664, and 3.0742 against 3.0816.
+- **Good at quick jobs, not at searches.** Renames left out, SmolSwarm got 83 of 83 right, Marlin 82 of 83. Of 24 searches through code, with reasoning, they found 5 and 3: MiniCPM5-15B found 21.
+  So the advice does not change: [small models](docs/SMALL_MODELS.md).
+- **`tools/graft_draft.py` corrected**: llama.cpp refused the files it made from newer GGUFs, those that list the recurrent layers one by one. Ours read them all the same. Files made before with such a model: make them again.
+- **Known limits:** neither model was run through the speed tests with llama.cpp.
+
 ## 0.9.0 - 2027-01-02
 
 **A tenth small model, ported because llama.cpp could not run it for several chats.** `engine-small` 0.7.0, its server 0.8.0; the other engines are those of 0.8.4.

@@ -439,6 +439,7 @@ What each release brought, and the number that shows it.
 | **0.8.3** | 2 Jan | Q5_K and Q6_K experts read in whole numbers, by Martinedo ([more](EXPERIMENTS.md#q5_k-and-q6_k)) | 64,000 tokens read at 1,139 → 2,340 tok/s, on their two P40 |
 | **0.8.4** | 2 Jan | every Pascal card in one list, tested or not ([more](PASCAL_CARDS.md)); a Quadro P4200 measured | Qwen3.5-4B on the Quadro P4200: Python 55.3 (llama.cpp) → 79.4 tok/s |
 | **0.9.0** | 2 Jan | Nanbeige4.3-3B on `engine-small`, six chats at a time ([more](SMALL_ENGINE.md#nanbeige43-the-same-layers-twice)) | six chats in all: 132.4 (llama.cpp) → 184.1 tok/s; six agents reading: 317.7 → 70.2 s |
+| **0.9.1** | 2 Jan | SmolSwarm-9B and Marlin-4B measured ([more](SMALL_MODELS.md)); `graft_draft.py` corrected | quick jobs right: 83 and 82 of 83; searches 5 and 3 of 24 |
 
 Qwen4, from llama.cpp to 0.2.0:
 

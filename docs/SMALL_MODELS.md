@@ -2,13 +2,14 @@
 
 <!-- written by tools/small_models.py from docs/data/small_models.json: do not edit by hand -->
 
-Which small model can help a bigger one from a single Tesla P40: read code, call tools, do small text jobs, for several chats at a time? Sixteen were measured on 1 and 2 January 2027,
+Which small model can help a bigger one from a single Tesla P40: read code, call tools, do small text jobs, for several chats at a time? Eighteen were measured on 1 and 2 January 2027,
 on one machine, with four speech programs asleep on the same card. The rows without a name in bold are llama.cpp, commit `7a7142b`; `engine-small` and `engine-dense` are this project's.
 
 - **The most reliable is MiniCPM5-15B-A2.5B.** Thinking, it found 11 of 12 values in a large repository; all its small jobs were right, but for the renames in code.
 - **The quickest with experts is Ling-3.0-tiny**, the quickest of all Qwen3.5-2B, which sorts messages and fills in fields less well.
 - **FrogNano-4B, OpenFrogNano-4B, OCC-4B and Qwen3.5-4B** stand between: almost every small job right, half of the searches or more. FrogNano searches best: 8 to 11 right of 12 in four rounds, thinking.
 - **Nanbeige4.3-3B searches as well as MiniCPM5-15B, and takes longer**: 32 right of 36 in three rounds on `engine-small`, 12 of 12 in one with llama.cpp. It renames best, 10 of 16; it calls two tools where one is asked for.
+- **SmolSwarm-9B and Marlin-4B do quick jobs, and cannot search.** Renames left out, SmolSwarm got 83 of 83 right without reasoning, like MiniCPM5-15B but in 3.20 s a job instead of 1.30; Marlin 82 of 83 in 5.00 s, with a little reasoning. Of 24 searches with reasoning they found 5 and 3.
 - **None of them can rename safely in code**: 10 right of 16 at best.
 - **A bigger model still does better.** Qwen4-35B-A3B on two cards found 12 of 12 in 59 seconds, in the same test.
 
@@ -34,6 +35,8 @@ How `engine-small` works and how to start it: [its page](SMALL_ENGINE.md).
 | [MiniCPM5-15B-A2.5B](https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B) | experts | 9.77 | 2.07 | Apache 2.0 |
 | [Nemotron-Labs-Dory2.0-4B](https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-GGUF) | dense, 24 of 52 sub-layers run 1 to 4 times (2 here) | 4.38 | 5.59 | OpenMDW 1.1 |
 | [Villanova2-15B-A3B](https://huggingface.co/VillanovaAI/Villanova2-15B-A3B-GGUF) | experts, for European languages | 13.83 | 3.14 | Apache 2.0 |
+| [Marlin-4B](https://huggingface.co/SimeronAI/Marlin-4B) | dense | 4.49 | 4.49 | Apache 2.0 |
+| [SmolSwarm-9B](https://huggingface.co/HuggingFaceSwarms/SmolSwarm-9B) | dense | 9.53 | 9.53 | Apache 2.0 |
 
 "Read for a token" counts the weights one word passes over. Without drafts a card cannot write faster than its memory divided by that number.
 
@@ -70,6 +73,8 @@ Tokens a second, temperature 0.
 | Nemotron-Labs-Dory2.0-4B, Q8_0, **llama.cpp, NVIDIA's branch** | 30.0 | 30.9 | 29.0 | 30.4 |
 | Nemotron-Labs-Dory2.0-4B, Q8_0, **engine-small** | 54.4 | 58.0 | 49.3 | 153.1 |
 | Villanova2-15B-A3B, Q6_K | 56.5 | 56.0 | 56.4 | 55.8 |
+| Marlin-4B, Q8_0, **engine-small** | 154.9 | 173.4 | 84.0 | 227.0 |
+| SmolSwarm-9B, Q8_0, **engine-small** | 40.2 | 43.3 | 34.1 | 117.4 |
 
 ## Reading
 
@@ -102,6 +107,8 @@ Tokens a second; between brackets the seconds before the first word. The same te
 | MiniCPM5-15B-A2.5B, Q4_K_M, **engine-small** | 1,567 (10.1 s) | 699 (78.5 s) | 352 (349.8 s) | 3.73 |
 | Nemotron-Labs-Dory2.0-4B, Q8_0, **llama.cpp, NVIDIA's branch** | 1,020 (16.0 s) | 677 (87.3 s) | 431 (298.8 s) | 4.01 |
 | Nemotron-Labs-Dory2.0-4B, Q8_0, **engine-small** | 1,261 (12.9 s) | 802 (73.6 s) | 502 (256.5 s) | 3.43 |
+| Marlin-4B, Q8_0, **engine-small** | 1,730 (9.6 s) | 1,059 (56.6 s) | 647 (201.9 s) | 2.68 |
+| SmolSwarm-9B, Q8_0, **engine-small** | 1,112 (14.9 s) | 792 (75.6 s) | 536 (243.4 s) | 3.50 |
 
 \* the word hidden in the text was not given back.
 
@@ -138,6 +145,8 @@ Writing only, 400 tokens each: tokens a second of all the chats together.
 | Nemotron-Labs-Dory2.0-4B, Q8_0, **llama.cpp, NVIDIA's branch** | 32.0 | 63.2 | 108.9 | 141.4 |
 | Nemotron-Labs-Dory2.0-4B, Q8_0, **engine-small** | 49.2 | 93.8 | 170.3 | 221.6 |
 | Villanova2-15B-A3B, Q6_K | 53.3 | 78.7 | 98.8 | 107.0 |
+| Marlin-4B, Q8_0, **engine-small** | 77.8 | 136.6 | 210.1 | 250.1 |
+| SmolSwarm-9B, Q8_0, **engine-small** | 33.3 | 64.0 | 116.9 | 156.5 |
 
 Each chat with about 7,000 tokens of its own to read and 300 to write: seconds until the last one ends.
 
@@ -170,6 +179,8 @@ Each chat with about 7,000 tokens of its own to read and 300 to write: seconds u
 | Nemotron-Labs-Dory2.0-4B, Q8_0, **llama.cpp, NVIDIA's branch** | 15.8 | 33.7 | 57.2 | 54.3 |
 | Nemotron-Labs-Dory2.0-4B, Q8_0, **engine-small** | 11.0 | 17.5 | 29.2 | 39.2 |
 | Villanova2-15B-A3B, Q6_K | 12.0 | 21.5 | 42.6 | 54.4 |
+| Marlin-4B, Q8_0, **engine-small** | 6.8 | 11.3 | 21.3 | 28.4 |
+| SmolSwarm-9B, Q8_0, **engine-small** | 14.9 | 22.1 | 36.0 | 47.4 |
 
 ## Small jobs
 
@@ -203,6 +214,8 @@ Right answers, checked by a program.
 | MiniCPM5-15B-A2.5B, Q4_K_M, **engine-small** | 24 of 24 | 24 of 24 | 3 of 16 | 20 of 20 | 12 of 12 |
 | Nemotron-Labs-Dory2.0-4B, Q8_0, **engine-small** | 20 of 24 | 24 of 24 | 5 of 16 | 20 of 20 | 12 of 12 |
 | Villanova2-15B-A3B, Q6_K | 9 of 24 | 23 of 24 | 0 of 16 | 17 of 20 | 12 of 12 |
+| Marlin-4B, Q8_0, **engine-small** | 23 of 24 | 24 of 24 | 6 of 16 | 20 of 20 | 12 of 12 |
+| SmolSwarm-9B, Q8_0, **engine-small** | 24 of 24 | 24 of 24 | 7 of 16 | 20 of 20 | 12 of 12 |
 
 ## Looking for things in code, alone
 
@@ -252,6 +265,9 @@ Twelve questions whose answer is one value in one file (a limit, a default, a na
 | MiniCPM5-15B-A2.5B, Q4_K_M, **engine-small**, thinking | 11 of 12 | 11 of 12 | 261 |
 | Nemotron-Labs-Dory2.0-4B, Q8_0, **engine-small**, thinking | 9 of 12 | 10 of 12 | 336 |
 | Villanova2-15B-A3B, Q6_K, thinking | 1 of 12 | 2 of 12 | 173 |
+| Marlin-4B, Q8_0, **engine-small**, thinking | 1 of 12 | 3 of 12 | 46 |
+| SmolSwarm-9B, Q8_0, **engine-small** | 6 of 12 | 7 of 12 | 147 |
+| SmolSwarm-9B, Q8_0, **engine-small**, thinking | 4 of 12 | 5 of 12 | 268 |
 
 ## Memory
 
@@ -284,6 +300,8 @@ Twelve questions whose answer is one value in one file (a limit, a default, a na
 | Nemotron-Labs-Dory2.0-4B, Q8_0, **llama.cpp, NVIDIA's branch** | 98,304 | 6 | 8,244 |
 | Nemotron-Labs-Dory2.0-4B, Q8_0, **engine-small** | 131,072 | 6 | 15,573 |
 | Villanova2-15B-A3B, Q6_K | 98,304 | 6 | 16,764 |
+| Marlin-4B, Q8_0, **engine-small** | 131,072 | 6 | 16,076 |
+| SmolSwarm-9B, Q8_0, **engine-small** | 131,072 | 6 | 16,193 |
 
 ## Notes
 
@@ -303,6 +321,8 @@ Twelve questions whose answer is one value in one file (a limit, a default, a na
 - **Nemotron-Labs-Dory2.0-4B, Q8_0, llama.cpp, NVIDIA's branch:** with 2 loops; NVIDIA's branch of llama.cpp: the main one does not know this model yet.
 - **Nemotron-Labs-Dory2.0-4B, Q8_0, engine-small:** with 2 loops; its small jobs were done with reasoning, at most 4,096 tokens of it. With 1 and 4 loops: [its section](SMALL_ENGINE.md#dory-20-more-loops-for-hard-work-fewer-for-easy-work).
 - **Villanova2-15B-A3B, Q6_K:** with reasoning its small jobs go much better: 79 of 99 right, and 20 of the 24 invoices; but it gives up early when it searches.
+- **Marlin-4B, Q8_0, engine-small:** with at most 512 tokens of reasoning and temperature 0, as its authors advise. Its file has no draft layer: it drafts with the one of Qwen3.5-4B.
+- **SmolSwarm-9B, Q8_0, engine-small:** its small jobs were done without reasoning, as its authors advise; with reasoning 84 of 99. Its file has no draft layer. Trained on mathematics only, says its page.
 
 ## The same searches again
 
@@ -322,8 +342,10 @@ With reasoning, on `engine-small`, two rounds or more:
 | MiniCPM5-15B | 24 | 21 | 0 | 3 |
 | Nanbeige4.3-3B | 36 | 32 | 2 | 2 |
 | FrogNano-4B | 48 | 38 | 9 | 1 |
+| SmolSwarm-9B | 24 | 5 | 5 | 14 |
+| Marlin-4B | 24 | 3 | 8 | 13 |
 
-In the number of right answers the three differ by chance (Nanbeige against MiniCPM5 p = 1.00, against FrogNano p = 0.38). **No answer is better than a wrong one**: it can be seen.
+In the number of right answers the first three differ by chance (Nanbeige against MiniCPM5 p = 1.00, against FrogNano p = 0.38). **No answer is better than a wrong one**: it can be seen.
 
 ## How they were tested
 
@@ -331,5 +353,5 @@ In the number of right answers the three differ by chance (Nanbeige against Mini
   code, all the rest untouched; 20 requests that want one tool of six, or none. The 12 translations are short texts of a program: what is checked is that `{count}` and the like
   survive, **not how good the translation is**.
 - **The searches** are on a private repository, so the questions are not here. The speeds can be repeated with `tools/bench_speed.py`.
-- **Files of 8 bits**, but for MiniCPM5-15B. Reasoning is off unless it is said.
+- **Files of 8 bits**, but for MiniCPM5-15B. Reasoning is off unless it is said. SmolSwarm searched better without it: 6 of 12.
 - **Not measured:** long work of an agent from start to end, other cards, other files of the same models.

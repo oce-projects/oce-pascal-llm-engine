@@ -10,7 +10,9 @@ call tools and answer a bigger model. Measured on 1 and 2 January 2027 on one ma
 | [Qwen3.5-2B](https://huggingface.co/Qwen/Qwen3.5-2B) | Apache 2.0 | the same shape, smaller | `build/qwen2b` |
 | [OpenFrogNano-4B](https://huggingface.co/Tiiny/OpenFrogNano-4B) | Apache 2.0 | the same shape; its file has no draft layer | `build/qwen4b` |
 | [OCC-4B](https://huggingface.co/occ-ai/OCC-4B) | Apache 2.0 | the same shape | `build/qwen4b` |
+| [Marlin-4B](https://huggingface.co/SimeronAI/Marlin-4B) | Apache 2.0 | the same shape; its file has no draft layer | `build/qwen4b` |
 | [Holo-3.1-9B](https://huggingface.co/Hcompany/Holo-3.1-9B) | Apache 2.0 | the shape of Qwen3.5-9B; no draft layer; not advised, [why](SMALL_MODELS.md#notes) | `build/qwen9b` |
+| [SmolSwarm-9B](https://huggingface.co/HuggingFaceSwarms/SmolSwarm-9B) | Apache 2.0 | the shape of Qwen3.5-9B; no draft layer in its file | `build/qwen9b` |
 | [Ling-3.0-tiny](https://huggingface.co/inclusionAI/Ling-3.0-tiny) | MIT | experts, 3 layers of 4 recurrent | `build/ling` |
 | [MiniCPM5-15B-A2.5B](https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B) | Apache 2.0 | experts, attention in every layer; a file of 4 bits | `build/minicpm5` |
 | [Nanbeige4.3-3B](https://huggingface.co/Nanbeige/Nanbeige4.3-3B) | Apache 2.0 | dense, attention in every layer; its 22 layers are gone through twice | `build/nanbeige` |
@@ -42,7 +44,7 @@ Reading, and the work of agents:
 | Dory 2.0-4B, 2 loops | 1,020 → **1,261** | 4.01 → **3.43** | 54.3 → **39.2** | - → **-** |
 <!-- /SPEED -->
 
-OpenFrogNano-4B, OCC-4B and Holo-3.1-9B are in the tables of [small models](SMALL_MODELS.md).
+OpenFrogNano-4B, OCC-4B, Marlin-4B, Holo-3.1-9B and SmolSwarm-9B are in the tables of [small models](SMALL_MODELS.md).
 
 Which of them to trust for what: [small models](SMALL_MODELS.md).
 
@@ -61,6 +63,8 @@ The perplexity of one text (this repository's own documents and sources), counte
 | OpenFrogNano-4B | 8 of 2,048 tokens | 3.1043 ± 0.0694 | 3.1113 |
 | Holo-3.1-9B | 8 of 2,048 tokens | 3.1484 ± 0.0722 | 3.1439 |
 | Holo-3.1-9B | 6 of 8,192 tokens | 3.9193 ± 0.0553 | 3.9104 |
+| Marlin-4B | 8 of 2,048 tokens | 3.0816 ± 0.0699 | 3.0742 |
+| SmolSwarm-9B | 8 of 2,048 tokens | 3.0664 ± 0.0706 | 3.0578 |
 | Ling-3.0-tiny | 8 of 2,048 tokens | 3.5999 ± 0.0866 | 3.6014 |
 | Ling-3.0-tiny | 6 of 8,192 tokens | 4.9318 ± 0.0778 | 4.9622 |
 | MiniCPM5-15B | 8 of 2,048 tokens | 4.2426 ± 0.1113 | 4.2453 |
@@ -93,7 +97,7 @@ CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=0 python3 engine-small/serve/s
 ```
 
 - **The model file:** a GGUF with every matrix at 8 bits (Q8_0); for MiniCPM5 the `Q4_K_M` file. Matrices in Q4_K, Q5_K and Q6_K are turned into 8 bits while loading, which was
-  tried with MiniCPM5 only. For drafts, a file that holds the draft layer: FrogNano's has it. `tools/graft_draft.py` puts that of Qwen3.5-4B into a file without one.
+  tried with MiniCPM5 only. For drafts, a file that holds the draft layer: FrogNano's has it. `tools/graft_draft.py` puts that of Qwen3.5-4B into a file without one, as was done for OpenFrogNano and Marlin.
 - **`--tok`:** a folder with `tokenizer.json` and `chat_template.jinja` from the model's own page. The server sees from the template which family it is.
 - **Python** needs `tokenizers` (0.22 and 1.0.1 tried: the same tokens) and `jinja2`.
 - **The API** is OpenAI's: `/v1/chat/completions` with streaming, tools, `tool_choice`, `response_format` and `stop`; reasoning comes apart from the text.
@@ -442,6 +446,7 @@ It uses kernels of `engine-common`, `engine-dense`, `engine-oss` and `engine-ocr
 | "no tensor blk.0.attn_qkv.weight" with a new file | newer files join four matrices in two. Now both forms are read |
 | a JSON reply cut short after `"steps": -` | in a Python pattern `$` also holds before a last new line: "-" and a new line passed for the beginning of a number |
 | Nanbeige wrote nonsense, although it read well: perplexity 87.4 by the way of writing, 3.5 by the way of reading | the greatest of 32 numbers, looked for 8 at a time, missed the last exchange between threads; for 16 at a time, MiniCPM5, the same code was right. Reading one text by the way of writing (`SM_EXACT=1`) shows it at once: now every new model does it |
+| llama.cpp refused a file made by `graft_draft.py`: "wrong array length" | newer files list which layers are recurrent, an entry a layer, and the added draft layer had none. Our engine does not read that list, so it did not notice. Now both read the file, and give the same numbers as without the added layer |
 
 ## Not done
 

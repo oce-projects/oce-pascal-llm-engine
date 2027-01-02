@@ -679,6 +679,12 @@
    "date": "2 Jan",
    "what": "Nanbeige4.3-3B on `engine-small`, six chats at a time ([more](SMALL_ENGINE.md#nanbeige43-the-same-layers-twice))",
    "numbers": "six chats in all: 132.4 (llama.cpp) → 184.1 tok/s; six agents reading: 317.7 → 70.2 s"
+  },
+  {
+   "version": "0.9.1",
+   "date": "2 Jan",
+   "what": "SmolSwarm-9B and Marlin-4B measured ([more](SMALL_MODELS.md)); `graft_draft.py` corrected",
+   "numbers": "quick jobs right: 83 and 82 of 83; searches 5 and 3 of 24"
   }
  ]
 }
