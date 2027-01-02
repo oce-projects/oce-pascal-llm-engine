@@ -735,7 +735,7 @@ struct Chunk {
             // Q8_0 with either size; with 8-bit activations also the types whose weights are whole numbers of a byte (kq8_dispatch)
             const bool kq = pf_int() == 8 && kq8_dispatch(L.gu_type, [](auto) {}) && kq8_dispatch(L.d_type, [](auto) {});
             if (!kq && (L.gu_type != T_Q8_X || L.d_type != T_Q8_X))
-                throw std::runtime_error("q4e-pf: a read in whole numbers needs experts all of Q8_0, or (Q4E_PF_INT=8) of IQ3_S, IQ4_XS and Q4_K");
+                throw std::runtime_error("q4e-pf: a read in whole numbers needs experts all of Q8_0, or (Q4E_PF_INT=8) of IQ3_S, IQ4_XS, Q4_K, Q5_K and Q6_K");
             int_dispatch([&](auto z) {
                 using I = decltype(z);
                 const XI<I> x = xi<I>(b.x8);

@@ -1,7 +1,7 @@
 // mb_pf8q.cu: the prompt reader's experts of 3 and 4 bits with activations of 8 bits (q4e_pf8.cuh) beside its f32 products: how far the
 // results are and the time of each, for a half chunk of T tokens, in tiles of 64 and of 32 slots. 23 Dec 2026.
 // mb_pf8q PICKS.i32 T [GU DOWN]: the experts' choices, [layers][T][TOPK] ints of a recorded prompt; GU, DOWN: the types' numbers (21 IQ3_S, 23 IQ4_XS,
-// 12 Q4_K; 21 12). Random weights: every byte is a valid one but the scales', which keep
+// 12 Q4_K, 13 Q5_K, 14 Q6_K, 114 Q6_KX; 21 12). Random weights: every byte is a valid one but the scales', which keep
 // the products within f16 (down's results are f16 in both readers' users). One card, no model file.
 // Build: nvcc -O3 -std=c++17 -arch=sm_61 -DQ4E_TITAN -DQ4E_ARCH=61 [-DQ4E_QWEN3NEXT] -I../src -o mb_pf8q mb_pf8q.cu
 #include <algorithm>
@@ -59,22 +59,35 @@ int main(int argc, char** argv) {
     std::mt19937 g(7);
     std::normal_distribution<float> nd(0.f, 1.f);
     // superblocks of type ty: random bytes, sensible scales
-    auto sb = [&](int ty, size_t rows) {
+    auto sb = [&](int ty, size_t rows, bool dn) {
         size_t B = 0;
         kq8_dispatch(ty, [&](auto z) { B = KSB<decltype(z)::value>::B; });
-        std::vector<uint8_t> b(rows * B);
+        const bool kx = ty == T_Q6_KX;   // d after a row's superblocks (gate, up) or after an expert's rows (down)
+        std::vector<uint8_t> b(rows * (kx ? 210 : B));
         for (auto& x : b) x = (uint8_t) g();
-        for (size_t s = 0; s < b.size(); s += B) {
-            const __half h = __float2half_rn((ty == T_IQ3_S ? 1.f : ty == T_Q4_K ? .25f : .03f) * (1e-3f + 1e-3f * (float) (g() & 1023) / 1024.f));   // (sums within f16)
+        if (kx || ty == T_Q6_K)
+            for (size_t r = 0; r < rows; ++r) {
+                const __half h = __float2half_rn(2e-5f + 2e-5f * (float) (g() & 1023) / 1024.f);
+                const size_t grp = dn ? N : N / 256, r0 = r / grp * grp;
+                std::memcpy(&b[kx ? r0 * 210 + grp * Q6X_SB + 2 * (r - r0) : r * B + 208], &h, 2);
+            }
+        else for (size_t s = 0; s < b.size(); s += B) {
+            const __half h = __float2half_rn((ty == T_IQ3_S ? 1.f : ty == T_Q4_K ? .25f : ty == T_Q5_K ? .125f : .03f) * (1e-3f + 1e-3f * (float) (g() & 1023) / 1024.f));   // (sums within f16)
             std::memcpy(&b[s + (ty == T_IQ3_S ? IQ3S_D : 0)], &h, 2);
-            if (ty == T_Q4_K) std::memcpy(&b[s + 2], &h, 2);
+            if (ty == T_Q4_K || ty == T_Q5_K) std::memcpy(&b[s + 2], &h, 2);
         }
-        return std::make_pair(up(b), B);
+        return std::make_pair(up(b), kx ? (size_t) 210 : B);
     };
-    const auto G = sb(tg, (size_t) NEXP * FFH * (N / 256)), U = sb(tg, (size_t) NEXP * FFH * (N / 256)), W = sb(td, (size_t) NEXP * N);
-    const size_t grb = G.second * (N / 256), geb = grb * FFH, drb = W.second, deb = drb * N;
+    const auto G = sb(tg, (size_t) NEXP * FFH * (N / 256), false), U = sb(tg, (size_t) NEXP * FFH * (N / 256), false), W = sb(td, (size_t) NEXP * N, true);
+    const size_t grb = G.second * (N / 256), geb = grb * FFH, deb = W.second * N, drb = td == T_Q6_KX ? (size_t) Q6X_SB : W.second;
     std::vector<__half> xv((size_t) T * N);
+    // EXACT=1: whole numbers with a 127 in every block, which 8 bits hold as they are: what is left is the weights' decoding. The results
+    // then agree to f32's and f16's rounding (down gets the same whole numbers), gate and up to half a step of a block of 32
+    const bool exact = std::getenv("EXACT") != nullptr;
+    auto whole = [&](size_t i) { return __float2half_rn((i % 32 == 7 ? 127.f : (float) ((int) (g() % 255) - 127)) / 64.f); };
     for (auto& a : xv) a = __float2half_rn(nd(g) + .3f);   // (not centred: Q4_K's second part counts)
+    if (exact)
+        for (size_t i = 0; i < xv.size(); ++i) xv[i] = whole(i);
     __half *x = up(xv), *h0 = dev<__half>(slots * FFH), *y2 = dev<__half>(slots * N);
     float *wsel = up(std::vector<float>(slots, 1.f / TOPK)), *y0 = dev<float>(slots * N);
     int *cnt = dev<int>(NEXP), *off = dev<int>(NEXP), *list = dev<int>(slots), *nt = dev<int>(1);
@@ -107,11 +120,40 @@ int main(int argc, char** argv) {
                 const MoeGUI<int8_t, decltype(z)::value> p{G.first, U.first, grb, geb, mt, x8, N, hi, .05f};
                 t[2 + 2 * k] += us(20, [&] { run_moe8(p, mb, dim3(maxt, FFH / 32), 0); });
             });
+            if (exact && l == 0) {   // gate and up value by value, then whole numbers for down too
+                const auto q = down_(hi.q, slots * FFH);
+                const auto d = down_(hi.d, slots * FFH / 32);
+                const auto v = fl(down_(h0, slots * FFH));
+                double worst = 0;
+                for (size_t i = 0; i < q.size(); ++i) worst = std::max(worst, std::fabs((double) v[i] - q[i] * (double) d[i / 32]) / (d[i / 32] + 1e-30));
+                const bool ok = worst < .6;
+                bad += !ok;
+                std::printf("      %-3s exact, gate and up, %d: at most %.3f of a step away\n", ok ? "ok" : "BAD", mb, worst);
+                std::vector<__half> hv(slots * FFH);
+                for (size_t i = 0; i < hv.size(); ++i) hv[i] = whole(i);
+                __half* hw = up(hv);
+                k_pf_xi<int8_t><<<dim3(FFH / 256, (unsigned) slots), 256>>>(hw, FFH, FFH, hi.q, hi.d);
+                kq8_dispatch(td, [&](auto z) {
+                    constexpr int TD = decltype(z)::value;
+                    const MoeDown<TD> pf{W.first, drb, deb, mt, hw, wsel, y0, 20.f, FFH};
+                    const MoeDownI<int8_t, TD> pi{W.first, drb, deb, mt, hi, wsel, y2, 20.f, FFH};
+                    if (mb == 32) k_gemm32<MoeDown<TD>, 128, 16, 8, 4><<<dim3(maxt, N / 128), 128>>>(pf);
+                    else k_gemm32<MoeDown<TD>, 128, 8, 8, 4><<<dim3(maxt, N / 64), 128>>>(pf);
+                    run_moe8(pi, mb, dim3(maxt, N / 64), 0);
+                });
+                const auto a = down_(y0, slots * N), b2 = fl(down_(y2, slots * N));
+                double s = 0, e = 0;
+                for (size_t i = 0; i < a.size(); ++i) s += (double) a[i] * a[i], e += ((double) a[i] - b2[i]) * ((double) a[i] - b2[i]);
+                const double rr = std::sqrt(e / s);
+                bad += !(s > 0 && rr < 1e-3);
+                std::printf("      %-3s exact, down, %d: %.2e of the size away\n", s > 0 && rr < 1e-3 ? "ok" : "BAD", mb, rr);
+                CK(cudaFree(hw));
+            }
             kq8_dispatch(td, [&](auto z) {
                 const MoeDownI<int8_t, decltype(z)::value> p{W.first, drb, deb, mt, hi, wsel, y2, 20.f, FFH};
                 t[3 + 2 * k] += us(20, [&] { run_moe8(p, mb, dim3(maxt, N / 64), 0); });
             });
-            if (l == 0) {
+            if (l == 0 && !exact) {
                 const auto q = down_(hi.q, slots * FFH);
                 const auto d = down_(hi.d, slots * FFH / 32);
                 std::vector<float> v(q.size());

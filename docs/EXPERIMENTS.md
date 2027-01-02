@@ -25,6 +25,7 @@ What was tried since 0.1.0 (22 December 2026 to 1 January 2027) on Tesla P40 car
 | 16-bit activations for writing windows | experts' down 57.3 to 66.8 us (5 tokens) | no | no, slower |
 | Attention over the whole context as a matrix product (Qwen3.6) | reading 129,667 tokens: 305.6 to 1,044.9 tokens/s | no, rounding | 0.3.0 |
 | Experts of 3 and 4 bits read in whole numbers (Qwen3-Next) | reading 19,619 tokens: 479.9 to 1,571.1 tokens/s | no, rounding | 0.4.0 |
+| Experts of Q5_K and Q6_K read in whole numbers (Qwen4 UD-Q4_K_XL) | reading 64,000 tokens: 1,139 to 2,340 tokens/s | no, rounding | a switch, `Q4E_PF_INT=8` |
 | A million positions on two cards (Qwen4) | 977,004 tokens held, 127.3 tokens/s written | - | 0.4.0, a setting |
 | One card, both halves in one graph (Qwen3.6, 3 and 4 bits) | 147.7 tokens/s; the next turn is slower than llama.cpp's | - | 0.5.0 |
 | **Three cards for Qwen4** | **about 1.07 times (window bench)** | - | **no** |
@@ -146,6 +147,25 @@ rounded. On the whole model: 19,619 tokens at 479.9 tokens/s before, 1,571.1 aft
 
 A mistake on the way: the code took a token's row as `slot >> 3`, right for models that pick 8 experts and wrong for this one, which picks
 10. The bench showed it at once (results 5.6 times their size away); the speed did not.
+
+### Q5_K and Q6_K
+
+Files that mix types by layer (Qwen4 UD-Q4_K_XL: gate and up Q4_K or Q5_K, down Q5_K or Q6_K) were refused. Q5_K has Q4_K's offset a block.
+Q6_K has a scale for 16 weights, not 32: its product sums the two halves of a block apart. A layer's experts, 2,048 tokens, microseconds on one
+card (`mb_pf8q.cu`):
+
+| Product | f32 | Whole numbers, 8 bits | Times |
+|---|---:|---:|---:|
+| Gate and up, Q5_K | 9,300 | 3,900 | 2.38 |
+| Down, Q5_K | 5,183 | 2,291 | 2.26 |
+| Down, Q6_K | 5,293 | 2,274 | 2.33 |
+
+The products are 0.09 to 0.34 % of their size away from f32's. With `EXACT=1` the bench gives activations that 8 bits hold as they are, so only the
+decoding of the weights is left: down agrees to 2e-4 of its size, gate and up to about half a step.
+
+Qwen4-35B-A3B UD-Q4_K_XL on two P40s, one run each: first token after 8,000 tokens 7.24 to 3.56 s, after 64,000 56.9 to 27.7 s. With the
+switch off the four known answers are the same as before; with it all four differ in their words. 72 coding problems (four runs of 18 each way): 63 solved with it, 52 without; we read that as no
+loss, not as a gain.
 
 ## Attention over the whole context
 

@@ -84,6 +84,9 @@ __global__ void __launch_bounds__(256) k_pf_cxni(float* __restrict__ res, const 
 // ---------------------------------------------------------------- the experts' weights of 3 and 4 bits as whole numbers (23 Dec)
 // IQ3_S and IQ4_XS are whole numbers of a byte times a scale a block of 32, as Q8_0 is. Q4_K is d sc q - dmin m: q goes the same way, the
 // second part is the block's sum of activations times a second scale. No rounding of the weights
+// Q5_K (27 Dec) is Q4_K with a fifth bit. Q6_K, padded or not: d sc (q - 32), a scale every 16 values, so a block has two sums (i8_half)
+__host__ __device__ constexpr bool i8_mins(int ty) { return ty == T_Q4_K || ty == T_Q5_K; }   // a second scale, for the sums of the activations
+__host__ __device__ constexpr bool i8_half(int ty) { return q6t(ty); }
 // 16 values from column k (a multiple of 16) of the superblock at b
 template <int TY>
 __device__ __forceinline__ uint4 i8_16(const uint8_t* __restrict__ b, int k) {
@@ -92,6 +95,19 @@ __device__ __forceinline__ uint4 i8_16(const uint8_t* __restrict__ b, int k) {
         uint4 v = __ldg((const uint4*) (b + 16 + 32 * j + 16 * h));
         const int sh = 4 * i;
         return make_uint4((v.x >> sh) & 0x0F0F0F0Fu, (v.y >> sh) & 0x0F0F0F0Fu, (v.z >> sh) & 0x0F0F0F0Fu, (v.w >> sh) & 0x0F0F0F0Fu);
+    } else if constexpr (TY == T_Q5_K) {
+        const uint4 v = __ldg((const uint4*) (b + 48 + 32 * j + 16 * h)), t = __ldg((const uint4*) (b + 16 + 16 * h));   // t: the fifth bits
+        const int sh = 4 * i, sb = 2 * j + i;
+        auto f = [&](uint32_t lo, uint32_t hi) { return ((lo >> sh) & 0x0F0F0F0Fu) | (((hi >> sb) & 0x01010101u) << 4); };
+        return make_uint4(f(v.x, t.x), f(v.y, t.y), f(v.z, t.z), f(v.w, t.w));
+    } else if constexpr (q6t(TY)) {
+        const int n = j >> 1, sh = 4 * (j & 1), sb = sh + 2 * i;
+        const uint4 v = __ldg((const uint4*) (b + 64 * n + 32 * i + 16 * h)), t = __ldg((const uint4*) (b + 128 + 32 * n + 16 * h));   // t: the two high bits
+        auto f = [&](uint32_t lo, uint32_t hi) {   // q - 32 in every byte: 0x80 keeps the borrow inside it
+            const uint32_t q = ((lo >> sh) & 0x0F0F0F0Fu) | (((hi >> sb) & 0x03030303u) << 4);
+            return ((q | 0x80808080u) - 0x20202020u) ^ 0x80808080u;
+        };
+        return make_uint4(f(v.x, t.x), f(v.y, t.y), f(v.z, t.z), f(v.w, t.w));
     } else if constexpr (TY == T_IQ4_XS) {
         const uint2 a = __ldg((const uint2*) (b + 8 + 32 * j + 16 * i)), c = __ldg((const uint2*) (b + 16 + 32 * j + 16 * i));
         uint32_t lo[4], hi[4];
@@ -110,7 +126,8 @@ __device__ __forceinline__ uint4 i8_16(const uint8_t* __restrict__ b, int k) {
 // the 16 bytes that hold a superblock's scales, and the scales of its blocks jj .. jj + 3 (jj 0 or 4): value = a q + o
 template <int TY>
 __device__ __forceinline__ uint4 i8_head(const uint8_t* __restrict__ b) {
-    if constexpr (TY == T_Q4_K) return __ldg((const uint4*) b);
+    if constexpr (i8_mins(TY)) return __ldg((const uint4*) b);
+    else if constexpr (q6t(TY)) return __ldg((const uint4*) (b + 192));   // the 16 scales; d is elsewhere (P::dq)
     else if constexpr (TY == T_IQ4_XS) {
         const uint2 c = __ldg((const uint2*) b);
         return make_uint4(c.x, c.y, 0u, 0u);
@@ -122,7 +139,7 @@ __device__ __forceinline__ void i8_scales(const uint4& r, int jj, float4& a, flo
     dr.x = (unsigned short) ((TY == T_IQ3_S ? r.w : r.x) & 0xFFFFu);
     const float d = __half2float(__half(dr));
     float v[4];
-    if constexpr (TY == T_Q4_K) {
+    if constexpr (i8_mins(TY)) {
         __half_raw mr;
         mr.x = (unsigned short) (r.x >> 16);
         const float dm = __half2float(__half(mr));
@@ -145,6 +162,15 @@ __device__ __forceinline__ void i8_scales(const uint4& r, int jj, float4& a, flo
     a = make_float4(v[0], v[1], v[2], v[3]);
 }
 
+// Q6_K's scales of the 8 half blocks from jj on (jj 0 or 4): value = a q
+__device__ __forceinline__ void i8_scales16(const uint4& r, float d, int jj, float4& a0, float4& a1) {
+    const uint32_t lo = jj ? r.z : r.x, hi = jj ? r.w : r.y;
+    auto f = [&](uint32_t w) {
+        return make_float4(d * (float) (int8_t) (w & 0xFFu), d * (float) (int8_t) ((w >> 8) & 0xFFu), d * (float) (int8_t) ((w >> 16) & 0xFFu), d * (float) (int8_t) (w >> 24));
+    };
+    a0 = f(lo), a1 = f(hi);
+}
+
 // ---------------------------------------------------------------- the products
 // NT threads: RG row groups of RL rows (BM = RG RL weight rows) x NT / RG token groups of TL tokens. A step stages 128 columns as
 // bytes and their scales. A lane sums a block's 32 products exactly, 8 dp4a from the bits of 1.5 x 2^23: read as a float the sum
@@ -155,9 +181,9 @@ __global__ void __launch_bounds__(NT, BPS) k_gemm8(const P p) {
     constexpr int KB = 4, BM = RG * RL, BT = NT / RG * TL, WPT = BM * KB * 2 / NT, XPT = BT * KB * 2 / NT;
     static_assert(NT % RG == 0 && BM * KB * 2 % NT == 0 && BT * KB * 2 % NT == 0 && NT >= BM && NT >= BT && RG >= 8, "k_gemm8: tile shape");
     constexpr int TY = P::TY;                                          // 0: the weights are bytes already
-    constexpr bool OFF = TY == T_Q4_K;                                 // a second scale, for the sums of the activations
+    constexpr bool OFF = i8_mins(TY), HALF = i8_half(TY);              // HALF: a scale every 16 values, two sums a block
     __shared__ uint4 sw[BM][2 * KB], sx[BT][2 * KB];
-    __shared__ float4 swd[BM], sxd[BT], swo[OFF ? BM : 1], sxo[OFF ? BT : 1];
+    __shared__ float4 swd[HALF ? 2 * BM : BM], sxd[BT], swo[OFF ? BM : 1], sxo[OFF ? BT : 1];
     typename P::Tile c;
     if (!p.template setup<BM, BT>(c)) return;
     const int tid = threadIdx.x, ni = tid % RG, ti = tid / RG;
@@ -165,6 +191,7 @@ __global__ void __launch_bounds__(NT, BPS) k_gemm8(const P p) {
     uint4 wv[WPT], xv[XPT];
     uint2 wd = make_uint2(0u, 0u);
     uint4 wh = make_uint4(0u, 0u, 0u, 0u);
+    unsigned short wq6 = 0;   // Q6_K's d
     float4 xs = make_float4(0.f, 0.f, 0.f, 0.f);
     auto fetch = [&](int k0) {
 #pragma unroll
@@ -181,6 +208,7 @@ __global__ void __launch_bounds__(NT, BPS) k_gemm8(const P p) {
         if (tid < BM) {
             if constexpr (TY == 0) wd = __ldg(p.template wd<RL>(c, tid, k0));
             else wh = i8_head<TY>(p.template row<RL>(c, tid, k0));
+            if constexpr (HALF) wq6 = __ldg((const unsigned short*) p.template dq<RL>(c, tid, k0));
         }
         if (tid < BT && tid < c.nt) xs = __ldg((const float4*) (p.x.d + p.xrow(c, tid) * (p.ldx() / 32) + (p.x0(c) + k0) / 32));
     };
@@ -202,6 +230,10 @@ __global__ void __launch_bounds__(NT, BPS) k_gemm8(const P p) {
             if constexpr (TY == 0) {
                 const float2 a = __half22float2(u2h(wd.x)), b = __half22float2(u2h(wd.y));
                 swd[tid] = make_float4(a.x, a.y, b.x, b.y);
+            } else if constexpr (HALF) {
+                __half_raw dr;
+                dr.x = wq6;
+                i8_scales16(wh, __half2float(__half(dr)), (k0 >> 5) & 7, swd[2 * tid], swd[2 * tid + 1]);
             } else {
                 float4 a, o;
                 i8_scales<TY>(wh, (k0 >> 5) & 7, a, o);
@@ -244,7 +276,19 @@ __global__ void __launch_bounds__(NT, BPS) k_gemm8(const P p) {
                     for (int r = 0; r < RL; ++r)
                         a[i][r] = __dp4a((int) w[r].w, (int) x[i].w, __dp4a((int) w[r].z, (int) x[i].z,
                                   __dp4a((int) w[r].y, (int) x[i].y, __dp4a((int) w[r].x, (int) x[i].x, a[i][r]))));
+                if constexpr (HALF) {   // this half's sum with its own scale
+                    float dh[RL];
+#pragma unroll
+                    for (int r = 0; r < RL; ++r) dh[r] = ((const float*) &swd[2 * (ni * RL + r)])[cu];
+#pragma unroll
+                    for (int i = 0; i < TL; ++i) {
+                        const float dx = ((const float*) &sxd[ti * TL + i])[b];
+#pragma unroll
+                        for (int r = 0; r < RL; ++r) s[i][r] = fmaf((__int_as_float(a[i][r]) - 12582912.f) * dx, dh[r], s[i][r]), a[i][r] = 0x4B400000;
+                    }
+                }
             }
+            if constexpr (!HALF) {
             float dw[RL], ow[RL];
 #pragma unroll
             for (int r = 0; r < RL; ++r) dw[r] = ((const float*) &swd[ni * RL + r])[b];
@@ -261,6 +305,7 @@ __global__ void __launch_bounds__(NT, BPS) k_gemm8(const P p) {
 #pragma unroll
                     for (int r = 0; r < RL; ++r) s[i][r] = fmaf(xo, ow[r], s[i][r]);
                 }
+            }
             }
         }
     }
@@ -380,12 +425,15 @@ void run_moe8(const P& p, int mb, dim3 g, cudaStream_t st) {
     if (mb == 32) k_gemm8<P, 64, 16, 4, 8, 6><<<g, 64, 0, st>>>(p);
     else k_gemm8<P, 128, 16, 4, 8, 3><<<g, 128, 0, st>>>(p);
 }
-// f(the type of 3- or 4-bit weights as a constant); false: a type that has no product here
+// f(the type of the K-quants' or 3- and 4-bit weights as a constant); false: a type that has no product here
 template <class F>
 bool kq8_dispatch(int ty, F&& f) {
     if (ty == T_IQ3_S) f(std::integral_constant<int, T_IQ3_S>{});
     else if (ty == T_IQ4_XS) f(std::integral_constant<int, T_IQ4_XS>{});
     else if (ty == T_Q4_K) f(std::integral_constant<int, T_Q4_K>{});
+    else if (ty == T_Q5_K) f(std::integral_constant<int, T_Q5_K>{});
+    else if (ty == T_Q6_K) f(std::integral_constant<int, T_Q6_K>{});
+    else if (ty == T_Q6_KX) f(std::integral_constant<int, T_Q6_KX>{});
     else return false;
     return true;
 }
@@ -493,7 +541,7 @@ struct HcUpI {
     }
 };
 // the experts' gate and up (a lane: RL / 2 rows of each) and down. TW: T_Q8_X (superblocks of 8 scales and 256 values), or with 8-bit
-// activations T_IQ3_S, T_IQ4_XS, T_Q4_K
+// activations T_IQ3_S, T_IQ4_XS, T_Q4_K, T_Q5_K, T_Q6_K, T_Q6_KX
 template <class I, int TW = T_Q8_X>
 struct MoeGUI {
     static constexpr int TY = TW == T_Q8_X ? 0 : TW;
@@ -522,6 +570,11 @@ struct MoeGUI {
     __device__ const uint8_t* row(const Tile& c, int lr, int k0) const {
         constexpr int H = RL / 2;
         return (lr % RL >= H ? U : G) + (size_t) c.e * eb + (size_t) (c.r0 + lr / RL * H + lr % H) * rb + (size_t) (k0 >> 8) * KSB<TW>::B;
+    }
+    template <int RL>
+    __device__ const uint8_t* dq(const Tile& c, int lr, int k0) const {   // Q6_K's d
+        const uint8_t* b = row<RL>(c, lr, k0);
+        return TW == T_Q6_KX ? q6x_dgu(b, k0 >> 8) : b + 208;
     }
     template <int RL>
     __device__ const uint4* wq(const Tile& c, int lr, int k0) const { return (const uint4*) (row<RL>(c, lr, k0) + Q8X_Q + (k0 & 255)); }
@@ -575,6 +628,10 @@ struct MoeDownI {
     __device__ size_t xrow(const Tile& c, int tl) const { return mt.list[c.t0 + tl]; }
     template <int RL>
     __device__ const uint8_t* row(const Tile& c, int lr, int) const { return W + (size_t) c.e * eb + (size_t) (c.r0 + lr) * rb; }   // (FFH: one superblock)
+    template <int RL>
+    __device__ const uint8_t* dq(const Tile& c, int lr, int) const {   // Q6_K's d
+        return TW == T_Q6_KX ? q6x_ddn(W + (size_t) c.e * eb, c.r0 + lr) : row<RL>(c, lr, 0) + 208;
+    }
     template <int RL>
     __device__ const uint4* wq(const Tile& c, int lr, int k0) const { return (const uint4*) (W + (size_t) c.e * eb + (size_t) (c.r0 + lr) * rb + Q8X_Q + k0); }
     template <int RL>
