@@ -2,7 +2,7 @@
 
 What comes next, in order. Rule: a change goes in only with its speed measured and its answers checked against the version before it.
 
-**Done so far:** seventeen setups that write text, from one to three cards, all with their numbers in [ALL_RESULTS](ALL_RESULTS.md), and one that reads pages: [OCR](OCR.md).
+**Done so far:** eighteen setups that write text, from one to three cards, all with their numbers in [ALL_RESULTS](ALL_RESULTS.md), and one that reads pages: [OCR](OCR.md).
 The last six are [small models for several conversations at once](SMALL_ENGINE.md), 0.7.0.
 
 ## To do first: what 0.5.0 left open
@@ -41,6 +41,7 @@ Each one gets the same work: measured with llama.cpp first, ported, answers chec
 | 1 | Gemma 4 26B-A4B, UD-Q4_K_XL | 52.7 | comes with the two-card port |
 | 2 | GLM-4.7-Flash, UD-Q4_K_XL | 53.9 | new kernels: its attention is compressed (MLA) |
 | done | Nemotron-Labs-Dory2.0-4B, 2 loops | 30.0 | 0.7.0, [`engine-small`](SMALL_ENGINE.md#dory-20-more-loops-for-hard-work-fewer-for-easy-work): loops chosen by each request |
+| done | Nanbeige4.3-3B, Q8_0 | 33.3 | 0.9.0, [`engine-small`](SMALL_ENGINE.md#nanbeige43-the-same-layers-twice): six chats at a time, where llama.cpp runs out of memory |
 | done | MiniCPM5-15B-A2.5B, Q4_K_M | 71.3 | 0.7.0, [`engine-small`](SMALL_ENGINE.md): several chats at a time |
 | 3 | LFM2.5-24B-A2B, UD-Q5_K_XL | 74.2 | new kernels: short convolutions. Read its licence first |
 
@@ -97,7 +98,8 @@ What `engine-ocr` still needs:
 | `engine-small`: Mellum2.1-12B, LFM2.5-8B, LFM3-1.7B, Spark-X2.6-4B, gemma-4-E4B | measured with llama.cpp only ([small models](SMALL_MODELS.md)) | none of them beat the models that run |
 | `engine-small`: Dory 2.0 drafting for itself with one loop | NVIDIA does it; here one loop takes 45% of the time of four, so the gain is small: an estimate, not tried | not worked on |
 | `engine-small`: pictures | the Qwen3.5 models can see | **done** in 0.8.0 for the 2B and the 4B ([how](SMALL_ENGINE.md#pictures)); the eyes of the 9B are wider |
-| `engine-small`: Nanbeige4.3-3B | 12 of 12 searches with llama.cpp, 113 s each, one at a time; 176 KiB a position, so six searches together do not fit | being ported, with keys in 8 bits: about half the memory. Written, not yet run on a card |
+| `engine-small`: Nanbeige4.3-3B | 12 of 12 searches with llama.cpp, but one at a time: six together do not fit | **done** in 0.9.0, with keys in 8 bits: six at a time, 32 right of 36 in three rounds ([how](SMALL_ENGINE.md#nanbeige43-the-same-layers-twice)) |
+| `engine-small`: Nanbeige4.3-3B reading faster | half of the reading time is attention over its 44 sets of keys: 42.8 ms a chunk and layer with 17,000 tokens | not worked on |
 | `engine-small`: Inkling-2-Mini (26 billion parameters, experts) | tried on one P40 with [Scream-P100](https://github.com/Megla123/Scream-P100)'s engine for it: Python 33.7 tokens/s, one chat at a time, 32,768 positions, 17.1 GiB. With reasoning 44 of 50 small jobs, 7 of 8 renames in code among them, and 11 of 12 searches in 417 s | no port planned: the 4B models here are quicker and serve six chats |
 | `engine-small`: keys in 8 bits for Ling-3.0-tiny and Dory 2.0 | half the memory for what was read, as the others have | not worked on |
 | `engine-small`: MiniCPM5-15B reads long prompts as fast as with keys in 16 bits | 130,000 tokens at 352 tokens/s, they were 422 in 0.7.0 | not solved |

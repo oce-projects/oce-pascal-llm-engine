@@ -1,8 +1,8 @@
-// small.cu: engine-small 0.6.2 (1 Jan 2027), small models on one Tesla P40 for several chats at a time: they write together, and the weights are read once for
+// small.cu: engine-small 0.7.0 (2 Jan 2027), small models on one Tesla P40 for several chats at a time: they write together, and the weights are read once for
 // all of them; a prompt is read in chunks between the steps. What a chat has read is kept (its state in the computer's memory, its keys on the card), so a
 // turn reads only what is new, and chats that begin with the same text share it. Built for one model: Ling-3.0-tiny, with SM_QWEN the small
 // Qwen3.5 (4: the 4B and FrogNano-4B; 2: the 2B), all of them in Q8_0, with SM_MINICPM5 MiniCPM5-15B-A2.5B in Q4_K_M, or
-// with SM_DORY Nemotron-Labs-Dory2.0-4B, whose middle layers are gone through 1 to 4 times, as each chat asks.
+// with SM_DORY Nemotron-Labs-Dory2.0-4B, whose middle layers are gone through 1 to 4 times, as each chat asks, or with SM_NANBEIGE Nanbeige4.3-3B.
 //   small --serve --model FILE.gguf [--slots 6] [--context 131072] [--pool TOKENS]
 //     with --eyes MMPROJ.gguf [--sight 2048: the tokens of the largest picture], a model of the Qwen3.5 family sees pictures; --look FILE WIDTH HEIGHT OUT: a check,
 //     the numbers of a picture's tokens (raw RGB bytes in, 32-bit floats out)
@@ -34,6 +34,8 @@
 #include "minicpm_model.hpp"
 #elif defined SM_DORY
 #include "dory_model.hpp"
+#elif defined SM_NANBEIGE
+#include "nanbeige_model.hpp"
 #else
 #include "ling_model.hpp"
 #endif
@@ -125,7 +127,7 @@ public:
         for (int i = pool_pages - 1; i >= 0; --i) freep.push_back(i);
         chats.resize((size_t) slots);
         max_snaps = std::max(2, env_i("SM_SNAPS", CST > (8u << 20) ? 32 : 64));
-        fprintf(stderr, "small 0.6.2: %s, %d chats, %d positions each, room for %d in all; %.0f MiB on the card; ready in %.1f s\n", NAME, slots, ctx, positions(), used / 1048576., ms(t0) / 1000);
+        fprintf(stderr, "small 0.7.0: %s, %d chats, %d positions each, room for %d in all; %.0f MiB on the card; ready in %.1f s\n", NAME, slots, ctx, positions(), used / 1048576., ms(t0) / 1000);
     }
 
     int positions() const { return pool_pages / Model::per(2) * PG; }   // in all; of a model that loops, with two loops

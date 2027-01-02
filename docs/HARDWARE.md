@@ -25,6 +25,7 @@ Memory is what the engine took on each card, other programs taken off. It includ
 | one P40 | FrogNano-4B, 8 bits, six chats at a time | 137.0 | 15.5 |
 | one P40 | MiniCPM5-15B, 4 bits, six chats at a time | 102.3 | 15.5 |
 | one P40 | Dory 2.0-4B, 2 loops, 8 bits, six chats at a time | 54.4 | 15.2 |
+| one P40 | Nanbeige4.3-3B, 8 bits, six chats at a time | 43.0 | 15.8 |
 | one P40 | Unlimited-OCR-2, reading pages | [0.44 to 3.3 s a page](OCR.md) | 12.3 |
 | two P40 | Qwen3.6-35B-A3B, 8 bits | 225 | 21.5 + 21.5 |
 | two P40 | Groot-19B-A3B, 8 bits | 196.4 | 13.2 + 13.2 |

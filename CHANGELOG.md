@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.9.0 - 2027-01-02
+
+**A tenth small model, ported because llama.cpp could not run it for several chats.** `engine-small` 0.7.0, its server 0.8.0; the other engines are those of 0.8.4.
+
+- **Nanbeige4.3-3B on `engine-small`**: six chats at a time on one P40, 184.1 tokens/s in all (llama.cpp 132.4). Python at 43.0 tokens/s instead of 33.3, a file edited at 89.9 instead of 30.3, and six agents
+  that read 7,500 tokens each are served in 70.2 s instead of 317.7. Six searches through code at once ran out of memory with llama.cpp: here they run. [More](docs/SMALL_ENGINE.md#nanbeige43-the-same-layers-twice)
+- **Its searches, three rounds: 10, 12 and 10 right of 12.** The 12 of 12 of 0.8.2, one round with llama.cpp, was luck in part. It is as good as MiniCPM5-15B, within chance, and takes longer.
+- **The same model as llama.cpp's**: perplexity 5.5882 against 5.5748, and 11.0340 against 11.0242 in longer windows. Keys and values are in 8 bits: about half the memory.
+- **The server reads tokenizers of SentencePiece's kind** too, with the same tokens as the original on the 7 texts tried.
+- **Error found before it came out**: the new kernel for writing missed an exchange between threads and wrote nonsense, while reading was right. The check that shows it is now done for every new model. [More](docs/SMALL_ENGINE.md#errors-made-on-the-way)
+- **The older models**: the code for the card is the same, kernel by kernel, 441 of 441. Qwen3.5-2B, FrogNano-4B, Ling-3.0-tiny, MiniCPM5-15B and Dory 2.0 were run again
+  with the new server: the same words as before, at the same speed within 2% or faster.
+- **Known limits:** tried on one Tesla P40, with files in Q8_0. Five of its six wrong tool answers hold two calls or more where one was asked for, and one rename in code never ended.
+
 ## 0.8.4 - 2027-01-02
 
 **Every Pascal card in one list, with a tick on those tested.** Pages only: every engine and server is that of 0.8.3.

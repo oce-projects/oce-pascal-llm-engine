@@ -1,5 +1,5 @@
-// sm_att.cuh: attention over keys and values kept in whole numbers of 8 bits: what the Qwen3.5 family (qw_kern.cuh) and MiniCPM5 (mc_kern.cuh) share. The model's file
-// gives the shape (QH heads in KVG groups of HPG, VD numbers each), and gate_row(h): where the gates of a head are in a row of the joined product
+// sm_att.cuh: attention over keys and values kept in whole numbers of 8 bits: what the Qwen3.5 family (qw_kern.cuh), MiniCPM5 (mc_kern.cuh) and Nanbeige4.3 (nb_kern.cuh) share. The model's file
+// gives the shape (QH heads in KVG groups of HPG, VD numbers each), and gate_row(h): where the gates of a head are in a row of the joined product (below 0: it has none)
 #pragma once
 #include "sm_kern.cuh"
 
@@ -12,6 +12,26 @@ __device__ __forceinline__ float most(float v) {   // the greatest over a warp
     for (int o = 16; o; o >>= 1) v = fmaxf(v, __shfl_xor_sync(0xffffffffu, v, o));
     return v;
 }
+// the greatest of W numbers a lane over a warp, for 16 of them 16 exchanges instead of 80: lane l has the one of m[l / (32 / W)]
+template <int W, int O>
+struct Most {
+    static __device__ __forceinline__ void run(float* v, int lane) {
+        const bool up = lane & O;
+#pragma unroll
+        for (int i = 0; i < W / 2; ++i) {
+            const float a = v[i], b = v[i + W / 2];
+            v[i] = fmaxf(up ? b : a, __shfl_xor_sync(0xffffffffu, up ? a : b, O));
+        }
+        Most<W / 2, O / 2>::run(v, lane);
+    }
+};
+template <int O>
+struct Most<1, O> {
+    static __device__ __forceinline__ void run(float* v, int) {   // one number left: the exchanges that are still to do (for 16 numbers one, for 8 two)
+#pragma unroll
+        for (int o = O; o; o >>= 1) v[0] = fmaxf(v[0], __shfl_xor_sync(0xffffffffu, v[0], o));
+    }
+};
 // Sixteen products of bytes added to a, whose bits are those of 1.5 x 2^23 plus a whole number: up to 32 of them stay exact
 __device__ __forceinline__ int dot16(const uint4 w, const uint4 x, int a) {
     return __dp4a((int) w.w, (int) x.w, __dp4a((int) w.z, (int) x.z, __dp4a((int) w.y, (int) x.y, __dp4a((int) w.x, (int) x.x, a))));
@@ -23,7 +43,7 @@ constexpr int ZERO8 = 0x4B400000;   // 1.5 x 2^23 = 12582912
 template <int TL>
 __global__ void __launch_bounds__(128, 3) k_gq_read(const int8_t* __restrict__ Q, const float* __restrict__ Qd, const __half* __restrict__ pool, const int* __restrict__ pg, int n, int pos,
                                                     const float* __restrict__ p, float* __restrict__ o) {
-    constexpr int TQ = 8 * TL, TOK = TQ / HPG, RL = 4, HV = VD / 128, DH = 128 / 16, XQ = TQ * (VD / 16) / 128;   // HV: halves; DH: numbers a thread adds up, a half
+    constexpr int TQ = 8 * TL, TOK = TQ / HPG, RL = 4, HV = VD / 128, DH = 128 / 16, XQ = (TQ * (VD / 16) + 127) / 128;   // HV: halves; DH: numbers a thread adds up, a half
     constexpr float NO = -1e30f;
     __shared__ uint4 qs[TQ][VD / 16], ws[512], es[TQ][4];
     __shared__ float4 qd[TQ][HV], kd[64];
@@ -32,7 +52,7 @@ __global__ void __launch_bounds__(128, 3) k_gq_read(const int8_t* __restrict__ Q
     const int tid = threadIdx.x, ni = tid & 15, ti = tid >> 4, g = blockIdx.y, t0 = blockIdx.x * TOK, last = pos + min(t0 + TOK, n) - 1;
     auto at_q = [&](int r) { return (size_t) min(t0 + r / HPG, n - 1) * QH + g * HPG + r % HPG; };
 #pragma unroll
-    for (int j = 0; j < XQ; ++j) { const int u = tid + 128 * j, r = u / (VD / 16), c = u % (VD / 16); qs[r][c] = __ldg((const uint4*) (Q + at_q(r) * VD) + c); }
+    for (int j = 0; j < XQ; ++j) { const int u = tid + 128 * j, r = u / (VD / 16), c = u % (VD / 16); if (TQ * (VD / 16) % 128 == 0 || r < TQ) qs[r][c] = __ldg((const uint4*) (Q + at_q(r) * VD) + c); }
     if (tid < TQ * HV) qd[tid / HV][tid % HV] = __ldg((const float4*) (Qd + at_q(tid / HV) * (VD / 32)) + tid % HV);
     uint4 b4[4];
     float4 kdn = make_float4(0.f, 0.f, 0.f, 0.f);
@@ -186,7 +206,8 @@ __global__ void __launch_bounds__(128, 3) k_gq_read(const int8_t* __restrict__ Q
 #pragma unroll
         for (int d = 0; d < HV * DH; ++d) {
             const int c = ni + 16 * d;
-            o[((size_t) t * QH + hd) * VD + c] = O[i][d] * z * sigm(p[(size_t) t * RATT + gate_row(hd) + c]);
+            if constexpr (gate_row(0) < 0) o[((size_t) t * QH + hd) * VD + c] = O[i][d] * z;
+            else o[((size_t) t * QH + hd) * VD + c] = O[i][d] * z * sigm(p[(size_t) t * RATT + gate_row(hd) + c]);
         }
     }
 }

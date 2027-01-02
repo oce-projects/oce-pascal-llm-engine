@@ -23,6 +23,7 @@ encoder on the second card ([how](OCR.md#pictures-for-qwen4)). All the others re
 | **Ling-3.0-tiny**, Q8_0, one card | experts | `engine-small` | 95.5 | **168.1** | not run |
 | **MiniCPM5-15B**, Q4_K_M, one card | experts | `engine-small` | 72.3 | **102.3** | not run |
 | **FrogNano-4B**, Q8_0, one card | dense | `engine-small` | 49.4 | **137.0** | not run |
+| **Nanbeige4.3-3B**, Q8_0, one card | dense, its layers run twice | `engine-small` | 33.3 | **43.0** | not run |
 | **Dory 2.0-4B, 2 loops**, NVIDIA's 16 bits cut to 8, one card | dense, looped | `engine-small` | 30.0 | **54.4** | not run |
 | **Qwen3.5-4B**, Q8_0, one card | dense | `engine-small` | 49.6 | **141.4** | not run |
 | **Qwen3.8-27B**, Q8_0, two cards | dense | `engine-dense` | - | **57.4** | not run |

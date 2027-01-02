@@ -1624,7 +1624,7 @@
    "positions": 57344,
    "chats": 6,
    "pool": 57344,
-   "note": "its small jobs and searches were done with reasoning, at most 4,096 tokens of it, one at a time: six searches together filled the 57,344 positions that fit on the card, and all stopped with an error. Only the first two kinds of small jobs are done."
+   "note": "its small jobs and searches were done with reasoning, at most 4,096 tokens of it, one at a time: six searches together filled the 57,344 positions that fit on the card, and all stopped with an error. Of the small jobs only the first two kinds were done, one in two."
   },
   {
    "id": "mellum-12b-llama",
@@ -2343,6 +2343,111 @@
    "note": "its small jobs were done with reasoning, at most 4,096 tokens of it. It puts Chinese, Korean and Russian words in Italian answers, on llama.cpp too."
   },
   {
+   "id": "nanbeige-3b-small",
+   "model": "nanbeige-3b",
+   "engine": "engine-small",
+   "version": "0.7.0",
+   "file": "Q8_0",
+   "speed": {
+    "write": {
+     "python": 43.1,
+     "italian": 39.8,
+     "javascript": 46.0,
+     "edit": 102.3
+    },
+    "read": [
+     [
+      2314,
+      1229.9,
+      1.9
+     ],
+     [
+      11262,
+      753.4,
+      14.96
+     ]
+    ]
+   },
+   "together": {
+    "1": 39.9,
+    "2": 76.8,
+    "4": 141.5,
+    "6": 184.1
+   },
+   "agents": {
+    "1": 17.57,
+    "2": 29.59,
+    "4": 51.77,
+    "6": 70.18
+   },
+   "tasks": {
+    "extract": [
+     19,
+     24,
+     827.9
+    ],
+    "classify": [
+     24,
+     24,
+     17.5
+    ],
+    "rename": [
+     10,
+     16,
+     806.0
+    ],
+    "tools": [
+     14,
+     20,
+     30.6
+    ],
+    "translate": [
+     12,
+     12,
+     28.9
+    ]
+   },
+   "explore_think": {
+    "right": 10,
+    "value": 10,
+    "of": 12,
+    "s": 710.9
+   },
+   "bench": {
+    "write": {
+     "python": 43.0,
+     "italian": 40.1,
+     "javascript": 46.2,
+     "thinking": 42.3,
+     "edit": 89.9
+    },
+    "read": [
+     [
+      17708,
+      586.6,
+      30.19,
+      true
+     ],
+     [
+      64112,
+      225.8,
+      283.96,
+      true
+     ]
+    ],
+    "turn_first_s": 12.61,
+    "json_valid": [
+     12,
+     12
+    ]
+   },
+   "memory": 16219,
+   "positions": 131072,
+   "chats": 6,
+   "pool": 129024,
+   "note": "its small jobs were done with reasoning, at most 4,096 tokens of it. One rename in code of the sixteen never ended: its reply filled all the room it had, 27,000 tokens. Five of the six wrong tool answers hold two calls or more, where one was asked for."
+  },
+  {
    "id": "frognano-4b-dense",
    "model": "frognano-4b",
    "engine": "engine-dense",
@@ -2965,8 +3070,8 @@
   "- **The most reliable is MiniCPM5-15B-A2.5B.** Thinking, it found 11 of 12 values in a large repository; all its small jobs were right, but for the renames in code.",
   "- **The quickest with experts is Ling-3.0-tiny**, the quickest of all Qwen3.5-2B, which sorts messages and fills in fields less well.",
   "- **FrogNano-4B, OpenFrogNano-4B, OCC-4B and Qwen3.5-4B** stand between: almost every small job right, half of the searches or more. FrogNano searches best: 8 to 11 right of 12 in four rounds, thinking.",
-  "- **Nanbeige4.3-3B found 12 of 12**, the only one to do so, but in one round and one search at a time, 113 s each: with llama.cpp six together run out of memory. It fills in fields less well, 8 of 12.",
-  "- **None of them can rename safely in code**: 8 right of 16 at best.",
+  "- **Nanbeige4.3-3B searches as well as MiniCPM5-15B, and takes longer**: 32 right of 36 in three rounds on `engine-small`, 12 of 12 in one with llama.cpp. It renames best, 10 of 16; it calls two tools where one is asked for.",
+  "- **None of them can rename safely in code**: 10 right of 16 at best.",
   "- **A bigger model still does better.** Qwen4-35B-A3B on two cards found 12 of 12 in 59 seconds, in the same test.",
   "",
   "How `engine-small` works and how to start it: [its page](SMALL_ENGINE.md)."
@@ -2983,6 +3088,16 @@
   "| `engine-small` | 6, 9, 10, 8 | 8.3 |",
   "",
   "The difference is within chance (Fisher's exact test, p = 0.63). **Read a distance of two or three answers in the table as none.**",
+  "",
+  "With reasoning, on `engine-small`, two rounds or more:",
+  "",
+  "| Model | Searches | Right | Wrong | No answer |",
+  "|---|---:|---:|---:|---:|",
+  "| MiniCPM5-15B | 24 | 21 | 0 | 3 |",
+  "| Nanbeige4.3-3B | 36 | 32 | 2 | 2 |",
+  "| FrogNano-4B | 48 | 38 | 9 | 1 |",
+  "",
+  "In the number of right answers the three differ by chance (Nanbeige against MiniCPM5 p = 1.00, against FrogNano p = 0.38). **No answer is better than a wrong one**: it can be seen.",
   "",
   "## How they were tested",
   "",

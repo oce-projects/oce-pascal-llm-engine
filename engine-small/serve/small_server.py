@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""small_server.py 0.7.0 - the OpenAI chat API of engine-small, for several conversations at a time: the model's own chat template, the reply taken apart
+"""small_server.py 0.8.0 - the OpenAI chat API of engine-small, for several conversations at a time: the model's own chat template, the reply taken apart
 (reasoning, text, tool calls), streaming, replies held to a JSON Schema, pictures.
 
   small_server.py --engine ENGINE --model MODEL.gguf --tok DIR [--ctx N] [--slots K] [--pool TOKENS] [--words FILE] [--eyes MMPROJ.gguf [--sight TOKENS]] [--host H] [--port P] [--alias NAME]
       DIR: tokenizer.json and chat_template.jinja of the model, from its page on Hugging Face. The template says which family it is: Ling-3.0-tiny,
-      the small models of Qwen3.5 (Qwen3.5-2B and 4B, FrogNano-4B), MiniCPM5-15B-A2.5B, or Nemotron-Labs-Dory2.0-4B
+      the small models of Qwen3.5 (Qwen3.5-2B and 4B, FrogNano-4B), MiniCPM5-15B-A2.5B, Nemotron-Labs-Dory2.0-4B, or Nanbeige4.3-3B
       --words: the words the draft layer may say (Qwen3.5 family; engine/data/draft_vocab_sl.bin when it is there; "" for none)
       --eyes: the part that sees pictures (Qwen3.5 family, its mmproj file): an image_url with data:image/...;base64,... in a message. --sight: the tokens of the largest one
       (2048, as 1920 x 1088 points; larger ones are made smaller). Needs Pillow
@@ -39,7 +39,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import jinja2
 from jinja2.sandbox import ImmutableSandboxedEnvironment
-from tokenizers import Tokenizer
+from tokenizers import Tokenizer, pre_tokenizers
 
 from shape import Shape, text_of as whole_text
 
@@ -60,7 +60,7 @@ P.add_argument("--check", action="store_true")
 A = P.parse_args()
 TEMPLATE = open(os.path.join(A.tok, "chat_template.jinja"), encoding="utf-8").read()
 MINI = '<function name=' in TEMPLATE             # MiniCPM5: <function name="f"><param name="k">value</param></function>
-QWEN = "<|im_start|>" in TEMPLATE and not MINI   # and Nemotron, which writes its calls the same way
+QWEN = "<|im_start|>" in TEMPLATE and not MINI   # and Nemotron and Nanbeige, which write their calls the same way
 NEMO = QWEN and "truncate_history_thinking" in TEMPLATE
 A.alias = A.alias or re.sub(r"-Q\d.*$|\.gguf$", "", os.path.basename(A.model)).lower()
 ENV = lambda k, d: os.environ.get("SM_" + k, d)
@@ -80,6 +80,9 @@ ENOUGH = "\n\nConsidering the limited time by the user, I have to give the solut
 
 # ------------------------------------------------------------------ tokens
 TOK = Tokenizer.from_file(os.path.join(A.tok, "tokenizer.json"))
+PIECES = TOK.token_to_id("<0x0A>") is not None   # SentencePiece's kind (Nanbeige): a space is a "▁", a byte without a token of its own is <0xHH>
+if PIECES:   # no space put before a text: what ids_of cuts is never the start of one
+    TOK.pre_tokenizer = pre_tokenizers.Metaspace(replacement="▁", prepend_scheme="never", split=False)
 NEW = hasattr(TOK, "compile")   # tokenizers 1.0: an object of its own cuts the text, and how to treat special names is said at every call
 TOK = TOK.compile() if NEW else TOK
 WORDS_ADDED = TOK.added_tokens if NEW else TOK.get_added_tokens_decoder()
@@ -127,6 +130,8 @@ def token_bytes(i):
     if i in NAMES:
         return NAMES[i].encode()
     t = TOK.id_to_token(i)
+    if PIECES and t is not None:
+        return bytes([int(t[3:5], 16)]) if re.fullmatch(r"<0x[0-9A-F]{2}>", t) else t.replace("▁", " ").encode()
     return b"" if t is None else bytes(BYTEDEC[c] for c in t)
 
 

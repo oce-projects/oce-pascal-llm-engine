@@ -61,23 +61,6 @@ __global__ void __launch_bounds__(VD) k_mq_in(const float* __restrict__ p, const
     P[OV + ((size_t) (key >> 5) * VD + i) * 32 + (key & 31)] = (int8_t) (sc > 0.f ? max(-127, min(127, __float2int_rn(x / sc))) : 0);
     if (i == 0) ((__half*) (P + OVS))[key] = h;
 }
-// the greatest of 16 numbers a lane over a warp, 16 exchanges instead of 80: lane l has the one of m[l / 2]
-template <int W, int O>
-struct Most {
-    static __device__ __forceinline__ void run(float* v, int lane) {
-        const bool up = lane & O;
-#pragma unroll
-        for (int i = 0; i < W / 2; ++i) {
-            const float a = v[i], b = v[i + W / 2];
-            v[i] = fmaxf(up ? b : a, __shfl_xor_sync(0xffffffffu, up ? a : b, O));
-        }
-        Most<W / 2, O / 2>::run(v, lane);
-    }
-};
-template <int O>
-struct Most<1, O> {
-    static __device__ __forceinline__ void run(float* v, int) { v[0] = fmaxf(v[0], __shfl_xor_sync(0xffffffffu, v[0], O)); }
-};
 // writing: 256 keys for the 16 heads of a group: the values' sum by the weights e^(score - the best here) a [job][head][128], the weights' sum su and the best score mx
 // [job][head]. Scores: a thread has a key whole. Weights: whole numbers up to 127 a tile of 32 keys, the scale of the key's value in them; what they round to is what
 // is added up in su. Sums: a thread has a number of all the values, for 8 of the heads. Grid (KVG, jobs)

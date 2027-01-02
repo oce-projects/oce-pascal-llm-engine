@@ -13,7 +13,10 @@ using pas::q8f;
 using pas::wsum;
 constexpr int MAXB = 8, AKEYS = 256;                                                 // tokens of a step of writing; keys a block of attention
 constexpr int JT = N % 768 == 0 ? 768 : N % 1024 == 0 ? 1024 : 640, JP = N / JT;       // threads and passes over a token's state
-constexpr float EPS = 1e-6f;
+#ifndef SM_EPS
+#define SM_EPS 1e-6f
+#endif
+constexpr float EPS = SM_EPS;   // the norms' least
 static_assert(JT * JP == N && N % 128 == 0, "small: shape");
 
 struct Tok { int chat, pos, j, page, rt, rh, rw; };   // a token of the step: its chat's place, its position, its number in its segment, the page of its key; where it turns to: time, row, column (a picture's token; the three are one for a word)

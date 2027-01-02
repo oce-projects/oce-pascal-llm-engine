@@ -8,8 +8,8 @@ on one machine, with four speech programs asleep on the same card. The rows with
 - **The most reliable is MiniCPM5-15B-A2.5B.** Thinking, it found 11 of 12 values in a large repository; all its small jobs were right, but for the renames in code.
 - **The quickest with experts is Ling-3.0-tiny**, the quickest of all Qwen3.5-2B, which sorts messages and fills in fields less well.
 - **FrogNano-4B, OpenFrogNano-4B, OCC-4B and Qwen3.5-4B** stand between: almost every small job right, half of the searches or more. FrogNano searches best: 8 to 11 right of 12 in four rounds, thinking.
-- **Nanbeige4.3-3B found 12 of 12**, the only one to do so, but in one round and one search at a time, 113 s each: with llama.cpp six together run out of memory. It fills in fields less well, 8 of 12.
-- **None of them can rename safely in code**: 8 right of 16 at best.
+- **Nanbeige4.3-3B searches as well as MiniCPM5-15B, and takes longer**: 32 right of 36 in three rounds on `engine-small`, 12 of 12 in one with llama.cpp. It renames best, 10 of 16; it calls two tools where one is asked for.
+- **None of them can rename safely in code**: 10 right of 16 at best.
 - **A bigger model still does better.** Qwen4-35B-A3B on two cards found 12 of 12 in 59 seconds, in the same test.
 
 How `engine-small` works and how to start it: [its page](SMALL_ENGINE.md).
@@ -63,6 +63,7 @@ Tokens a second, temperature 0.
 | gemma-4-E4B-it, Q8_0 | 41.1 | 41.2 | 41.3 | 39.7 |
 | Spark-X2.6-4B, Q8_0 | 47.2 | 45.4 | 43.7 | 44.2 |
 | Nanbeige4.3-3B, Q8_0 | 33.3 | 33.4 | 33.0 | 30.3 |
+| Nanbeige4.3-3B, Q8_0, **engine-small** | 43.0 | 46.2 | 40.1 | 89.9 |
 | Mellum2.1-12B-A2.5B-Instruct, Q8_0 | 77.0 | 77.1 | 76.1 | 72.2 |
 | MiniCPM5-15B-A2.5B, Q4_K_M | 72.3 | 72.3 | 72.3 | 69.2 |
 | MiniCPM5-15B-A2.5B, Q4_K_M, **engine-small** | 102.3 | 110.2 | 101.4 | 215.8 |
@@ -95,6 +96,7 @@ Tokens a second; between brackets the seconds before the first word. The same te
 | gemma-4-E4B-it, Q8_0 | 1,676 (10.5 s) | 833 (76.5 s) | - | 3.53 |
 | Spark-X2.6-4B, Q8_0 | 1,079 (15.9 s) | 595 (103.6 s) | 339 (397.3 s) | 4.95 |
 | Nanbeige4.3-3B, Q8_0 | 389 (45.5 s) | - | - | 20.54 |
+| Nanbeige4.3-3B, Q8_0, **engine-small** | 587 (30.2 s) | 226 (284.0 s) | - | 12.61 |
 | Mellum2.1-12B-A2.5B-Instruct, Q8_0 | 1,522 (11.7 s) | - | - | 3.53 |
 | MiniCPM5-15B-A2.5B, Q4_K_M | 880 (18.0 s) | 348 (157.9 s) | - | 6.98 |
 | MiniCPM5-15B-A2.5B, Q4_K_M, **engine-small** | 1,567 (10.1 s) | 699 (78.5 s) | 352 (349.8 s) | 3.73 |
@@ -129,6 +131,7 @@ Writing only, 400 tokens each: tokens a second of all the chats together.
 | gemma-4-E4B-it, Q8_0 | 40.2 | 73.5 | 120.5 | 146.9 |
 | Spark-X2.6-4B, Q8_0 | 51.7 | 97.4 | 165.3 | 214.5 |
 | Nanbeige4.3-3B, Q8_0 | 31.8 | 64.1 | 106.9 | 132.4 |
+| Nanbeige4.3-3B, Q8_0, **engine-small** | 39.9 | 76.8 | 141.5 | 184.1 |
 | Mellum2.1-12B-A2.5B-Instruct, Q8_0 | 74.7 | 110.3 | 138.6 | 185.7 |
 | MiniCPM5-15B-A2.5B, Q4_K_M | 67.6 | 117.7 | 159.5 | 187.4 |
 | MiniCPM5-15B-A2.5B, Q4_K_M, **engine-small** | 100.0 | 154.9 | 234.8 | 286.9 |
@@ -160,6 +163,7 @@ Each chat with about 7,000 tokens of its own to read and 300 to write: seconds u
 | gemma-4-E4B-it, Q8_0 | 14.9 | 21.4 | 42.4 | 66.5 |
 | Spark-X2.6-4B, Q8_0 | 15.5 | 24.9 | 53.1 | 81.8 |
 | Nanbeige4.3-3B, Q8_0 | 24.1 | 57.7 | 167.0 | 317.7 |
+| Nanbeige4.3-3B, Q8_0, **engine-small** | 17.6 | 29.6 | 51.8 | 70.2 |
 | Mellum2.1-12B-A2.5B-Instruct, Q8_0 | 10.2 | 21.0 | 45.5 | 72.2 |
 | MiniCPM5-15B-A2.5B, Q4_K_M | 10.3 | 22.4 | 60.7 | 113.2 |
 | MiniCPM5-15B-A2.5B, Q4_K_M, **engine-small** | 6.4 | 11.2 | 19.5 | 26.8 |
@@ -193,6 +197,7 @@ Right answers, checked by a program.
 | gemma-4-E4B-it, Q8_0 | 24 of 24 | 23 of 24 | 7 of 16 | 19 of 20 | 12 of 12 |
 | Spark-X2.6-4B, Q8_0 | 0 of 24 | 18 of 24 | 4 of 16 | 11 of 20 | 12 of 12 |
 | Nanbeige4.3-3B, Q8_0 | 8 of 12 | 12 of 12 | - | - | - |
+| Nanbeige4.3-3B, Q8_0, **engine-small** | 19 of 24 | 24 of 24 | 10 of 16 | 14 of 20 | 12 of 12 |
 | Mellum2.1-12B-A2.5B-Instruct, Q8_0 | 4 of 24 | 22 of 24 | 4 of 16 | 18 of 20 | 12 of 12 |
 | MiniCPM5-15B-A2.5B, Q4_K_M | 24 of 24 | 24 of 24 | 3 of 16 | 20 of 20 | 12 of 12 |
 | MiniCPM5-15B-A2.5B, Q4_K_M, **engine-small** | 24 of 24 | 24 of 24 | 3 of 16 | 20 of 20 | 12 of 12 |
@@ -238,6 +243,7 @@ Twelve questions whose answer is one value in one file (a limit, a default, a na
 | Spark-X2.6-4B, Q8_0 | 1 of 12 | 3 of 12 | 176 |
 | Spark-X2.6-4B, Q8_0, thinking | 7 of 12 | 8 of 12 | 1,005 |
 | Nanbeige4.3-3B, Q8_0, thinking | 12 of 12 | 12 of 12 | 1,359 |
+| Nanbeige4.3-3B, Q8_0, **engine-small**, thinking | 10 of 12 | 10 of 12 | 711 |
 | Mellum2.1-12B-A2.5B-Instruct, Q8_0 | 3 of 12 | 5 of 12 | 123 |
 | Mellum2.1-12B-A2.5B-Instruct, Q8_0, thinking | 3 of 12 | 4 of 12 | 151 |
 | MiniCPM5-15B-A2.5B, Q4_K_M | 10 of 12 | 10 of 12 | 312 |
@@ -271,6 +277,7 @@ Twelve questions whose answer is one value in one file (a limit, a default, a na
 | gemma-4-E4B-it, Q8_0 | 131,072 | 6 | 8,384 |
 | Spark-X2.6-4B, Q8_0 | 131,072 | 6 | 10,414 |
 | Nanbeige4.3-3B, Q8_0 | 57,344 | 6 | 14,366 |
+| Nanbeige4.3-3B, Q8_0, **engine-small** | 131,072 | 6 | 16,219 |
 | Mellum2.1-12B-A2.5B-Instruct, Q8_0 | 65,536 | 6 | 14,224 |
 | MiniCPM5-15B-A2.5B, Q4_K_M | 131,072 | 6 | 13,900 |
 | MiniCPM5-15B-A2.5B, Q4_K_M, **engine-small** | 131,072 | 6 | 15,898 |
@@ -289,7 +296,8 @@ Twelve questions whose answer is one value in one file (a limit, a default, a na
 - **Holo-3.1-9B, Q8_0, engine-small:** its small jobs were done with reasoning, at most 4,096 tokens of it. It puts Chinese, Korean and Russian words in Italian answers, on llama.cpp too.
 - **LFM2.5-8B-A1B, Q8_0:** it reasons before every answer: all its small jobs and searches were done with reasoning on, at most 4,096 tokens of it.
 - **Spark-X2.6-4B, Q8_0:** its reasoning, where it was on, was set to low effort.
-- **Nanbeige4.3-3B, Q8_0:** its small jobs and searches were done with reasoning, at most 4,096 tokens of it, one at a time: six searches together filled the 57,344 positions that fit on the card, and all stopped with an error. Only the first two kinds of small jobs are done.
+- **Nanbeige4.3-3B, Q8_0:** its small jobs and searches were done with reasoning, at most 4,096 tokens of it, one at a time: six searches together filled the 57,344 positions that fit on the card, and all stopped with an error. Of the small jobs only the first two kinds were done, one in two.
+- **Nanbeige4.3-3B, Q8_0, engine-small:** its small jobs were done with reasoning, at most 4,096 tokens of it. One rename in code of the sixteen never ended: its reply filled all the room it had, 27,000 tokens. Five of the six wrong tool answers hold two calls or more, where one was asked for.
 - **MiniCPM5-15B-A2.5B, Q4_K_M:** a file of 4 bits: with 8 it does not fit beside the other programs on the card. Its searches were done one at a time: six together, in one shared context, wrote less than a word a second each.
 - **MiniCPM5-15B-A2.5B, Q4_K_M, engine-small:** speeds of 0.6.0; its small jobs and its searches were done with 0.4.0. 62 of its 81 expert matrices stay in the file's 4-bit numbers, the rest goes to 8 bits; the speech programs were on the card.
 - **Nemotron-Labs-Dory2.0-4B, Q8_0, llama.cpp, NVIDIA's branch:** with 2 loops; NVIDIA's branch of llama.cpp: the main one does not know this model yet.
@@ -306,6 +314,16 @@ Twelve questions are few. MiniCPM5-15B, without reasoning, did them again with w
 | `engine-small` | 6, 9, 10, 8 | 8.3 |
 
 The difference is within chance (Fisher's exact test, p = 0.63). **Read a distance of two or three answers in the table as none.**
+
+With reasoning, on `engine-small`, two rounds or more:
+
+| Model | Searches | Right | Wrong | No answer |
+|---|---:|---:|---:|---:|
+| MiniCPM5-15B | 24 | 21 | 0 | 3 |
+| Nanbeige4.3-3B | 36 | 32 | 2 | 2 |
+| FrogNano-4B | 48 | 38 | 9 | 1 |
+
+In the number of right answers the three differ by chance (Nanbeige against MiniCPM5 p = 1.00, against FrogNano p = 0.38). **No answer is better than a wrong one**: it can be seen.
 
 ## How they were tested
 

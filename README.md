@@ -3,12 +3,12 @@
 [![Buy me a coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-d9342b?logo=buymeacoffee&logoColor=white)](https://buymeacoffee.com/oscarcontatoengineering)
 [![Donate via PayPal](https://img.shields.io/badge/Donate%20via%20PayPal-0070ba?logo=paypal&logoColor=white)](https://www.paypal.biz/OSCARCONTATO94)
 
-![Version](https://img.shields.io/badge/version-0.8.4-blue)
+![Version](https://img.shields.io/badge/version-0.9.0-blue)
 ![CUDA](https://img.shields.io/badge/CUDA-12.x-76b900)
 ![License](https://img.shields.io/badge/license-Apache%202.0-green)
 
 LLM inference engines for NVIDIA **Pascal** cards. They give old Tesla P40 cards the speed that general engines leave on the table: **1.2 to 4.2 times
-llama.cpp** while writing code, on the same cards. Seventeen setups run, from one card to three, behind an OpenAI-compatible API. Six of them are
+llama.cpp** while writing code, on the same cards. Eighteen setups run, from one card to three, behind an OpenAI-compatible API. Seven of them are
 **small helpers, up to eight conversations at the same time on one card**. One more **reads PDFs and pictures of pages**.
 
 > **Help wanted: <!-- CARDS -->2 of 57<!-- /CARDS --> Pascal cards are tested.** Is yours missing? [See the list](docs/PASCAL_CARDS.md) and [send a benchmark](https://github.com/oce-projects/oce-pascal-llm-engine/issues/3).
@@ -39,6 +39,7 @@ llama.cpp** while writing code, on the same cards. Seventeen setups run, from on
 | **Qwen3.8-27B**, 8 bits | dense | 3 | - | **66.5** | - |
 | **Qwen3.8-27B**, 8 bits | dense | 2 | 9.0 to 9.4 in another test | **57.4** | - |
 | **Dory 2.0-4B, 2 loops**, 8 bits | dense | **1** | 30.0 | **54.4** | 1.8 |
+| **Nanbeige4.3-3B**, 8 bits | dense | **1** | 33.3 | **43.0** | 1.3 |
 
 Tokens per second while writing a Python module, temperature 0, one conversation, **one run each, one machine**. llama.cpp ran without
 speculative drafts, these engines use them where the model has any.
@@ -64,6 +65,7 @@ llama.cpp → **this project**:
 | **Qwen3.5-2B** | 98.3 → **244.9** | 320.4 → **503.5** | 26.8 s → **12.8 s** | 5 of 12, thinking |
 | **Ling-3.0-tiny** | 95.5 → **168.1** | 178.3 → **421.2** | 106.5 s → **14.7 s** | 7 of 12, thinking |
 | **MiniCPM5-15B** | 72.3 → **102.3** | 187.4 → **286.9** | 113.2 s → **26.8 s** | 11 of 12, thinking |
+| **Nanbeige4.3-3B** | 33.3 → **43.0** | 132.4 → **184.1** | 317.7 s → **70.2 s** | 10 of 12, thinking |
 | **Dory 2.0-4B, 2 loops** | 30.0 → **54.4** | 141.4 → **221.6** | 54.3 s → **39.2 s** | 9 of 12, thinking |
 <!-- /HELPERS -->
 
@@ -95,7 +97,7 @@ How to start it, and where it fails: [OCR](docs/OCR.md). Qwen4 can look at pictu
 
 | Cards | State |
 |---|---|
-| One Tesla P40 24 GB | Qwen3.6-35B-A3B, GPT-OSS 20B, Unlimited-OCR-2, and nine small models for several chats at a time, measured |
+| One Tesla P40 24 GB | Qwen3.6-35B-A3B, GPT-OSS 20B, Unlimited-OCR-2, and ten small models for several chats at a time, measured |
 | Two Tesla P40 | most models; Qwen4 in daily use. Runs on [another machine](benchmarks/README.md#numbers-written-in-the-issues) too |
 | Three Tesla P40 | GPT-OSS 120B and Qwen3.8-27B, measured. Qwen4 gains too little from a third card ([why](docs/EXPERIMENTS.md#three-cards)) |
 | Quadro P4200 8 GB, a laptop | Qwen3.5-4B with `engine-small`, [measured](docs/HARDWARE.md#quadro-p4200-8-gb-in-a-laptop) |

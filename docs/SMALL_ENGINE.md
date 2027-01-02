@@ -1,7 +1,7 @@
 # engine-small: several helpers on one card
 
 `engine-small` runs a small model on **one** Tesla P40, for up to **8 conversations at the same time**. It was written for one job: quick helpers that read code,
-call tools and answer a bigger model. Measured on 1 January 2027 on one machine, one run each, with four speech programs asleep on the same card.
+call tools and answer a bigger model. Measured on 1 and 2 January 2027 on one machine, one run each, with four speech programs asleep on the same card.
 
 | Model | Licence | Kind | Program |
 |---|---|---|---|
@@ -13,6 +13,7 @@ call tools and answer a bigger model. Measured on 1 January 2027 on one machine,
 | [Holo-3.1-9B](https://huggingface.co/Hcompany/Holo-3.1-9B) | Apache 2.0 | the shape of Qwen3.5-9B; no draft layer; not advised, [why](SMALL_MODELS.md#notes) | `build/qwen9b` |
 | [Ling-3.0-tiny](https://huggingface.co/inclusionAI/Ling-3.0-tiny) | MIT | experts, 3 layers of 4 recurrent | `build/ling` |
 | [MiniCPM5-15B-A2.5B](https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B) | Apache 2.0 | experts, attention in every layer; a file of 4 bits | `build/minicpm5` |
+| [Nanbeige4.3-3B](https://huggingface.co/Nanbeige/Nanbeige4.3-3B) | Apache 2.0 | dense, attention in every layer; its 22 layers are gone through twice | `build/nanbeige` |
 | [Nemotron-Labs-Dory2.0-4B](https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-GGUF) | OpenMDW 1.1 | dense, 23 recurrent layers and 6 of attention; 24 of its 52 sub-layers can be gone through up to 4 times | `build/dory` |
 
 <!-- SPEED -->
@@ -25,6 +26,7 @@ llama.cpp → **this engine**. Writing, tokens a second:
 | Qwen3.5-2B | 98.3 → **244.9** | 93.4 → **161.6** | 95.1 → **424.3** | 320.4 → **503.5** |
 | Ling-3.0-tiny | 95.5 → **168.1** | 91.3 → **154.1** | 99.4 → **281.4** | 178.3 → **421.2** |
 | MiniCPM5-15B | 72.3 → **102.3** | 72.3 → **101.4** | 69.2 → **215.8** | 187.4 → **286.9** |
+| Nanbeige4.3-3B | 33.3 → **43.0** | 33.0 → **40.1** | 30.3 → **89.9** | 132.4 → **184.1** |
 | Dory 2.0-4B, 2 loops | 30.0 → **54.4** | 29.0 → **49.3** | 30.4 → **153.1** | 141.4 → **221.6** |
 
 Reading, and the work of agents:
@@ -36,6 +38,7 @@ Reading, and the work of agents:
 | Qwen3.5-2B | 3,362 → **4,120** | 1.65 → **1.10** | 26.8 → **12.8** | 37.3 → **22.2** |
 | Ling-3.0-tiny | 1,084 → **3,473** | 7.22 → **1.75** | 106.5 → **14.7** | 290.8 → **49.7** |
 | MiniCPM5-15B | 880 → **1,567** | 6.98 → **3.73** | 113.2 → **26.8** | 312.0 → **142.7** |
+| Nanbeige4.3-3B | 389 → **587** | 20.54 → **12.61** | 317.7 → **70.2** | - → **-** |
 | Dory 2.0-4B, 2 loops | 1,020 → **1,261** | 4.01 → **3.43** | 54.3 → **39.2** | - → **-** |
 <!-- /SPEED -->
 
@@ -62,6 +65,8 @@ The perplexity of one text (this repository's own documents and sources), counte
 | Ling-3.0-tiny | 6 of 8,192 tokens | 4.9318 ± 0.0778 | 4.9622 |
 | MiniCPM5-15B | 8 of 2,048 tokens | 4.2426 ± 0.1113 | 4.2453 |
 | MiniCPM5-15B | 6 of 8,192 tokens | 5.7650 ± 0.0905 | 5.7613 |
+| Nanbeige4.3-3B | 8 of 2,048 tokens | 5.5748 ± 0.1790 | 5.5882 |
+| Nanbeige4.3-3B | 6 of 8,192 tokens | 11.0242 ± 0.2510 | 11.0340 |
 
 **Word by word.** One window of 8,192 tokens, 4,095 words: how far the loss of each word is from that of a prompt read without rounding (`SM_EXACT=1`).
 
@@ -70,12 +75,14 @@ The perplexity of one text (this repository's own documents and sources), counte
 | FrogNano-4B | 0.0190 | 0.0170 |
 | Ling-3.0-tiny | 0.0265 | 0.0287 |
 | MiniCPM5-15B | 0.0433 | 0.0483 |
+| Nanbeige4.3-3B | 0.2285 | 0.1797 |
 
-Both engines round while they read, by about the same amount. MiniCPM5 feels it more than the others: a small change can pick other experts.
+Both engines round while they read, by about the same amount. MiniCPM5 feels it more than the others: a small change can pick other experts. Nanbeige feels it most, with llama.cpp too:
+half of its words move by less than 0.0163 (llama.cpp 0.0228), a few by a great deal. The way without rounding is ours, and has keys in 8 bits as well.
 
-**Its words do not depend on company.** Six different chats together gave the words that each gives alone, 150 of 150, with FrogNano-4B, Qwen3.5-2B, Holo-3.1-9B and Ling-3.0-tiny; drafts change nothing either.
+**Its words do not depend on company.** Six different chats together gave the words that each gives alone, 150 of 150, with FrogNano-4B, Qwen3.5-2B, Holo-3.1-9B, Ling-3.0-tiny and Nanbeige4.3-3B; drafts change nothing either.
 With MiniCPM5 company changes nothing (3 chats, 60 words of 60), but a chat that is taken up again from words already read may go on with other words, because the rounding of a
-piece of text depends on what was read with it.
+piece of text depends on what was read with it. Nanbeige does the same: chats that began with a few words already read for another one went on with other words after 33 to 142 of them.
 
 ## Start it
 
@@ -102,7 +109,7 @@ CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=0 python3 engine-small/serve/s
 | `--sight` | `2048` | tokens of the largest picture; 32 x 32 points a token. Larger ones are made smaller |
 | `SM_PICS` | `16` | pictures kept in the computer's memory |
 | `SM_KEEP_MIB` | `300` | memory of the card left free |
-| `SM_SNAPS` | `64` (Ling), `32` | places it can come back to, in the computer's memory: 23 MiB each for Ling, 57 MiB for a 4B. MiniCPM5 needs none |
+| `SM_SNAPS` | `64` (Ling), `32` | places it can come back to, in the computer's memory: 23 MiB each for Ling, 57 MiB for a 4B. MiniCPM5 and Nanbeige need none |
 | `SM_LOOKUP` | `7` | tokens copied from the conversation as drafts, at most; `0`: none |
 | `SM_BETWEEN` | `4` | steps of writing between two chunks of reading |
 | `SM_CHUNK`, `SM_KEYS` | `2048` (MiniCPM5: `1024` keys) | tokens read at once; keys looked at in one piece |
@@ -111,7 +118,7 @@ CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=0 python3 engine-small/serve/s
 | `SM_THINK` | `1` | reasoning, when a request does not say and its reply may have 256 tokens or more. Small models need it; `reasoning_effort: none` or `enable_thinking: false` in a request turns it off |
 | `SM_THINK_BUDGET` | `65536` | the most tokens of reasoning; then it is asked to answer, and there is always room left for the answer. A request can set its own: `thinking_budget`, or `reasoning.max_tokens`. `0`: no end |
 | `SM_EIGHT=1` | - | MiniCPM5: all its experts in 8 bits. Slower, and more memory: a check |
-| `SM_TEMP`, `SM_TOP_P`, `SM_TOP_K` | Ling `1.0`, `0.95`, `20`; MiniCPM5 `1.0`, `0.95`, `0`; Qwen3.5 and FrogNano `0.6`, `0.95`, `20` with reasoning, `0.7`, `0.8`, `20` without | for requests that name none: the advice of the models' authors |
+| `SM_TEMP`, `SM_TOP_P`, `SM_TOP_K` | Ling `1.0`, `0.95`, `20`; MiniCPM5 `1.0`, `0.95`, `0`; Qwen3.5, FrogNano and Nanbeige `0.6`, `0.95`, `20` with reasoning, `0.7`, `0.8`, `20` without | for requests that name none: the advice of the models' authors (Nanbeige's give none without reasoning) |
 | `SM_LOOPS` | `auto` | Dory 2.0: the loops of a request that names none. `auto`: [by the work](#dory-20-more-loops-for-hard-work-fewer-for-easy-work); `1` to `4`: always so many |
 | `SM_LAST_LOOP=1` | - | Dory 2.0: one set of keys for all the loops |
 | `SM_TELL_SCHEMA` | `0` | `1`: a JSON Schema is also added to the question. It made Ling's answers worse on invoices |
@@ -126,6 +133,7 @@ CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=0 python3 engine-small/serve/s
 | Qwen3.5-2B | 8,428 | 786,432 |
 | Ling-3.0-tiny | 14,914 | 786,432 |
 | MiniCPM5-15B | 15,898 | 317,440 |
+| Nanbeige4.3-3B | 16,219 | 129,024 |
 | Dory 2.0-4B, 2 loops | 15,573 | 274,432 |
 <!-- /MEMORY -->
 
@@ -212,7 +220,7 @@ the model that gives the orders was a script, so this shows that the pieces fit,
   first reply took 0.3 to 1.5 s. The two quick jobs ended after 25.7, 11.5 and 5.4 s; all four after 51.2, 51.7 and 78.3 s.
 - **Cap the helpers at the engine's chats** (`--slots`). More than that wait their turn in the server. If the program counts a limit for each entry, the two entries add up: give each half.
 - **Do not trust a helper.** Have it name the file and the line, and have the bigger model open that line. In 24 searches with reasoning MiniCPM5-15B gave 21 right answers, no wrong one and 3 times none; FrogNano-4B, in 48, 38 right,
-  9 wrong and one none.
+  9 wrong and one none; Nanbeige4.3-3B, in 36, 32 right, 2 wrong and 2 none.
 
 ## Dory 2.0: more loops for hard work, fewer for easy work
 
@@ -283,9 +291,30 @@ In the small jobs they got 42 of 50 right, two loops 39. The server's own choice
 - **No draft layer.** Drafts come from the conversation only. NVIDIA also drafts with the model itself at one loop; here a word with one loop takes 45% of the time of one with four, so there is little to win. Not tried.
 - **Its languages.** NVIDIA's page names English only.
 
+## Nanbeige4.3: the same layers twice
+
+Nanbeige4.3-3B has 22 layers and goes through all of them twice for every word. The file is small, 4.43 GB, but a word costs what 44 layers cost, and each time has keys and values of its own.
+
+| | llama.cpp | `engine-small` |
+|---|---:|---:|
+| Bytes a position | 180,224 | 93,632 |
+| Positions in all, six chats, beside four speech programs | 57,344 | 129,024 |
+| Twelve searches in code, one at a time | 12 right, 1,359 s | not run |
+| Twelve searches in code, six at a time | out of memory | 10, 12 and 10 right in three rounds; 710 s a round, mean |
+
+- **Why it was ported.** With llama.cpp it was the only small model to find 12 of 12, but one search at a time. Here six run together, and twelve take about half the time.
+- **Twelve of twelve was luck in part.** In three rounds it found 32 of 36: 2 answers were wrong, both to the same question, and 2 were missing after 14 turns. MiniCPM5-15B found 21 of 24, and
+  the difference is chance (Fisher's test, p = 1.00). MiniCPM5 did its twelve in 261 s.
+- **What it is good at:** 10 renames in code right of 16, the most of all the small models here, and every message sorted, 24 of 24. Still too few to let it edit code alone.
+- **What it is bad at:** calling one tool, 14 of 20: it likes to call two at once. And it reasons at length: 3,214 tokens for an invoice, 192 s with six at a time. One rename never ended, and filled its 27,000 tokens.
+- **A step** takes 25.3 ms for one chat and 32.0 for six. It has no draft layer: drafts come from the conversation only.
+- **Its languages.** Its page names English and Chinese. Our jobs are in Italian: no strange word in 252 answers, one Chinese word in the 27 texts of the speed test.
+- **For agents** its authors advise temperature 1.0, for the rest 0.6. The server takes 0.6 when a request names none; the searches were done at 0 and, twice, at 0.6.
+- **Its tokenizer** is of another kind (SentencePiece). The server's tokens were compared with the original's on 7 texts: the same.
+
 ## Keys in 8 bits
 
-The keys and values of what was read are whole numbers of 8 bits for the Qwen3.5 family and MiniCPM5: a scale every 32 numbers of a key, a scale for each value. They were 16-bit floats in 0.7.0.
+The keys and values of what was read are whole numbers of 8 bits for the Qwen3.5 family, MiniCPM5 and Nanbeige: a scale every 32 numbers of a key, a scale for each value. They were 16-bit floats in 0.7.0.
 
 | | 16 bits (0.7.0) | 8 bits |
 |---|---:|---:|
@@ -380,7 +409,8 @@ The words are the same with both. The stop seen in a real run was not made to ha
 | `src/sm_core.hpp`, `src/sm_kern.cuh` | what every model uses: the card, the matrices, the choice of the words |
 | `src/ling_model.hpp`, `src/lg_kern.cuh` | Ling: recurrent layers, compressed attention |
 | `src/minicpm_model.hpp`, `src/mc_kern.cuh` | MiniCPM5: attention, reading with experts in 4 bits |
-| `src/sm_att.cuh` | reading over keys in 8 bits, for the Qwen3.5 family and MiniCPM5 |
+| `src/nanbeige_model.hpp`, `src/nb_kern.cuh` | Nanbeige4.3: the layers gone through twice, attention while writing |
+| `src/sm_att.cuh` | reading over keys in 8 bits, for the Qwen3.5 family, MiniCPM5 and Nanbeige |
 | `src/sm_exp.cuh` | the experts of both: who takes a token, products, sharing |
 | `src/qwen_model.hpp`, `src/qw_kern.cuh` | the Qwen3.5 family: recurrent layers, attention, the draft layer |
 | `src/qwen_eye.hpp`, `src/qw_eye.cuh` | the eyes of Qwen3.5: cutting the picture, 24 layers, the joining of 4 pieces |
@@ -411,10 +441,11 @@ It uses kernels of `engine-common`, `engine-dense`, `engine-oss` and `engine-ocr
 | a chat alone at 87.8 tokens/s, it had written at 132.4 | a step with drafts once looked too dear, and was not tried again: [the price of a step](#the-price-of-a-step) |
 | "no tensor blk.0.attn_qkv.weight" with a new file | newer files join four matrices in two. Now both forms are read |
 | a JSON reply cut short after `"steps": -` | in a Python pattern `$` also holds before a last new line: "-" and a new line passed for the beginning of a number |
+| Nanbeige wrote nonsense, although it read well: perplexity 87.4 by the way of writing, 3.5 by the way of reading | the greatest of 32 numbers, looked for 8 at a time, missed the last exchange between threads; for 16 at a time, MiniCPM5, the same code was right. Reading one text by the way of writing (`SM_EXACT=1`) shows it at once: now every new model does it |
 
 ## Not done
 
 - Other cards, more than one card: not tried. Other file formats: see [above](#start-it).
 - MiniCPM5's experts in Q5_K and Q6_K in the file's own bits: they are read at 8 bits. It would save about 0.95 GB, computed from the sizes, not tried.
-- Sound and video. Pictures for the other models: MiniCPM5, Ling and Dory 2.0 read text only.
+- Sound and video. Pictures for the other models: MiniCPM5, Nanbeige, Ling and Dory 2.0 read text only.
 - Ling and Dory 2.0 keep their keys in 16 bits.
