@@ -1,8 +1,8 @@
 # Contributing
 
-Reports from other machines are the most useful thing right now: the engine was measured on one. **The quick way is [a comment here](https://github.com/oce-projects/oce-pascal-llm-engine/issues/3)** with your cards, the model and the tokens per second.
+Reports from other machines are the most useful thing right now: few kinds of card are tested. **The quick way is [a comment here](https://github.com/oce-projects/oce-pascal-llm-engine/issues/3)** with your cards, the model and the tokens per second.
 
-**We are looking for testers with other Pascal cards**: Tesla P100, Quadro P6000 and P5000, Titan X and Xp, GTX 1080 Ti.
+**We are looking for testers with every other Pascal card**, Tesla, Quadro and GeForce: [the list, with a tick on those done](docs/PASCAL_CARDS.md).
 
 **A report** is one file: `tools/share_benchmark.py` measures the engine and writes it, with the cards, the settings and the speeds and
 without any text. How to make it and send it: [benchmarks/README.md](benchmarks/README.md). Please do not paste private prompts.

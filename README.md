@@ -3,13 +3,15 @@
 [![Buy me a coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-d9342b?logo=buymeacoffee&logoColor=white)](https://buymeacoffee.com/oscarcontatoengineering)
 [![Donate via PayPal](https://img.shields.io/badge/Donate%20via%20PayPal-0070ba?logo=paypal&logoColor=white)](https://www.paypal.biz/OSCARCONTATO94)
 
-![Version](https://img.shields.io/badge/version-0.8.3-blue)
+![Version](https://img.shields.io/badge/version-0.8.4-blue)
 ![CUDA](https://img.shields.io/badge/CUDA-12.x-76b900)
 ![License](https://img.shields.io/badge/license-Apache%202.0-green)
 
 LLM inference engines for NVIDIA **Pascal** cards. They give old Tesla P40 cards the speed that general engines leave on the table: **1.2 to 4.2 times
 llama.cpp** while writing code, on the same cards. Seventeen setups run, from one card to three, behind an OpenAI-compatible API. Six of them are
 **small helpers, up to eight conversations at the same time on one card**. One more **reads PDFs and pictures of pages**.
+
+> **Help wanted: <!-- CARDS -->2 of 57<!-- /CARDS --> Pascal cards are tested.** Is yours missing? [See the list](docs/PASCAL_CARDS.md) and [send a benchmark](https://github.com/oce-projects/oce-pascal-llm-engine/issues/3).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/all-writing-dark.svg">
@@ -81,12 +83,13 @@ How to start it, and where it fails: [OCR](docs/OCR.md). Qwen4 can look at pictu
 
 ## Support this project
 
-**The best support is a benchmark from your hardware.** Everything here was measured on one machine. Run the engine on your cards and send the numbers, good or bad:
+**The best support is a benchmark from your hardware.** The goal is the whole Pascal series, Tesla, Quadro and GeForce, each card as fast as it can go. So far <!-- CARDS -->2 of 57<!-- /CARDS --> cards are tested:
+**[see the list, and whether yours is missing](docs/PASCAL_CARDS.md)**. Run the engine on your card and send the numbers, good or bad:
 
 - **quick**: [write a comment here](https://github.com/oce-projects/oce-pascal-llm-engine/issues/3) with your cards, the model and the tokens per second;
 - **complete**: one command measures and writes a report to attach ([how](benchmarks/README.md)). Nothing is sent by itself.
 
-**Most wanted**: a Tesla P100, a Quadro P6000 or P5000, a Titan X or Xp, a GTX 1080 Ti, a P40 alone with a large model, or four P40.
+**Most wanted**: Tesla P100, Quadro P6000 and P5000, TITAN X and Xp, GTX 1080 Ti and 1080, a P40 alone with a large model, or four P40.
 
 ## Cards
 
@@ -95,7 +98,9 @@ How to start it, and where it fails: [OCR](docs/OCR.md). Qwen4 can look at pictu
 | One Tesla P40 24 GB | Qwen3.6-35B-A3B, GPT-OSS 20B, Unlimited-OCR-2, and nine small models for several chats at a time, measured |
 | Two Tesla P40 | most models; Qwen4 in daily use. Runs on [another machine](benchmarks/README.md#numbers-written-in-the-issues) too |
 | Three Tesla P40 | GPT-OSS 120B and Qwen3.8-27B, measured. Qwen4 gains too little from a third card ([why](docs/EXPERIMENTS.md#three-cards)) |
+| Quadro P4200 8 GB, a laptop | Qwen3.5-4B with `engine-small`, [measured](docs/HARDWARE.md#quadro-p4200-8-gb-in-a-laptop) |
 | Tesla P100 16 GB | `engine-q4e` builds, never run on the card |
+| Every other Pascal card | [tested or not](docs/PASCAL_CARDS.md) |
 
 More: [docs/HARDWARE.md](docs/HARDWARE.md).
 
@@ -157,6 +162,7 @@ More in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) and [docs/PASCAL_NOTES.md](
 | [SMALL_MODELS](docs/SMALL_MODELS.md) | sixteen small models on one card: speeds, and what each gets right |
 | [SMALL_ENGINE](docs/SMALL_ENGINE.md) | several conversations at once on one card: how to start it, how it works |
 | [OCR](docs/OCR.md) | reading PDFs and pictures: speeds, errors, how to start |
+| [PASCAL_CARDS](docs/PASCAL_CARDS.md) | every Pascal card, tested or still to test |
 | [HARDWARE](docs/HARDWARE.md) | what runs on one, two and three cards |
 | [SETTINGS](docs/SETTINGS.md) | every option that matters, and the values measured best |
 | [OPERATIONS](docs/OPERATIONS.md) | daily running, changing engine without surprises |

@@ -5,7 +5,7 @@ type: software
 authors:
   - family-names: Contato
     given-names: Oscar
-version: 0.8.3
+version: 0.8.4
 date-released: "2027-01-02"
 license: Apache-2.0
 repository-code: "https://github.com/oce-projects/oce-pascal-llm-engine"

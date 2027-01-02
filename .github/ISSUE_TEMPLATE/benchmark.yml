@@ -5,7 +5,7 @@ labels: [benchmark]
 body:
   - type: markdown
     attributes:
-      value: "Make the file with `tools/share_benchmark.py` and attach it. Please do not paste private prompts."
+      value: "Which cards are still missing: [the list](https://github.com/oce-projects/oce-pascal-llm-engine/blob/main/docs/PASCAL_CARDS.md). Make the file with `tools/share_benchmark.py` and attach it. Please do not paste private prompts."
   - type: input
     id: cards
     attributes: {label: Cards, placeholder: "2 x Tesla P100 16 GB, PCIe 3.0 x16"}

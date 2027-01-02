@@ -1,7 +1,7 @@
 # Benchmarks from the community
 
-The engine was measured on one machine, with Tesla P40 cards. **We are looking for people with other Pascal cards who want to try it and
-share their numbers**: Tesla P100, Quadro P6000 / P5000, Titan Xp / X, GTX 1080 Ti. A failure is a useful report too.
+The goal is the whole Pascal series, each card as fast as it can go. So far <!-- CARDS -->2 of 57<!-- /CARDS --> cards are tested, on a server with Tesla P40 and a laptop with a
+Quadro P4200. **We need your numbers for all the others**: [the list of every card](../docs/PASCAL_CARDS.md). A failure is a useful report too.
 
 **A machine with four Tesla P40 would help most.** 96 GB hold models that three cards do not, at better precision, or two conversations at
 the same time, each on its own pair of cards. For one conversation with a small model we expect little: from the bench of

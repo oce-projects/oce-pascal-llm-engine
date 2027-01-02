@@ -1,6 +1,6 @@
 # Hardware
 
-## The machine everything was measured on
+## The machine where almost everything was measured
 
 | Part | What it is |
 |---|---|
@@ -37,7 +37,27 @@ Memory is what the engine took on each card, other programs taken off. It includ
 
 Every number with its test: [ALL_RESULTS](ALL_RESULTS.md).
 
+## Quadro P4200, 8 GB, in a laptop
+
+Measured on 1 January 2027 with Qwen3.5-4B in 8 bits on `engine-small`, one chat of 24,576 tokens, in Linux inside Windows (WSL2), driver 573.22, CUDA 12.6. It is the Max-Q version, with less power.
+llama.cpp drafts too, with the same draft layer, 3 tokens at a time. Ours is the mean of two runs, llama.cpp's is one. Tokens per second:
+
+| Test | llama.cpp | `engine-small` | Times |
+|---|---:|---:|---:|
+| Writing Python | 55.3 | 79.4 | 1.44 |
+| Writing Italian | 50.9 | 64.8 | 1.27 |
+| Editing a file | 62.9 | 96.9 | 1.54 |
+| Reading 2,000 tokens | 854.1 | 1,039.5 | 1.22 |
+| Reading 10,000 tokens | 647.9 | 904.8 | 1.40 |
+
+- **Same quality**: perplexity 7.7027, llama.cpp 7.7039.
+- **With keys in 8 bits** (0.8.0) a conversation of 65,536 tokens fits, pictures included. Read for real: 59,303 tokens in 124.7 s, and both facts hidden in them were found.
+- **Screenshots**: 21 of 24 things to click found, 4.92 s each; llama.cpp 20 of 24, 11.13 s.
+- **Not tried**: long work without a pause, which heats a laptop, and the other models.
+
 ## Other Pascal cards
+
+Every card, with a tick on those tested: **[the list](PASCAL_CARDS.md)**. These are the largest still to test.
 
 **None of these was tried.** The build target comes from NVIDIA's documentation.
 

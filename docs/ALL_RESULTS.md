@@ -437,6 +437,7 @@ What each release brought, and the number that shows it.
 | **0.8.1** | 1 Jan | three more small models on `engine-small`; drafts that do not stop any more ([more](SMALL_ENGINE.md#the-price-of-a-step)) | OpenFrogNano-4B, six chats: 250.8 tok/s in all |
 | **0.8.2** | 2 Jan | the last small models measured; one engine for two levels of helpers ([more](SMALL_ENGINE.md#two-levels-of-helpers-from-one-engine)) | MiniCPM5-15B without reasoning: 83 of 83 quick jobs (no renames in code), 1.30 s each, six at a time |
 | **0.8.3** | 2 Jan | Q5_K and Q6_K experts read in whole numbers, by Martinedo ([more](EXPERIMENTS.md#q5_k-and-q6_k)) | 64,000 tokens read at 1,139 → 2,340 tok/s, on their two P40 |
+| **0.8.4** | 2 Jan | every Pascal card in one list, tested or not ([more](PASCAL_CARDS.md)); a Quadro P4200 measured | Qwen3.5-4B on the Quadro P4200: Python 55.3 (llama.cpp) → 79.4 tok/s |
 
 Qwen4, from llama.cpp to 0.2.0:
 

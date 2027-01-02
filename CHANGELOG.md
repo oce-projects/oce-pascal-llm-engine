@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.4 - 2027-01-02
+
+**Every Pascal card in one list, with a tick on those tested.** Pages only: every engine and server is that of 0.8.3.
+
+- **[The list](docs/PASCAL_CARDS.md)**: 57 cards, Tesla, Quadro, GeForce, TITAN and the mining ones, with their memory, their chip and what to try first. Two are tested: **[we need your benchmark for the others](https://github.com/oce-projects/oce-pascal-llm-engine/issues/3)**.
+- **Quadro P4200, 8 GB, in a laptop**: the second card we measured. Qwen3.5-4B writes Python at 79.4 tokens/s, llama.cpp at 55.3, and a conversation of 65,536 tokens fits. [More](docs/HARDWARE.md#quadro-p4200-8-gb-in-a-laptop)
+- **`tools/pascal_cards.py`** writes the list and its counts from one file of data.
+
 ## 0.8.3 - 2027-01-02
 
 **The first change from someone else, and a request: benchmarks from your cards.** `engine-q4e` reads more files in whole numbers; the other engines and servers are those of 0.8.1.

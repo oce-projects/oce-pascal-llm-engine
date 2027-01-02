@@ -667,6 +667,12 @@
    "date": "2 Jan",
    "what": "Q5_K and Q6_K experts read in whole numbers, by Martinedo ([more](EXPERIMENTS.md#q5_k-and-q6_k))",
    "numbers": "64,000 tokens read at 1,139 → 2,340 tok/s, on their two P40"
+  },
+  {
+   "version": "0.8.4",
+   "date": "2 Jan",
+   "what": "every Pascal card in one list, tested or not ([more](PASCAL_CARDS.md)); a Quadro P4200 measured",
+   "numbers": "Qwen3.5-4B on the Quadro P4200: Python 55.3 (llama.cpp) → 79.4 tok/s"
   }
  ]
 }

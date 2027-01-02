@@ -89,7 +89,7 @@ What `engine-ocr` still needs:
 | One card: reading Qwen4 faster, and longer conversations | asked by Riposte82 in [#1](https://github.com/oce-projects/oce-pascal-llm-engine/issues/1): with `Q4E_PF_INT=8` one P40 read 8,000 tokens at 474.7 tokens/s, Strata at 644.5 with another file | not started. First a ready configuration for Qwen4 on one card: today there is one for Qwen3.6 only |
 | One engine with a part a model | today a model's shape is chosen when the engine is built | `engine-common` holds the shared kernels: a start |
 | Tesla P100 | the other large Pascal card | `engine-q4e` builds; needs the card |
-| Numbers from other machines | everything was measured on one | [the first ones](../benchmarks/README.md#numbers-written-in-the-issues); [send yours](https://github.com/oce-projects/oce-pascal-llm-engine/issues/3) |
+| Every Pascal card | each one as fast as it can go: [the list](PASCAL_CARDS.md) | [the first ones](../benchmarks/README.md#numbers-written-in-the-issues); [send yours](https://github.com/oce-projects/oce-pascal-llm-engine/issues/3) |
 | Several conversations at once | an agent often runs more than one | **done for small models** on one card, [`engine-small`](SMALL_ENGINE.md) |
 | Several conversations at once on Qwen4 | the same, on the model in daily use | the base engine has it (`--batch N`), this project runs it with 1. To do: measure 2 and 4 on two P40, write its short kernels for several rows, find the memory: today the long context and the picture encoder take it |
 | `engine-small`: experts asked for by two chats | reading them once, not once a chat | **done**, Ling-3.0-tiny and MiniCPM5-15B |

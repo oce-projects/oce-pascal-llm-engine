@@ -1,0 +1,330 @@
+{
+ "groups": [
+  {
+   "family": "Tesla",
+   "about": "servers",
+   "cards": [
+    {
+     "name": "Tesla P40",
+     "memory": "24 GB",
+     "chip": "GP102",
+     "tested": "one, two and three cards together: [all results](ALL_RESULTS.md)"
+    },
+    {
+     "name": "Tesla P100 SXM2",
+     "memory": "16 GB",
+     "chip": "GP100"
+    },
+    {
+     "name": "Tesla P100 PCIe 16 GB",
+     "memory": "16 GB",
+     "chip": "GP100"
+    },
+    {
+     "name": "Tesla P100 PCIe 12 GB",
+     "memory": "12 GB",
+     "chip": "GP100"
+    },
+    {
+     "name": "Tesla P10",
+     "memory": "24 GB",
+     "chip": "GP102",
+     "note": "in the public register of cards, not in the list of NVIDIA's driver"
+    },
+    {
+     "name": "Tesla P6",
+     "memory": "16 GB",
+     "chip": "GP104"
+    },
+    {
+     "name": "Tesla P4",
+     "memory": "8 GB",
+     "chip": "GP104"
+    }
+   ]
+  },
+  {
+   "family": "Quadro",
+   "about": "workstations",
+   "cards": [
+    {
+     "name": "Quadro GP100",
+     "memory": "16 GB",
+     "chip": "GP100"
+    },
+    {
+     "name": "Quadro P6000",
+     "memory": "24 GB",
+     "chip": "GP102"
+    },
+    {
+     "name": "Quadro P5000",
+     "memory": "16 GB",
+     "chip": "GP104"
+    },
+    {
+     "name": "Quadro P4000",
+     "memory": "8 GB",
+     "chip": "GP104"
+    },
+    {
+     "name": "Quadro P2200",
+     "memory": "5 GB",
+     "chip": "GP106"
+    },
+    {
+     "name": "Quadro P2000",
+     "memory": "5 GB",
+     "chip": "GP106"
+    },
+    {
+     "name": "Quadro P1000",
+     "memory": "4 GB",
+     "chip": "GP107"
+    },
+    {
+     "name": "Quadro P620",
+     "memory": "2 GB",
+     "chip": "GP107"
+    },
+    {
+     "name": "Quadro P600",
+     "memory": "2 GB",
+     "chip": "GP107"
+    },
+    {
+     "name": "Quadro P400",
+     "memory": "2 GB",
+     "chip": "GP107"
+    }
+   ]
+  },
+  {
+   "family": "Quadro",
+   "about": "laptops",
+   "cards": [
+    {
+     "name": "Quadro P5200",
+     "memory": "16 GB",
+     "chip": "GP104"
+    },
+    {
+     "name": "Quadro P5000, laptop",
+     "memory": "16 GB",
+     "chip": "GP104"
+    },
+    {
+     "name": "Quadro P4200",
+     "memory": "8 GB",
+     "chip": "GP104",
+     "tested": "the Max-Q version, with Qwen3.5-4B on `engine-small`: [its numbers](HARDWARE.md#quadro-p4200-8-gb-in-a-laptop)"
+    },
+    {
+     "name": "Quadro P4000, laptop",
+     "memory": "8 GB",
+     "chip": "GP104"
+    },
+    {
+     "name": "Quadro P3200",
+     "memory": "6 GB",
+     "chip": "GP104"
+    },
+    {
+     "name": "Quadro P3000",
+     "memory": "6 GB",
+     "chip": "GP104"
+    },
+    {
+     "name": "Quadro P2000, laptop",
+     "memory": "4 GB",
+     "chip": "GP107"
+    },
+    {
+     "name": "Quadro P1000, laptop",
+     "memory": "4 GB",
+     "chip": "GP107"
+    },
+    {
+     "name": "Quadro P620, laptop",
+     "memory": "4 GB",
+     "chip": "GP107"
+    },
+    {
+     "name": "Quadro P600, laptop",
+     "memory": "2 or 4 GB",
+     "chip": "GP107"
+    },
+    {
+     "name": "Quadro P520",
+     "memory": "2 GB",
+     "chip": "GP108"
+    },
+    {
+     "name": "Quadro P500",
+     "memory": "2 GB",
+     "chip": "GP108"
+    }
+   ]
+  },
+  {
+   "family": "TITAN and GeForce",
+   "about": "gaming, desktop",
+   "cards": [
+    {
+     "name": "TITAN Xp",
+     "memory": "12 GB",
+     "chip": "GP102"
+    },
+    {
+     "name": "TITAN X (Pascal)",
+     "memory": "12 GB",
+     "chip": "GP102",
+     "note": "not the TITAN X of 2015, which is Maxwell"
+    },
+    {
+     "name": "GeForce GTX 1080 Ti",
+     "memory": "11 GB",
+     "chip": "GP102"
+    },
+    {
+     "name": "GeForce GTX 1080",
+     "memory": "8 GB",
+     "chip": "GP104"
+    },
+    {
+     "name": "GeForce GTX 1070 Ti",
+     "memory": "8 GB",
+     "chip": "GP104"
+    },
+    {
+     "name": "GeForce GTX 1070",
+     "memory": "8 GB",
+     "chip": "GP104"
+    },
+    {
+     "name": "GeForce GTX 1060 6 GB",
+     "memory": "6 GB",
+     "chip": "GP106 or GP104"
+    },
+    {
+     "name": "GeForce GTX 1060 5 GB",
+     "memory": "5 GB",
+     "chip": "GP106"
+    },
+    {
+     "name": "GeForce GTX 1060 3 GB",
+     "memory": "3 GB",
+     "chip": "GP106 or GP104"
+    },
+    {
+     "name": "GeForce GTX 1050 Ti",
+     "memory": "4 GB",
+     "chip": "GP107"
+    },
+    {
+     "name": "GeForce GTX 1050",
+     "memory": "2 or 3 GB",
+     "chip": "GP107"
+    },
+    {
+     "name": "GeForce GT 1030",
+     "memory": "2 GB",
+     "chip": "GP108"
+    },
+    {
+     "name": "GeForce GT 1010",
+     "memory": "2 GB",
+     "chip": "GP108"
+    }
+   ]
+  },
+  {
+   "family": "GeForce",
+   "about": "gaming, laptops",
+   "cards": [
+    {
+     "name": "GeForce GTX 1080, laptop",
+     "memory": "8 GB",
+     "chip": "GP104"
+    },
+    {
+     "name": "GeForce GTX 1070, laptop",
+     "memory": "8 GB",
+     "chip": "GP104"
+    },
+    {
+     "name": "GeForce GTX 1060, laptop",
+     "memory": "6 GB",
+     "chip": "GP106"
+    },
+    {
+     "name": "GeForce GTX 1050 Ti, laptop",
+     "memory": "4 GB",
+     "chip": "GP107 or GP106"
+    },
+    {
+     "name": "GeForce GTX 1050, laptop",
+     "memory": "3 or 4 GB",
+     "chip": "GP107 or GP106"
+    },
+    {
+     "name": "GeForce MX350",
+     "memory": "2 or 4 GB",
+     "chip": "GP107"
+    },
+    {
+     "name": "GeForce MX330",
+     "memory": "2 or 4 GB",
+     "chip": "GP108"
+    },
+    {
+     "name": "GeForce MX250",
+     "memory": "2 or 4 GB",
+     "chip": "GP108"
+    },
+    {
+     "name": "GeForce MX230",
+     "memory": "2 or 4 GB",
+     "chip": "GP108"
+    },
+    {
+     "name": "GeForce MX150",
+     "memory": "2 or 4 GB",
+     "chip": "GP108 or GP107"
+    }
+   ]
+  },
+  {
+   "family": "Mining",
+   "about": "the P series without a screen output",
+   "cards": [
+    {
+     "name": "P102-100",
+     "memory": "5 GB",
+     "chip": "GP102",
+     "note": "in the public register of cards, not in the list of NVIDIA's driver"
+    },
+    {
+     "name": "P104-100",
+     "memory": "4 GB",
+     "chip": "GP104"
+    },
+    {
+     "name": "P104-101",
+     "memory": "4 GB",
+     "chip": "GP104"
+    },
+    {
+     "name": "P106-100",
+     "memory": "6 GB",
+     "chip": "GP106"
+    },
+    {
+     "name": "P106-090",
+     "memory": "3 GB",
+     "chip": "GP106"
+    }
+   ]
+  }
+ ]
+}
