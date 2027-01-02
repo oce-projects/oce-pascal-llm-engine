@@ -685,6 +685,12 @@
    "date": "2 Jan",
    "what": "SmolSwarm-9B and Marlin-4B measured ([more](SMALL_MODELS.md)); `graft_draft.py` corrected",
    "numbers": "quick jobs right: 83 and 82 of 83; searches 5 and 3 of 24"
+  },
+  {
+   "version": "0.9.2",
+   "date": "2 Jan",
+   "what": "The first full report from another machine ([table](../benchmarks/README.md)); reports leave out host names; `VERSION` corrected",
+   "numbers": "two other P40, Qwen4 in 4 bits: Python 125.2 tok/s"
   }
  ]
 }

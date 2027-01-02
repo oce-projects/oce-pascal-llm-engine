@@ -1,9 +1,15 @@
 # Changelog
 
-## Unreleased
+## 0.9.2 - 2027-01-02
 
+**The first full report from another machine, and two corrections it brought.** No engine and no server changes. All three are thanks to [Martinedo](https://github.com/Martinedo).
+
+- **Qwen4-35B-A3B on two other Tesla P40**, a file of 4 bits, `engine-q4e` of 0.9.0: Python 125.2 tokens/s, a prompt of 59,936 tokens read at 2,347.5 tokens/s, one of 130,577 at 2,225.5, JSON 12 of 12.
+  It is the first row of [the table](benchmarks/README.md).
 - **`tools/share_benchmark.py` leaves out host names and IP addresses**: `allowed_hosts` and any other setting with `host` in its name, and IPv4 addresses anywhere in the configuration. Before, they
-  went into the report.
+  went into the report ([#4](https://github.com/oce-projects/oce-pascal-llm-engine/pull/4)). If you sent a report made before, look for your host names in it.
+- **`VERSION` was still 0.8.0** in the releases from 0.8.1 to 0.9.1, so their reports name the wrong version. The new `tools/version.py --check` compares it with the other three places that hold the version.
+- **Known limits:** the numbers of that report are its author's, we have not repeated them. A host name written as a value in `args`, and an IPv6 address, still go into a report: read it before you send it.
 
 ## 0.9.1 - 2027-01-02
 

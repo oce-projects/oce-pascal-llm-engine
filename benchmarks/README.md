@@ -8,10 +8,13 @@ the same time, each on its own pair of cards. For one conversation with a small 
 [three cards](../docs/EXPERIMENTS.md#three-cards) we calculate about 1.1 to 1.3 times the speed of two, because every card added also adds
 exchanges between the cards. It is a calculation, nobody has measured it.
 
+Full reports, sent by their authors and not repeated by us:
+
 <!-- table: tools/community_table.py -->
 
 | Who | Cards | Model | Writing Python, tok/s | Reading a long prompt, tok/s | Report |
 |---|---|---|---:|---:|---|
+| Martinedo | 2 x Tesla P40 | Qwen4-35B-A3B UD-Q4_K_XL | 125.2 | 2,347.5 | [2027-01-02](community/2027-01-02-martinedo-qwen4-35b-a3b-ud-q4-k-xl.json) |
 
 <!-- end of table -->
 
@@ -45,7 +48,7 @@ Riposte82 also measured Strata on the same card, with another file (UD-IQ4_XS): 
 3. Read the file it writes in `benchmarks/community/`.
 4. Attach it to [the same issue](https://github.com/oce-projects/oce-pascal-llm-engine/issues/3), or open a pull request with it.
 
-The tool sends nothing by itself. The file holds the cards, the settings without folders, the speeds, and the name you choose. It never
+The tool sends nothing by itself. The file holds the cards, the settings without folders, host names and addresses, the speeds, and the name you choose. It never
 holds the text of a prompt or an answer.
 
 ## Share which experts were used (optional)

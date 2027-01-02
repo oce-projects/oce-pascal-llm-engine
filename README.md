@@ -3,7 +3,7 @@
 [![Buy me a coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-d9342b?logo=buymeacoffee&logoColor=white)](https://buymeacoffee.com/oscarcontatoengineering)
 [![Donate via PayPal](https://img.shields.io/badge/Donate%20via%20PayPal-0070ba?logo=paypal&logoColor=white)](https://www.paypal.biz/OSCARCONTATO94)
 
-![Version](https://img.shields.io/badge/version-0.9.1-blue)
+![Version](https://img.shields.io/badge/version-0.9.2-blue)
 ![CUDA](https://img.shields.io/badge/CUDA-12.x-76b900)
 ![License](https://img.shields.io/badge/license-Apache%202.0-green)
 
@@ -98,7 +98,7 @@ How to start it, and where it fails: [OCR](docs/OCR.md). Qwen4 can look at pictu
 | Cards | State |
 |---|---|
 | One Tesla P40 24 GB | Qwen3.6-35B-A3B, GPT-OSS 20B, Unlimited-OCR-2, and twelve small models for several chats at a time, measured |
-| Two Tesla P40 | most models; Qwen4 in daily use. Runs on [another machine](benchmarks/README.md#numbers-written-in-the-issues) too |
+| Two Tesla P40 | most models; Qwen4 in daily use. Runs on [another machine](benchmarks/README.md) too |
 | Three Tesla P40 | GPT-OSS 120B and Qwen3.8-27B, measured. Qwen4 gains too little from a third card ([why](docs/EXPERIMENTS.md#three-cards)) |
 | Quadro P4200 8 GB, a laptop | Qwen3.5-4B with `engine-small`, [measured](docs/HARDWARE.md#quadro-p4200-8-gb-in-a-laptop) |
 | Tesla P100 16 GB | `engine-q4e` builds, never run on the card |

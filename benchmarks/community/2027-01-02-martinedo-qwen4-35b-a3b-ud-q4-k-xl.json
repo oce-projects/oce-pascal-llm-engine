@@ -1,0 +1,295 @@
+{
+ "format": 1,
+ "date": "2027-01-02",
+ "name": "Martinedo",
+ "model": "Qwen4-35B-A3B UD-Q4_K_XL",
+ "engine": "oce-pascal-llm-engine 0.9.0 (engine-q4e), with a local patch that keeps conversations over a restart",
+ "cards": [
+  {
+   "index": "0",
+   "name": "Tesla P40",
+   "memory.total": "23040 MiB",
+   "pcie.link.gen.max": "3",
+   "pcie.link.width.current": "16",
+   "power.limit": "250.00 W",
+   "driver_version": "550.163.01"
+  },
+  {
+   "index": "1",
+   "name": "Tesla P40",
+   "memory.total": "23040 MiB",
+   "pcie.link.gen.max": "3",
+   "pcie.link.width.current": "16",
+   "power.limit": "250.00 W",
+   "driver_version": "550.163.01"
+  }
+ ],
+ "config": {
+  "tokenizer": "tokenizer",
+  "model_name": "qwen4-35b-a3b-fast",
+  "family": "qwen4",
+  "port": 8001,
+  "gpu": "0,1",
+  "drafting": "mtp",
+  "lib_dirs": [],
+  "exe": "q4e",
+  "cwd": "engine-q4e",
+  "log": "oce-engine.log",
+  "args": [
+   "--native",
+   "Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf",
+   "--mtp",
+   "nextn",
+   "--draft-vocab",
+   "draft_vocab_sl.bin",
+   "--max-context",
+   "524288",
+   "--spec",
+   "4",
+   "--lookup",
+   "4",
+   "--conversation-cache-mib",
+   "24576",
+   "--batch",
+   "2",
+   "--vision"
+  ],
+  "env": {
+   "Q4E_KEEP_Q6K": "1",
+   "Q4E_PF": "1",
+   "Q4E_PF_CHUNK": "6144",
+   "Q4E_PF_TSKIP": "1",
+   "Q4E_PF32_MOE": "1",
+   "Q4E_PF_HCSPLIT": "1",
+   "Q4E_PF_GDNSIDE": "2",
+   "Q4E_SELR": "2",
+   "Q4E_PF_QSA2": "1",
+   "Q4E_ARMS": "4/0.5/0.65/6/4",
+   "Q4E_PF_INT": "8",
+   "Q4E_SLOT_CTX": "32768",
+   "Q4E_PARK_FILE": "kept.bin",
+   "Q4E_PARK_FILE_MIB": "18432",
+   "Q4E_PARK_FILE_IDLE_S": "5"
+  },
+  "reasoning_effort": "low",
+  "sampling": {
+   "temperature": 1.0,
+   "top_p": 0.95,
+   "top_k": 20
+  },
+  "vision": {
+   "exe": "strata-vision",
+   "mmproj": "mmproj-Qwen4-35B-A3B-F16.gguf",
+   "model": "Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf",
+   "gpu": true
+  }
+ },
+ "note": "",
+ "runs": {
+  "write python t0": {
+   "prompt": 43,
+   "gen": 900,
+   "ttft": 0.12,
+   "write": 125.2,
+   "read": 355.7
+  },
+  "write python t1.0": {
+   "prompt": 43,
+   "gen": 900,
+   "ttft": 0.02,
+   "write": 121.1,
+   "read": 1720.4
+  },
+  "write italian t0": {
+   "prompt": 38,
+   "gen": 900,
+   "ttft": 0.11,
+   "write": 98.1,
+   "read": 335.6
+  },
+  "write italian t1.0": {
+   "prompt": 38,
+   "gen": 900,
+   "ttft": 0.02,
+   "write": 92.6,
+   "read": 1577.4
+  },
+  "write javascript t0": {
+   "prompt": 39,
+   "gen": 900,
+   "ttft": 0.12,
+   "write": 132.3,
+   "read": 327.9
+  },
+  "write javascript t1.0": {
+   "prompt": 39,
+   "gen": 900,
+   "ttft": 0.02,
+   "write": 134.7,
+   "read": 1607.1
+  },
+  "write python think": {
+   "prompt": 42,
+   "gen": 1500,
+   "ttft": 0.12,
+   "write": 104.3,
+   "read": 339.3
+  },
+  "edit file": {
+   "prompt": 2090,
+   "gen": 2203,
+   "ttft": 1.04,
+   "write": 189.7,
+   "read": 2007.5
+  },
+  "read 12k": {
+   "prompt": 16552,
+   "gen": 11,
+   "ttft": 6.91,
+   "read": 2393.9
+  },
+  "read 40k": {
+   "prompt": 59936,
+   "gen": 11,
+   "ttft": 25.53,
+   "read": 2347.5
+  },
+  "read 90k": {
+   "prompt": 130577,
+   "gen": 11,
+   "ttft": 58.67,
+   "read": 2225.5
+  },
+  "agent turn 1": {
+   "prompt": 27518,
+   "gen": 58,
+   "ttft": 11.97,
+   "write": 103.1,
+   "read": 2298.6
+  },
+  "agent turn 2": {
+   "prompt": 30012,
+   "gen": 52,
+   "ttft": 1.24,
+   "write": 123.5,
+   "read": 24148.5
+  },
+  "agent turn 3": {
+   "prompt": 32659,
+   "gen": 50,
+   "ttft": 1.31,
+   "write": 102.7,
+   "read": 24983.2
+  },
+  "agent turn 4": {
+   "prompt": 35154,
+   "gen": 60,
+   "ttft": 1.27,
+   "write": 108.5,
+   "read": 27760.2
+  },
+  "agent turn 5": {
+   "prompt": 37258,
+   "gen": 62,
+   "ttft": 1.09,
+   "write": 114.0,
+   "read": 34109.6
+  },
+  "json 0": {
+   "prompt": 223,
+   "gen": 183,
+   "ttft": 2.14,
+   "write": 625575.7,
+   "read": 104.1,
+   "valid": true
+  },
+  "json 1": {
+   "prompt": 223,
+   "gen": 138,
+   "ttft": 1.6,
+   "write": 711241.2,
+   "read": 139.8,
+   "valid": true
+  },
+  "json 2": {
+   "prompt": 223,
+   "gen": 162,
+   "ttft": 1.94,
+   "write": 556481.1,
+   "read": 114.7,
+   "valid": true
+  },
+  "json 3": {
+   "prompt": 223,
+   "gen": 151,
+   "ttft": 1.73,
+   "write": 569294.5,
+   "read": 129.0,
+   "valid": true
+  },
+  "json 4": {
+   "prompt": 223,
+   "gen": 163,
+   "ttft": 1.92,
+   "write": 629874.7,
+   "read": 115.9,
+   "valid": true
+  },
+  "json 5": {
+   "prompt": 223,
+   "gen": 152,
+   "ttft": 1.82,
+   "write": 512944.2,
+   "read": 122.3,
+   "valid": true
+  },
+  "json 6": {
+   "prompt": 223,
+   "gen": 176,
+   "ttft": 2.03,
+   "write": 587244.4,
+   "read": 109.7,
+   "valid": true
+  },
+  "json 7": {
+   "prompt": 223,
+   "gen": 157,
+   "ttft": 1.79,
+   "write": 514291.4,
+   "read": 124.3,
+   "valid": true
+  },
+  "json 8": {
+   "prompt": 223,
+   "gen": 145,
+   "ttft": 1.72,
+   "write": 578364.4,
+   "read": 130.0,
+   "valid": true
+  },
+  "json 9": {
+   "prompt": 223,
+   "gen": 216,
+   "ttft": 2.25,
+   "write": 736366.9,
+   "read": 99.2,
+   "valid": true
+  },
+  "json 10": {
+   "prompt": 224,
+   "gen": 144,
+   "ttft": 1.76,
+   "write": 544513.0,
+   "read": 127.1,
+   "valid": true
+  },
+  "json 11": {
+   "prompt": 224,
+   "gen": 184,
+   "ttft": 2.0,
+   "write": 651264.1,
+   "read": 112.0,
+   "valid": true
+  }
+ }
+}
